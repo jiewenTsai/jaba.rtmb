@@ -89,6 +89,8 @@ jaba_register <- function(dist = list(), fun = list()) {
 #'   (tmbstan) and `"vi"` runs [jaba_vi()]. With `"bayes"`, `"mcmc"` and
 #'   `"stan"` the model is built with `bayes = TRUE`. So
 #'   `jaba(model, dat, method = "bayes")` is one step.
+#' @param coords Optional named list of coordinate vectors (DSL v2).
+#' @param inference Optional named list overriding latent-variable inference strategies (DSL v2).
 #' @param ... With `method`: settings for that estimator, such as `k` for
 #'   `"bayes"`, `iter` and `chains` for `"mcmc"`, or `q` for `"vi"`. For
 #'   `"vi"`, `vi_method = "draws"` selects fixed draws (the `method` argument
@@ -97,9 +99,11 @@ jaba_register <- function(dist = list(), fun = list()) {
 #'   or `jaba_bayes`).
 #' @rawNamespace import(jaba.ir, except = c(jaba))
 #' @export jaba_model
+#' @export dsl_set_inference
+#' @aliases dsl_set_inference
 #' @export
 jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL, bayes = FALSE,
-                 silent = TRUE, method = NULL, ...) {
+                 silent = TRUE, method = NULL, coords = NULL, inference = NULL, ...) {
   if (!inherits(code, "jaba_dsl")) {
     # 測試與黃金值用的內部入口：BUGS 碼照舊交給 jaba_build_code()，引數照原本的位置與名稱對應
     if (isTRUE(getOption("jaba.internal_bugs"))) {
@@ -127,7 +131,7 @@ jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL
       if (length(bad) == 1) "is" else "are"), call. = FALSE)
   }
   jaba_build_code(code, data = data, inits = inits, lower = lower, upper = upper, bayes = bayes,
-    silent = silent, method = method, ...)
+    silent = silent, method = method, coords = coords, inference = inference, ...)
 }
 
 # 內部建模函數：jaba() 的完整引數。內嵌語法翻成標準形式的式子後也走這裡；BUGS 碼（quote({ ... })、
@@ -137,10 +141,11 @@ jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL
 # dcat_sum_one = 資料的 dcat 不正規化
 jaba_build_code <- function(code, data = list(), constants = list(), inits = list(), fixed = character(),
                             random = character(), sr = character(), marginalize = character(),
-                            pd_par = character(), log_par = character(), lower = NULL, upper = NULL,
+                            pd_par = character(), log_par = character(), ordered_par = list(),
+                            lower = NULL, upper = NULL,
                             sr_grid = seq(-7, 7, 0.2), integrate = NULL, map = list(), silent = TRUE,
                             bayes = FALSE, dcat_sum_one = FALSE, sr_adaptive = NULL, latent = NULL,
-                            method = NULL, ...) {
+                            method = NULL, coords = NULL, inference = NULL, ...) {
   # method 給了就直接估計（jaba(code, dat, method = "bayes")）；貝氏方法直接建 bayes = TRUE，不必重建
   est_args <- list(...)
   if (is.null(method) && length(est_args) > 0) {
@@ -153,17 +158,23 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
   }
   # 原始輸入留著：jaba_elgm()、jaba_mcmc() 需要 bayes = TRUE 時，照同樣的設定重建
   input <- list(code = code, data = data, constants = constants, inits = inits, fixed = fixed, random = random,
-    sr = sr, marginalize = marginalize, pd_par = pd_par, log_par = log_par, lower = lower, upper = upper,
+    sr = sr, marginalize = marginalize, pd_par = pd_par, log_par = log_par, ordered_par = ordered_par,
+    lower = lower, upper = upper,
     sr_grid = sr_grid, integrate = integrate, map = map, silent = silent, dcat_sum_one = dcat_sum_one,
-    sr_adaptive = sr_adaptive, latent = latent)
+    sr_adaptive = sr_adaptive, latent = latent, coords = coords, inference = inference)
   source_info <- list(type = "bugs")
   # |> cut()：模組化估計，內部分兩步（cut.R；讀書筆記 doc3 §4）
   if (inherits(code, "jaba_dsl") && dsl_has_cut(code)) {
-    return(jaba_cut(code, data, constants, inits, method, est_args, silent))
+    return(jaba_cut(code, data, constants, inits, method, est_args, silent,
+      build = list(coords = coords, inference = inference)))
   }
   # R 內嵌語法（dsl.R）：先翻成 BUGS；integrate() 指定的積分方式當作 latent
   if (inherits(code, "jaba_dsl")) {
-    tr <- dsl_translate(code, c(constants, data))
+    tr <- dsl_translate(code, c(constants, data), coords = coords, inference = inference)
+    if (length(ordered_par) == 0L && length(tr$ordered) > 0L) {
+      ordered_par <- tr$ordered
+      input$ordered_par <- ordered_par
+    }
     # 只用到資料的式子（例如 rep(1, K)）算好的常數
     constants <- c(constants, tr$constants)
     # censor()：設限值換成 NA 的資料與設限代碼
@@ -243,36 +254,40 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
       priors_added <- dp$shown
     }
     if (is.list(latent)) {
+      auto_lat <- as.character(latent$auto %||% character())
+      latent_exp <- latent[setdiff(names(latent), "auto")]
+      if (length(latent_exp) == 0L) {
+        auto <- auto_layers(ir, names(data), auto_lat, bayes)
+      } else {
       ok <- c("sr", "random", "marginalize")
       # 別名：印出來的方法名稱也可以用（laplace、sum、grid、quadrature）
       alias <- c(laplace = "random", sum = "marginalize", grid = "sr", quadrature = "sr")
-      if (!is.null(names(latent)) && "quadrature" %in% names(latent) && any(c("sr", "grid") %in% names(latent))) {
+      if (!is.null(names(latent_exp)) && "quadrature" %in% names(latent_exp) && any(c("sr", "grid") %in% names(latent_exp))) {
         stop("jaba: give `quadrature` (adaptive) or `sr`/`grid` (fixed grid) in `latent`, not both", call. = FALSE)
       }
-      want_quad <- !is.null(names(latent)) && "quadrature" %in% names(latent)
-      want_grid <- !is.null(names(latent)) && any(c("sr", "grid") %in% names(latent))
-      if (!is.null(names(latent))) {
-        hit <- names(latent) %in% names(alias)
-        names(latent)[hit] <- alias[names(latent)[hit]]
+      want_quad <- !is.null(names(latent_exp)) && "quadrature" %in% names(latent_exp)
+      want_grid <- !is.null(names(latent_exp)) && any(c("sr", "grid") %in% names(latent_exp))
+      if (!is.null(names(latent_exp))) {
+        hit <- names(latent_exp) %in% names(alias)
+        names(latent_exp)[hit] <- alias[names(latent_exp)[hit]]
       }
-      if (is.null(names(latent)) || !all(names(latent) %in% ok)) {
+      if (is.null(names(latent_exp)) || !all(names(latent_exp) %in% ok)) {
         stop(paste0("jaba: a list `latent` must be named by method: list(quadrature = ..., grid = ..., ",
           "laplace = ..., sum = ...) (or sr = fixed grid, random = Laplace, marginalize = sum)"), call. = FALSE)
       }
-      user_all <- unlist(latent, use.names = FALSE)
-      auto <- auto_layers(ir, names(data), user_all, bayes, assigned = user_all)
-      auto[ok] <- lapply(ok, \(k) union(as.character(latent[[k]]), setdiff(auto[[k]], user_all)))
-      # jaba 自己加進求積層的變數（缺失的共變量、部分已知的 θ）：沒有人要固定格點時用適應性求積。
-      # 以前只有寫了 quadrature() 才是適應性，否則落到 SR(-7, 7, 0.2) 的固定格點（E78）
-      if (!want_quad && !want_grid && length(setdiff(auto$sr, user_all)) > 0) want_quad <- TRUE
+      user_exp <- unlist(latent_exp, use.names = FALSE)
+      user_all <- unique(c(user_exp, auto_lat))
+      auto <- auto_layers(ir, names(data), user_all, bayes, assigned = user_exp)
+      auto[ok] <- lapply(ok, \(k) union(as.character(latent_exp[[k]]), setdiff(auto[[k]], user_exp)))
+      # jaba 自己加進求積層的變數（缺失的共變量、部分已知的 θ、|> latent()）：沒有人要固定格點時用適應性求積
+      if (!want_quad && !want_grid && length(setdiff(auto$sr, user_exp)) > 0) want_quad <- TRUE
       if (!want_quad) {
         auto$sr_adaptive <- NULL
       } else {
-        # quadrature() 一律是適應性求積。以前自動分層把 3 維以上的單位交給 Laplace、沒給點數，使用者指定的
-        # quadrature() 就落到固定格點：格點展開進磁帶，summary() 在 3 維時耗盡記憶體（2026-12-06）
         idx_sr <- lapply(stats::setNames(auto$sr, auto$sr), \(v) ir_est_elems(ir, v))
         ul <- unit_labels(ir, auto$sr, auto$marginalize, idx_sr)
         auto$sr_adaptive <- default_quad_points(max(tabulate(ul$elem_unit)))
+      }
       }
     } else {
       auto <- auto_layers(ir, names(data), as.character(latent), bayes)
@@ -281,14 +296,34 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     random <- auto$random
     sr <- auto$sr
     marginalize <- auto$marginalize
-    if (length(log_par) == 0) log_par <- auto$log_par
-    if (length(pd_par) == 0) pd_par <- auto$pd_par
+    ord_names_fix <- if (is.character(ordered_par)) ordered_par else (names(ordered_par) %||% character())
+    if (length(log_par) == 0) log_par <- setdiff(auto$log_par, ord_names_fix)
+    if (length(pd_par) == 0) pd_par <- setdiff(auto$pd_par, ord_names_fix)
     if (is.null(sr_adaptive) && is.null(integrate)) sr_adaptive <- auto$sr_adaptive
     auto$priors <- priors_added
     given <- c(names(data), names(constants))
     roles <- prior_roles(code, fixed)
     scale <- lapply(setNames(fixed, fixed), \(v) if (roles[[v]] %in% c("sd", "prec", "var")) prior_scale(ir, v, data))
     ir <- fill_inits(ir, fixed, mult = product_factors(code, given), roles = roles, scale = scale)
+    for (v in intersect(ord_names_fix, fixed)) {
+      entry <- if (is.list(ordered_par)) ordered_par[[v]] else NULL
+      dims_v <- ir$vars[[v]]$dims
+      blks <- if (is.list(entry) && !is.null(entry$blocks)) {
+        entry$blocks
+      } else {
+        jaba.ir::ordered_blocks(dims_v, axis = if (is.list(entry)) entry$axis else NULL)
+      }
+      x_v <- as.numeric(ir$values[[v]])
+      need_fill <- FALSE
+      for (blk in blks) {
+        vals_b <- x_v[blk]
+        if (anyNA(vals_b) || (length(vals_b) > 1L && any(diff(vals_b) <= 0))) {
+          x_v[blk] <- seq(-1, 1, length.out = length(blk))
+          need_fill <- TRUE
+        }
+      }
+      if (need_fill) ir$values[[v]] <- if (length(dims_v) > 1L) array(x_v, dim = dims_v) else x_v
+    }
     warn_many_fixed(ir, fixed)
   }
   if (length(fixed) == 0) {
@@ -350,9 +385,9 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
   parsed$ir <- ir
   br <- jaba_build(code, constants = constants, data = data, inits = inits, fixed = fixed, random = random,
     sr = sr, log_par = log_par, sr_grid = sr_grid, integrate = integrate, map = map, silent = silent,
-    marginalize = marginalize, pd_par = pd_par, bayes = bayes, dcat_sum_one = dcat_sum_one,
-    sr_adaptive = !is.null(sr_adaptive), parsed = parsed)
-  bounds <- default_bounds(br, fixed, c(log_par, br$simplex_par), pd_par)
+    marginalize = marginalize, pd_par = pd_par, ordered_par = ordered_par, bayes = bayes,
+    dcat_sum_one = dcat_sum_one, sr_adaptive = !is.null(sr_adaptive), parsed = parsed)
+  bounds <- default_bounds(br, fixed, c(log_par, br$simplex_par, br$ordered_par), pd_par)
   n_par <- length(br$obj$par)
   for (b in c("lower", "upper")) {
     val <- get(b)

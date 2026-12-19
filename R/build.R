@@ -3,7 +3,7 @@
 jaba_build <- function(code, constants, data, inits, fixed, random = character(), sr = character(),
                      log_par = character(), bayes = FALSE, sr_grid = seq(-7, 7, 0.2), integrate = NULL,
                      map = list(), silent = TRUE, marginalize = character(), pd_par = character(),
-                     dcat_sum_one = FALSE, sr_adaptive = FALSE, parsed = NULL) {
+                     ordered_par = list(), dcat_sum_one = FALSE, sr_adaptive = FALSE, parsed = NULL) {
   # pd_par：fixed 裡的正定矩陣參數（例如 ibpsi[1:3, 1:3, 1] ~ dwish(...)），用 log-Cholesky 估計：
   #   每個 p × p 節點 p(p + 1)/2 個參數，M = L L'，L 下三角、對角在 log 尺度
   # sr_grid：一個格點向量（所有 sr 變數共用），或以變數名稱命名的格點清單
@@ -15,7 +15,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   t_gen <- proc.time()[["elapsed"]]
   # 層次（哪些元素估計、哪些列進目標函數、邊際化區塊）由 ir_layer() 在 IR 上決定，這裡只讀 ir$layer
   ir <- ir_layer(ir, data, fixed = fixed, random = random, sr = sr, marginalize = marginalize, log_par = log_par,
-    pd_par = pd_par, bayes = bayes)
+    pd_par = pd_par, ordered_par = ordered_par, bayes = bayes)
   lay <- ir$layer
   decls <- ir$decls
   n_decl <- length(decls)
@@ -141,8 +141,8 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
     n_row <- 0
     for (ci in seq_along(comps)) {
       comp <- comps[[ci]]
-      if (!is.null(mz) && mz$z_decl %in% comp) {
-        if (length(comp) > 1) stop("marginalize: ", mz$z, " is inside a cycle of declarations")
+      if (!is.null(mz) && any(comp %in% mz$z_decl)) {
+        if (length(comp) > 1L) stop("marginalize: ", mz$z, " is inside a cycle of declarations")
         next
       }
       blk <- any(vapply(comp, in_block, logical(1)))
@@ -218,8 +218,14 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
         }
         if (blk && d$type == "stoch") {
           # 第 r 個節點屬於第 label 組：n_grp × n_rows 的 0/1 稀疏矩陣
-          grp_mat <- Matrix::sparseMatrix(i = mz$label[gids], j = seq_along(gids), x = 1,
-            dims = c(mz$n_grp, length(gids)))
+          if (isTRUE(mz$is_markov)) {
+            mk_i <- (mz$label[gids] - 1L) * mz$markov$n_time + mz$markov$time_label[gids]
+            grp_mat <- Matrix::sparseMatrix(i = mk_i, j = seq_along(gids), x = 1,
+              dims = c(mz$markov$n_units * mz$markov$n_time, length(gids)))
+          } else {
+            grp_mat <- Matrix::sparseMatrix(i = mz$label[gids], j = seq_along(gids), x = 1,
+              dims = c(mz$n_grp, length(gids)))
+          }
           assign(g_name, grp_mat, envir = target)
         }
         if (!blk && unit_mode && d$type == "stoch") assign(g_name, unit_matrix(gids), envir = target)
@@ -285,6 +291,93 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
     # 邊際化：z 的先驗 log p(z_i = k) 當每類的起點，跑區塊，再對 k 做 log-sum-exp
     lines <- c(lines, censor_lines(ir, lv, target, mz, vars_est, unit_gid, n_unit + 1))
     if (!is.null(mz)) {
+      if (!is.null(lay$mz_list) && length(lay$mz_list) > 1L) {
+        stop("jaba (RTMB): multiple enumerate() variables are supported in jaba.torch; RTMB currently supports a single enumerate() or markov() |> enumerate()",
+          call. = FALSE)
+      }
+      if (isTRUE(mz$is_markov)) {
+        mk <- mz$markov
+        n_u_mk <- as.integer(mk$n_units)
+        n_t_mk <- as.integer(mk$n_time)
+        K_mk <- as.integer(mz$n_class)
+        init_kd <- unique(ir$row_decl[mk$init_gid])
+        trans_kd <- unique(ir$row_decl[mk$trans_gid])
+        if (length(init_kd) != 1L || length(trans_kd) != 1L) {
+          stop("jaba (RTMB): markov() expects one initial declaration and one transition declaration", call. = FALSE)
+        }
+        dz0 <- decls[[init_kd]]
+        sub0 <- list()
+        r0 <- mk$init_gid - ir$gid0[init_kd]
+        for (ix in decl_index_names(dz0)) {
+          cname <- sprintf(".iz0_%s", ix)
+          assign(cname, as.integer(dz0$grid[r0, index_col(dz0, ix)]), envir = target)
+          sub0[[ix]] <- as.name(cname)
+        }
+        p0_k <- subst_range(subst_link(as.list(dz0$rhs)[["prob"]], lv))
+        p0_line <- paste(deparse(vectorize_expr(p0_k, sub0), width.cutoff = 500), collapse = " ")
+
+        dzt <- decls[[trans_kd]]
+        subt <- list()
+        rt <- mk$trans_gid - ir$gid0[trans_kd]
+        for (ix in decl_index_names(dzt)) {
+          cname <- sprintf(".izt_%s", ix)
+          assign(cname, as.integer(dzt$grid[rt, index_col(dzt, ix)]), envir = target)
+          subt[[ix]] <- as.name(cname)
+        }
+        # 在轉移宣告中將 z[...] 換成迴圈變數 .kp（前一期狀態），1:K 換成 .kz（本期狀態）
+        subst_mk_prev <- function(e, znm) {
+          if (!is.call(e)) return(e)
+          if (identical(e[[1]], as.name("[")) && is.name(e[[2]]) && identical(as.character(e[[2]]), znm)) {
+            return(as.name(".kp"))
+          }
+          for (kk in seq_along(e)[-1]) {
+            if (!(is.symbol(e[[kk]]) && !nzchar(as.character(e[[kk]])))) e[[kk]] <- subst_mk_prev(e[[kk]], znm)
+          }
+          e
+        }
+        pt_k <- subst_range(subst_mk_prev(subst_link(as.list(dzt$rhs)[["prob"]], lv), mz$z))
+        pt_line <- paste(deparse(vectorize_expr(pt_k, subt), width.cutoff = 500), collapse = " ")
+
+        pos_tr <- match(mk$trans_gid, mz$z_gid)
+        tr_u <- as.integer(mk$unit_of_z[pos_tr])
+        tr_t <- as.integer(mk$time_of_z[pos_tr]) - 1L
+        tr_ord <- order(tr_t, tr_u)
+        assign(".mk_tr_ord", tr_ord, envir = target)
+        assign(".mk_u_idx", lapply(seq_len(n_t_mk), \(tt) (seq_len(n_u_mk) - 1L) * n_t_mk + tt), envir = target)
+        assign(".mk_tr_sl", lapply(seq_len(n_t_mk - 1L), \(tt) (tt - 1L) * n_u_mk + seq_len(n_u_mk)), envir = target)
+
+        marg_lines <- c(
+          sprintf(".mk_p0 <- lapply(seq_len(%dL), function(.kz) %s + numeric(%dL))", K_mk, p0_line, n_u_mk),
+          ".mk_p0_s <- Reduce(`+`, .mk_p0)",
+          sprintf(".mk_lp0 <- lapply(seq_len(%dL), function(.kz) log(.mk_p0[[.kz]]) - log(.mk_p0_s))", K_mk),
+          sprintf(".mk_ltr <- lapply(seq_len(%dL), function(.kp) {", K_mk),
+          sprintf("  .pts <- lapply(seq_len(%dL), function(.kz) (%s + numeric(%dL))[.mk_tr_ord])",
+            K_mk, pt_line, length(mk$trans_gid)),
+          "  .pts_s <- Reduce(`+`, .pts)",
+          sprintf("  lapply(seq_len(%dL), function(.kz) log(.pts[[.kz]]) - log(.pts_s))", K_mk),
+          "})",
+          sprintf(".mk_em <- vector(\"list\", %dL)", K_mk),
+          sprintf("for (.kz in seq_len(%dL)) {", K_mk),
+          sprintf("  .lzk <- numeric(%dL)", n_u_mk * n_t_mk),
+          paste0("  ", block_lines),
+          "  .mk_em[[.kz]] <- .lzk",
+          "}",
+          sprintf(".mk_al <- lapply(seq_len(%dL), function(.kz) .mk_lp0[[.kz]] + .mk_em[[.kz]][.mk_u_idx[[1L]]])", K_mk),
+          sprintf("for (.tm in 2L:%dL) {", n_t_mk),
+          "  .sl <- .mk_tr_sl[[.tm - 1L]]",
+          "  .ui <- .mk_u_idx[[.tm]]",
+          sprintf("  .mk_al <- lapply(seq_len(%dL), function(.kc) {", K_mk),
+          sprintf("    .mk_em[[.kc]][.ui] + Reduce(RTMB::logspace_add, lapply(seq_len(%dL), function(.kp) .mk_al[[.kp]] + .mk_ltr[[.kp]][[.kc]][.sl]))", K_mk),
+          "  })",
+          "}",
+          ".lz <- Reduce(RTMB::logspace_add, .mk_al)",
+          if (unit_mode) ".llu <- .llu + as.vector(.Uz %*% .lz)" else ".ll <- .ll + sum(.lz)"
+        )
+        if (unit_mode) {
+          assign(".Uz", unit_matrix(mk$init_gid), envir = target)
+        }
+        lines <- c(lines, marg_lines)
+      } else {
       dz <- decls[[mz$z_decl]]
       sub <- list()
       z_rows <- mz$z_gid - ir$gid0[mz$z_decl]
@@ -350,6 +443,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
         assign(".Uz", unit_matrix(z_first), envir = target)
       }
       lines <- c(lines, marg_lines)
+      }
     }
     list(lines = lines, n_vec = n_vec, n_row = n_row)
   }
@@ -390,8 +484,9 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
     stop("jaba: transform kind not implemented in the RTMB backend: ", paste(unknown_tr, collapse = ", "), call. = FALSE)
   }
   simplex_par <- names(Filter(\(tr) tr$kind == "simplex", tr_plan))
-  bad_map <- intersect(simplex_par, names(map))
-  if (length(bad_map) > 0) stop("jaba: `map` is not supported for the ddirch() parameter `", bad_map[1], "`", call. = FALSE)
+  ordered_par_nms <- names(Filter(\(tr) tr$kind == "ordered", tr_plan))
+  bad_map <- intersect(c(simplex_par, ordered_par_nms), names(map))
+  if (length(bad_map) > 0) stop("jaba: `map` is not supported for the constrained parameter `", bad_map[1], "`", call. = FALSE)
   for (kind in names(value_tr)) {
     fb <- value_tr[[kind]]$backward
     environment(fb) <- cenv
@@ -475,7 +570,8 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
     eval(parse(text = txt), envir = uenv)
   }
   list(obj = obj, ir = ir, f = f, make_unit_f = make_unit_f, code_text = code_text, sec_parse = sec_parse, sec_gen = sec_gen,
-    sec_tape = sec_tape, n_nodes = sum(calc), n_vec = n_vec, n_row = n_row, idx = idx, simplex_par = simplex_par)
+    sec_tape = sec_tape, n_nodes = sum(calc), n_vec = n_vec, n_row = n_row, idx = idx,
+    simplex_par = simplex_par, ordered_par = ordered_par_nms)
 }
 
 # 隨機效果寫進變數：x[i] <- value。obj$simulate() 時 value 是 simref（RTMB 依先驗重抽的參照），

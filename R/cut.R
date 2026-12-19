@@ -22,24 +22,43 @@ dsl_has_cut <- function(model) {
 }
 
 # 一個敘述 → list(stmt = 拿掉 cut() 的敘述, cut = cut() 的引數（沒有 cut 是 NULL）)
+# 支援任意順序組合管線（例如 |> cut() |> fix(...)、|> fix(...) |> cut()、|> tie(...) |> cut()）
 cut_split <- function(s) {
   if (!is.call(s) || !identical(s[[1]], as.name("~"))) return(list(stmt = s, cut = NULL))
   rhs <- s[[3]]
-  if (!is.call(rhs) || !identical(rhs[[1]], as.name("cut"))) {
-    # cut() 只能在最後：b ~ normal() |> cut() |> fix() 不支援
-    if (cut_inside(rhs)) {
-      stop(sprintf("jaba_model: write cut() last: `%s ~ dist(...) |> cut()`", deparse1(s[[2]])), call. = FALSE)
+  if (!cut_inside(rhs)) return(list(stmt = s, cut = NULL))
+  wraps <- list()
+  cur <- rhs
+  cut_args_found <- NULL
+  pipe_verbs <- c("cut", "fix", "tie", "ordered", "censor", names(dsl_methods), "integrate")
+  while (is.call(cur) && is.name(cur[[1]]) && as.character(cur[[1]]) %in% pipe_verbs) {
+    fn <- as.character(cur[[1]])
+    if (fn == "cut") {
+      if (!is.null(cut_args_found)) {
+        stop(sprintf("jaba_model: `%s` repeats `|> cut()`", deparse1(s[[2]])), call. = FALSE)
+      }
+      args <- as.list(cur)[-(1:2)]
+      nm <- names(args) %||% rep("", length(args))
+      if (length(cur) < 2L || any(nm == "") || !all(nm %in% cut_args)) {
+        stop(sprintf("jaba_model: write `%s ~ dist(...) |> cut()`; cut() takes %s", deparse1(s[[2]]),
+          paste(paste(cut_args, "="), collapse = ", ")), call. = FALSE)
+      }
+      cut_args_found <- args
+    } else {
+      wraps <- c(list(cur), wraps)
     }
-    return(list(stmt = s, cut = NULL))
+    cur <- cur[[2]]
   }
-  args <- as.list(rhs)[-(1:2)]
-  nm <- names(args) %||% rep("", length(args))
-  if (length(rhs) < 2 || any(nm == "") || !all(nm %in% cut_args)) {
-    stop(sprintf("jaba_model: write `%s ~ dist(...) |> cut()`; cut() takes %s", deparse1(s[[2]]),
-      paste(paste(cut_args, "="), collapse = ", ")), call. = FALSE)
+  if (is.null(cut_args_found)) {
+    stop(sprintf("jaba_model: invalid cut() placement on `%s`", deparse1(s[[2]])), call. = FALSE)
   }
-  s[[3]] <- rhs[[2]]
-  list(stmt = s, cut = args)
+  rebuilt <- cur
+  for (w in wraps) {
+    w[[2]] <- rebuilt
+    rebuilt <- w
+  }
+  s[[3]] <- rebuilt
+  list(stmt = s, cut = cut_args_found)
 }
 
 cut_inside <- function(e) {

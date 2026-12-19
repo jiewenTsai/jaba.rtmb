@@ -214,6 +214,18 @@ vec_fun <- list(
   logdet = function(x) ad_logdet(x),
   log_mix = function(w, ll1, ll2) {
     RTMB::logspace_add(log(w) + ll1, log(1 - w) + ll2)
+  },
+  log_mix_k = function(w, ...) {
+    lps <- list(...)
+    K <- length(lps)
+    if (is.matrix(w)) {
+      rs <- rowSums(w)
+      terms <- lapply(seq_len(K), \(k) log(w[, k] / rs) + lps[[k]])
+    } else {
+      w_norm <- w / sum(w)
+      terms <- lapply(seq_len(K), \(k) log(w_norm[k]) + lps[[k]])
+    }
+    Reduce(RTMB::logspace_add, terms)
   }
 )
 
@@ -226,7 +238,7 @@ rm(.dn)
 # 可以逐元素向量化的函數
 elementwise_fns <- c("+", "-", "*", "/", "^", "(", "exp", "log", "sqrt", "expit", "ilogit", "logit",
   ".lse_n", "icloglog", "cloglog", "phi", "iprobit", "probit", "pow", "lgamma", "gamma", "abs", "pnorm", "tanh", "atanh", "step", "nimStep", "sign",
-  "log_mix", paste0("lpdf_", names(vec_dist)))
+  "log_mix", "log_mix_k", paste0("lpdf_", names(vec_dist)))
 
 
 # 多列版：x 是 n × p 矩陣，回傳每列的對數密度

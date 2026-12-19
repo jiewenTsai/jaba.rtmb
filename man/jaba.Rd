@@ -2,6 +2,7 @@
 % Please edit documentation in R/jaba.R
 \name{jaba}
 \alias{jaba}
+\alias{dsl_set_inference}
 \title{Build a jaba model}
 \usage{
 jaba(
@@ -13,6 +14,8 @@ jaba(
   bayes = FALSE,
   silent = TRUE,
   method = NULL,
+  coords = NULL,
+  inference = NULL,
   ...
 )
 }
@@ -49,6 +52,10 @@ model: \code{"ml"} runs \code{\link[=jaba_ml]{jaba_ml()}}, \code{"bayes"} runs \
 (tmbstan) and \code{"vi"} runs \code{\link[=jaba_vi]{jaba_vi()}}. With \code{"bayes"}, \code{"mcmc"} and
 \code{"stan"} the model is built with \code{bayes = TRUE}. So
 \code{jaba(model, dat, method = "bayes")} is one step.}
+
+\item{coords}{Optional named list of coordinate vectors (DSL v2).}
+
+\item{inference}{Optional named list overriding latent-variable inference strategies (DSL v2).}
 
 \item{...}{With \code{method}: settings for that estimator, such as \code{k} for
 \code{"bayes"}, \code{iter} and \code{chains} for \code{"mcmc"}, or \code{q} for \code{"vi"}. For

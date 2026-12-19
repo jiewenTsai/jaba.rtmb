@@ -23,6 +23,7 @@ S3method(summary,jaba_bayes)
 S3method(summary,jaba_fit)
 S3method(vcov,jaba_bayes)
 S3method(vcov,jaba_fit)
+export(dsl_set_inference)
 export(jaba)
 export(jaba_blrt)
 export(jaba_casewise)
@@ -52,12 +53,14 @@ export(jaba_wald)
 export(post_class)
 import(RTMB)
 import(jaba.ir, except = c(jaba))
-importFrom(stats,anova)
-importFrom(stats,coef)
-importFrom(stats,fitted)
-importFrom(stats,logLik)
-importFrom(stats,nobs)
-importFrom(stats,residuals)
-importFrom(stats,setNames)
-importFrom(stats,simulate)
-importFrom(stats,vcov)
+importFrom(stats,
+  anova,
+  coef,
+  fitted,
+  logLik,
+  nobs,
+  residuals,
+  setNames,
+  simulate,
+  vcov
+)
