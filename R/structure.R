@@ -48,7 +48,7 @@ structure_params <- function(model) {
     if (all(r == "obs")) "obs" else if (any(r == "det")) "det" else if (all(r == "gen")) "gen" else r[1]
   }, character(1))
   transform <- ifelse(vars %in% lay$log_par, "log", ifelse(vars %in% lay$pd_par, "pd",
-    ifelse(vars %in% lay$simplex_par, "simplex", "none")))
+    ifelse(vars %in% lay$simplex_par, "simplex", ifelse(vars %in% lay$ordered_par, "ordered", "none"))))
   n_support <- vapply(seq_along(vars), \(j) {
     if (!role[j] %in% c("psi", "theta")) return(NA_real_)
     sum(ir$row_obs[ir_dependents(ir, rows[[j]], self = FALSE, through_stoch = TRUE)])

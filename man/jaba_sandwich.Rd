@@ -4,18 +4,24 @@
 \alias{jaba_sandwich}
 \title{Huber-White and cluster-robust sandwich covariance (Mplus MLR / TYPE = COMPLEX)}
 \usage{
-jaba_sandwich(fit, cluster = NULL, weights = NULL, q = NULL, finite_sample = TRUE)
+jaba_sandwich(
+  fit,
+  cluster = NULL,
+  weights = NULL,
+  q = NULL,
+  finite_sample = TRUE
+)
 }
 \arguments{
-\item{fit}{A \code{jaba_fit} from \code{\link{jaba_ml}}.}
+\item{fit}{A \code{jaba_fit} from \code{\link[=jaba_ml]{jaba_ml()}}.}
 
-\item{cluster}{Optional vector of length equal to the number of units in \code{fit},
-giving cluster membership for cluster-robust SEs.}
+\item{cluster}{Optional vector of length equal to the number of units in
+\code{fit}, giving cluster membership for cluster-robust SEs.}
 
-\item{weights}{Optional positive numeric vector of unit-level sampling weights
-(length equal to the number of units).}
+\item{weights}{Optional positive numeric vector of unit-level sampling
+weights (length equal to the number of units).}
 
-\item{q}{Optional quadrature points passed to \code{\link{jaba_casewise}}.}
+\item{q}{Optional quadrature points passed to \code{\link[=jaba_casewise]{jaba_casewise()}}.}
 
 \item{finite_sample}{Logical; if \code{TRUE} (default), applies the small-sample
 factor \code{G / (G - 1)} where \code{G} is the number of units or clusters.}
@@ -28,6 +34,6 @@ A list of class \code{"jaba_sandwich"} with \code{vcov}, \code{se}, \code{se_mod
 Computes the sandwich covariance matrix \eqn{V_{\text{sand}} = H^{-1} B H^{-1}},
 robust standard errors, and the Mplus / Yuan-Bentler model scaling correction
 factor \eqn{c_0 = \text{tr}(H^{-1} B) / k} from unit-level scores of
-\code{\link{jaba_casewise}}. Supplying \code{cluster} aggregates scores within clusters
-(Mplus \code{CLUSTER IS} / \code{TYPE = COMPLEX}).
+\code{\link[=jaba_casewise]{jaba_casewise()}}. Supplying \code{cluster} aggregates scores within clusters
+(Mplus \verb{CLUSTER IS} / \code{TYPE = COMPLEX}).
 }

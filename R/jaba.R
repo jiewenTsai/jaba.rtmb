@@ -314,11 +314,33 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
         jaba.ir::ordered_blocks(dims_v, axis = if (is.list(entry)) entry$axis else NULL)
       }
       x_v <- as.numeric(ir$values[[v]])
+      # 若先驗支撐域為正（例如 gamma、half_normal、lognormal），遞增預設起始值須嚴格為正
+      pos_dists_ord <- c("dgamma", "dexp", "dlnorm", "dinvgamma", "dweib", "dchisq", "dpar",
+        "dhalfflat", "dpc_sd", "dpc_prec")
+      v_rows_o <- ir_var_rows(ir, v)
+      is_pos_ord <- FALSE
+      for (rr in v_rows_o) {
+        dd_o <- ir$decls[[ir$row_decl[rr]]]
+        if (identical(dd_o$type, "stoch")) {
+          if (dd_o$dist %in% pos_dists_ord) { is_pos_ord <- TRUE; break }
+          if (isTRUE(dd_o$truncated)) {
+            lo_e <- as.list(dd_o$rhs)[["lower_"]]
+            if (is.numeric(lo_e) && length(lo_e) == 1L && is.finite(lo_e) && lo_e >= 0) {
+              is_pos_ord <- TRUE; break
+            }
+          }
+        }
+      }
       need_fill <- FALSE
       for (blk in blks) {
         vals_b <- x_v[blk]
-        if (anyNA(vals_b) || (length(vals_b) > 1L && any(diff(vals_b) <= 0))) {
-          x_v[blk] <- seq(-1, 1, length.out = length(blk))
+        bad_pos <- is_pos_ord && any(!is.na(vals_b) & vals_b <= 0)
+        if (anyNA(vals_b) || bad_pos || (length(vals_b) > 1L && any(diff(vals_b) <= 0))) {
+          x_v[blk] <- if (is_pos_ord) {
+            seq(0.5, by = 0.5, length.out = length(blk))
+          } else {
+            seq(-1, 1, length.out = length(blk))
+          }
           need_fill <- TRUE
         }
       }
@@ -413,6 +435,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
   model <- structure(list(obj = br$obj, ir = br$ir, f = br$f, make_unit_f = br$make_unit_f, code = code, code_text = br$code_text,
     layers = list(fixed = fixed, random = random, sr = sr, marginalize = marginalize, pd_par = pd_par,
       simplex_par = br$simplex_par,
+      ordered_par = br$ordered_par,
       log_par = log_par),
     bayes = bayes, input = input, sr_adaptive = sr_adaptive, auto = auto,
     lower = bounds$lower, upper = bounds$upper, idx = br$idx, source = source_info,
@@ -1092,7 +1115,7 @@ summary.jaba_fit <- function(object, scale = c("estimation", "original"), level 
   }
   nm <- names(model$obj$par)
   is_log <- nm %in% model$layers$log_par
-  no_orig <- nm %in% c(model$layers$pd_par, model$layers$simplex_par)
+  no_orig <- nm %in% c(model$layers$pd_par, model$layers$simplex_par, model$layers$ordered_par)
   est_orig <- ifelse(is_log, exp(est), ifelse(no_orig, NA_real_, est))
   se_orig <- ifelse(is_log, exp(est) * se, ifelse(no_orig, NA_real_, se))
   labels <- outer_labels(model)

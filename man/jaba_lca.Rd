@@ -2,39 +2,46 @@
 % Please edit documentation in R/lca.R
 \name{jaba_lca}
 \alias{jaba_lca}
-\alias{jaba_lca_summary}
-\alias{jaba_blrt}
-\title{Two-stage Mplus-style LCA estimation, classification diagnostics, and BLRT}
+\title{Two-stage Mplus-style multi-start estimation for LCA and mixture models}
 \usage{
-jaba_lca(model, starts = c(20L, 4L), init_iter = 20L, start = NULL,
-  control = list(), weights = NULL, seed = 1L, cores = 1L)
-
-jaba_lca_summary(fit)
-
-jaba_blrt(fit_k0, fit_k1, refit_k0, refit_k1, B = 50L, seed = 1L, cores = 1L)
+jaba_lca(
+  model,
+  starts = c(20L, 4L),
+  init_iter = 20L,
+  start = NULL,
+  control = list(),
+  weights = NULL,
+  seed = 1L,
+  cores = 1L
+)
 }
 \arguments{
 \item{model}{A \code{jaba_model} (typically using \code{enumerate()} for LCA / LPA / LCGA).}
-\item{starts}{Integer vector \code{c(n_init, n_final)} mirroring Mplus \code{STARTS}.}
-\item{init_iter}{Maximum optimizer iterations in Stage-1 warm-up.}
-\item{start}{Optional baseline starting vector.}
-\item{control}{Control list passed to \code{\link{jaba_ml}}.}
-\item{weights}{Optional unit-level weights.}
+
+\item{starts}{Integer vector of length 2: \code{c(n_init, n_final)} (default \code{c(20L, 4L)}).}
+
+\item{init_iter}{Maximum optimizer iterations in Stage 1 warm-up (default \code{20L}).}
+
+\item{start}{Optional baseline starting vector (estimation scale).}
+
+\item{control}{List of control options passed to \code{\link[=jaba_ml]{jaba_ml()}}.}
+
+\item{weights}{Optional unit-level weights passed to \code{\link[=jaba_ml]{jaba_ml()}}.}
+
 \item{seed}{Random seed.}
-\item{fit}{A \code{jaba_fit} from \code{\link{jaba_ml}} or \code{jaba_lca}.}
-\item{fit_k0}{Fitted \code{K0}-class null model (\code{jaba_fit}).}
-\item{fit_k1}{Fitted \code{K1}-class alternative model (\code{jaba_fit}).}
-\item{refit_k0}{Function \code{function(sim_data)} refitting the null model.}
-\item{refit_k1}{Function \code{function(sim_data)} refitting the alternative model.}
-\item{B}{Number of bootstrap replicates for BLRT.}
+
+\item{cores}{Number of CPU cores for parallel Stage-1 / Stage-2 starts
+(uses \code{parallel::mclapply} on Unix/Linux/macOS when \code{cores > 1L}; falls
+back to sequential \code{lapply} on Windows).}
 }
 \value{
-\code{jaba_lca} returns a \code{jaba_fit} with \code{lca_starts} and \code{replicated};
-\code{jaba_lca_summary} returns a \code{jaba_lca_summary} with \code{entropy}, \code{classes} (\code{AvePP}, \code{OCC}), and \code{ic};
-\code{jaba_blrt} returns a \code{jaba_blrt} with \code{lrt_obs}, \code{df}, \code{p_value}, and \code{lrt_boot}.
+A \code{jaba_fit} object with extra fields \code{lca_starts} (Stage-2 summary
+data frame) and \code{replicated} (number of Stage-2 starts matching the best
+log-likelihood within \code{1e-4}).
 }
 \description{
-Provides Mplus-style two-stage multi-start estimation (\code{STARTS}),
-classification diagnostics (relative entropy, AvePP, OCC, BIC/aBIC/CAIC),
-and parametric Bootstrap Likelihood Ratio Test (BLRT / TECH14) for LCA and mixture models.
+Mirrors Mplus \verb{STARTS = n_init n_final}: Stage 1 runs \code{starts[1]} random
+jittered initializations for \code{init_iter} optimizer iterations each, then
+Stage 2 optimizes the top \code{starts[2]} candidates to tight convergence and
+checks how many replicate the best log-likelihood.
 }

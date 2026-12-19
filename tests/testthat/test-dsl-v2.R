@@ -178,3 +178,163 @@ test_that("DSL v2 K4 (RTMB): markov() |> enumerate() Forward algorithm matches b
   ))
   expect_equal(fit$opt$convergence, 0L)
 })
+
+# --- Adversarial Audit Regression Tests (E34) ---
+
+test_that("Audit #1 & #10 (RTMB): markov() MVN emission, row-loop emission, and post_class match exact K^T", {
+  old_opt <- options(jaba.ir.strict = TRUE)
+  on.exit(options(old_opt), add = TRUE)
+
+  # MVN LTA (N = 8, T = 3, K = 2, P = 2)
+  set.seed(101)
+  N <- 8L; Tt <- 3L; K <- 2L; P <- 2L
+  pi0 <- c(0.6, 0.4)
+  A <- matrix(c(0.8, 0.2, 0.3, 0.7), K, K, byrow = TRUE)
+  mu <- matrix(c(-1.0, -0.5, 1.2, 0.8), K, P, byrow = TRUE)
+  Sig <- matrix(c(1.0, 0.3, 0.3, 1.2), P, P)
+  L <- t(chol(Sig))
+  Z <- matrix(0L, N, Tt)
+  for (i in seq_len(N)) {
+    Z[i, 1] <- sample.int(K, 1L, prob = pi0)
+    for (t in 2:Tt) Z[i, t] <- sample.int(K, 1L, prob = A[Z[i, t - 1], ])
+  }
+  grid <- expand.grid(pid = seq_len(N), tid = seq_len(Tt))
+  Y <- matrix(0, nrow(grid), P)
+  for (r in seq_len(nrow(grid))) Y[r, ] <- mu[Z[grid$pid[r], grid$tid[r]], ] + as.numeric(L %*% rnorm(P))
+  dat <- list(Y = Y, pid = grid$pid, tid = grid$tid, N = N, Tt = Tt, K = K, P = P,
+    alpha = c(2, 2), S0 = diag(P))
+  m_mvn <- jaba_model({
+    pi0 ~ dirichlet(alpha)
+    A ~ dirichlet(alpha, dim = K)
+    mu ~ normal(0, 3, dim = c(K, P))
+    Sig ~ inv_wishart(P + 2, S0)
+    z ~ markov(pi0, A, dim = c(N, Tt)) |> enumerate()
+    Y ~ multi_normal(mu[z[pid, tid], ], Sig, observed = TRUE)
+  })
+  mod <- jaba(m_mvn, dat, method = NULL, inits = list(pi0 = pi0, A = A, mu = mu, Sig = Sig))
+  nll_rtmb <- as.numeric(mod$obj$fn(mod$obj$par))
+
+  # Exact brute-force K^T + posterior marginals
+  dmvn <- function(x, m, S) {
+    R <- chol(S)
+    z <- backsolve(R, x - m, transpose = TRUE)
+    -0.5 * (length(x) * log(2 * pi) + 2 * sum(log(diag(R))) + sum(z^2))
+  }
+  paths <- as.matrix(do.call(expand.grid, rep(list(seq_len(K)), Tt)))
+  ll_ex <- 0
+  pc_ex <- array(0, dim = c(N, Tt, K))
+  for (i in seq_len(N)) {
+    lps <- numeric(nrow(paths))
+    for (r in seq_len(nrow(paths))) {
+      st <- paths[r, ]
+      lp <- log(pi0[st[1]]) + sum(log(A[cbind(st[-Tt], st[-1])]))
+      for (t in seq_len(Tt)) {
+        row_it <- which(grid$pid == i & grid$tid == t)
+        lp <- lp + dmvn(Y[row_it, ], mu[st[t], ], Sig)
+      }
+      lps[r] <- lp
+    }
+    ml <- max(lps)
+    lse <- ml + log(sum(exp(lps - ml)))
+    ll_ex <- ll_ex + lse
+    w_p <- exp(lps - lse)
+    for (t in seq_len(Tt)) for (k in seq_len(K)) pc_ex[i, t, k] <- sum(w_p[paths[, t] == k])
+  }
+  expect_lt(abs(nll_rtmb - (-ll_ex)), 1e-11)
+
+  # Exact post_class via Forward-Backward in RTMB REPORT
+  pc_rtmb <- mod$obj$report(mod$obj$par)$post_class
+  expect_equal(dim(pc_rtmb), c(N, Tt, K))
+  expect_lt(max(abs(pc_rtmb - pc_ex)), 1e-12)
+
+  # Row-loop emission with custom registered function
+  jaba_register(fun = list(test_shift_mk = function(v) v + 0.1))
+  y1 <- Y[, 1]
+  dat_rl <- list(y = y1, pid = grid$pid, tid = grid$tid, N = N, Tt = Tt, K = K, alpha = c(2, 2))
+  m_rl <- jaba_model({
+    pi0 ~ dirichlet(alpha)
+    A ~ dirichlet(alpha, dim = K)
+    mu1 ~ normal(0, 3, dim = K)
+    s ~ half_normal(2)
+    z ~ markov(pi0, A, dim = c(N, Tt)) |> enumerate()
+    y ~ normal(test_shift_mk(mu1[z[pid, tid]]), s, observed = TRUE)
+  })
+  mod_rl <- jaba(m_rl, dat_rl, method = NULL, inits = list(pi0 = pi0, A = A, mu1 = c(-1, 1), s = 1))
+  nll_rl <- as.numeric(mod_rl$obj$fn(mod_rl$obj$par))
+  ll_rl_ex <- 0
+  for (i in seq_len(N)) {
+    lps <- numeric(nrow(paths))
+    for (r in seq_len(nrow(paths))) {
+      st <- paths[r, ]
+      lp <- log(pi0[st[1]]) + sum(log(A[cbind(st[-Tt], st[-1])]))
+      for (t in seq_len(Tt)) {
+        row_it <- which(grid$pid == i & grid$tid == t)
+        lp <- lp + dnorm(y1[row_it], c(-1, 1)[st[t]] + 0.1, 1, log = TRUE)
+      }
+      lps[r] <- lp
+    }
+    ml <- max(lps)
+    ll_rl_ex <- ll_rl_ex + ml + log(sum(exp(lps - ml)))
+  }
+  expect_lt(abs(nll_rl - (-ll_rl_ex)), 1e-11)
+})
+
+test_that("Audit #3 & #9 (RTMB): ordered() summary marks est_orig NA, labels match block order, positive priors get positive inits", {
+  old_opt <- options(jaba.ir.strict = TRUE)
+  on.exit(options(old_opt), add = TRUE)
+
+  # Positive prior + ordered()
+  set.seed(12)
+  y_ord <- sample.int(4L, 60L, replace = TRUE)
+  m_pos <- jaba_model({
+    cut ~ gamma(2, 1, dim = 3) |> ordered()
+    y ~ ordered_logistic(0, cut, observed = TRUE)
+  })
+  mod_pos <- jaba(m_pos, list(y = y_ord), method = NULL, bayes = TRUE)
+  expect_true(is.finite(as.numeric(mod_pos$obj$fn(mod_pos$obj$par))))
+
+  fit_pos <- suppressWarnings(suppressMessages(jaba(m_pos, list(y = y_ord), method = "ml")))
+  sm <- summary(fit_pos)
+  expect_true(all(is.na(sm$est_orig)))
+  expect_true("ordered_par" %in% names(fit_pos$model$layers))
+
+  # 3D ordered(axis = 2) labels follow block order (not scrambled column-major)
+  m_3d <- jaba_model({
+    cut ~ normal(0, 5, dim = c(2, 3, 2)) |> ordered(axis = 2)
+    y ~ ordered_logistic(0, cut[it, , grp], observed = TRUE)
+  })
+  dat_3d <- list(y = rep(1:4, 4), it = rep(1:2, 8), grp = rep(1:2, each = 8))
+  mod_3d <- jaba(m_3d, dat_3d, method = NULL)
+  labs <- jaba:::outer_labels(mod_3d)
+  expect_equal(labs[1:3], c("cut[1, 1, 1]", "log_gap(cut[1, 2, 1])", "log_gap(cut[1, 3, 1])"))
+})
+
+test_that("Audit #6 & #7 (RTMB): tie() |> cut() and cut() + Stage-2-only inference work cleanly", {
+  old_opt <- options(jaba.ir.strict = TRUE)
+  on.exit(options(old_opt), add = TRUE)
+
+  set.seed(33)
+  G <- 4L; N <- 40L; J <- 4L
+  sch <- rep(seq_len(G), each = N / G)
+  u_t <- rnorm(G, 0, 0.5)
+  th <- rnorm(N, u_t[sch], 0.8)
+  b <- c(-0.6, -0.6, 0.2, 0.8)
+  p <- rep(seq_len(N), each = J)
+  it <- rep(seq_len(J), times = N)
+  y <- rbinom(N * J, 1L, plogis(th[p] - b[it]))
+  dat <- list(y = y, p = p, it = it, sch = sch, N = N, J = J, G = G,
+    tie_b = c(1L, 1L, 2L, 3L))
+  m <- jaba_model({
+    b ~ normal(0, 3, dim = J) |> tie(tie_b) |> cut(se = "corrected")
+    su ~ half_normal(2)
+    sw ~ half_normal(2)
+    u ~ normal(0, su, dim = G) |> latent()
+    theta ~ normal(u[sch], sw, dim = N) |> latent()
+    y ~ bernoulli(logit = theta[p] - b[it], observed = TRUE)
+  })
+  fit <- suppressWarnings(suppressMessages(
+    jaba(m, dat, method = "ml", inference = list(u = "laplace", theta = list("quadrature", points = 5L)))
+  ))
+  expect_s3_class(fit, "jaba_cut")
+  expect_true(all(is.finite(coef(fit))))
+})

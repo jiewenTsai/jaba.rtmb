@@ -26,6 +26,7 @@
 #' @param eps Geomin epsilon. Default as Mplus: 0.0001 for two factors, 0.001
 #'   for three, 0.01 for four or more.
 #' @param standardize See `resid_sd`.
+#' @param target Optional target matrix for target (ESEM) rotation (`method = "target"`).
 #' @param n_starts Random starts of the rotation (the best criterion is kept).
 #' @param se Compute delta-method standard errors.
 #' @return A list with `loadings`, `phi` (factor correlations), their `se_*`,

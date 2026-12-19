@@ -235,18 +235,23 @@ cut_code <- function(m) if (inherits(m, "jaba_cut_bugs")) m$expr else m
 
 # jaba(latent = ) 只留模組裡有的變數
 cut_build_args <- function(m, build) {
-  if (is.null(build$latent)) return(build)
   nm <- all.vars(m$expr)
-  lat <- build$latent
-  if (is.list(lat)) {
-    lat <- lapply(lat, \(x) intersect(as.character(x), nm))
-    lat <- lat[lengths(lat) > 0]
-    if (length(lat) == 0) lat <- NULL
-  } else {
-    lat <- intersect(as.character(lat), nm)
-    if (length(lat) == 0) lat <- NULL
+  if (!is.null(build$latent)) {
+    lat <- build$latent
+    if (is.list(lat)) {
+      lat <- lapply(lat, \(x) intersect(as.character(x), nm))
+      lat <- lat[lengths(lat) > 0]
+      if (length(lat) == 0) lat <- NULL
+    } else {
+      lat <- intersect(as.character(lat), nm)
+      if (length(lat) == 0) lat <- NULL
+    }
+    build$latent <- lat
   }
-  build$latent <- lat
+  if (!is.null(build$inference) && is.list(build$inference)) {
+    keep_inf <- intersect(names(build$inference), nm)
+    build$inference <- if (length(keep_inf) > 0L) build$inference[keep_inf] else NULL
+  }
   build
 }
 
@@ -591,8 +596,11 @@ cut_corrected_cov <- function(mods, fit1, fit2, data, inits, run) {
   n2 <- names(fit2$par)
   par <- numeric(length(jn))
   names(par) <- jn
+  # 若 psi 含 |> tie()，自由參數名稱會是 <psi>_free（存在於 fit1$par 而非 fit2$par）
+  psi_pars <- unique(c(psi, setdiff(n1, n2)))
+  psi_pars <- intersect(psi_pars, unique(jn))
   for (v in unique(jn)) {
-    src <- if (v %in% psi) fit1$par[n1 == v] else fit2$par[n2 == v]
+    src <- if (v %in% psi_pars) fit1$par[n1 == v] else fit2$par[n2 == v]
     if (length(src) != sum(jn == v)) {
       stop(sprintf("jaba: cut(): `%s` has %d free elements in the joint model but %d in the module fit", v,
         sum(jn == v), length(src)), call. = FALSE)
@@ -600,20 +608,20 @@ cut_corrected_cov <- function(mods, fit1, fit2, data, inits, run) {
     par[jn == v] <- src
   }
   # 估計尺度要一致（例如 ψ 裡的 SD 在兩個模式都用 log）
-  for (v in psi) {
+  for (v in psi_pars) {
     if ((v %in% joint$layers$log_par) != (v %in% fit1$model$layers$log_par)) {
       stop(sprintf("jaba: cut(): `%s` is on different estimation scales in the two modules", v), call. = FALSE)
     }
   }
   obj <- if (!is.null(joint$sr_adaptive)) adaptive_obj(joint, par, joint$sr_adaptive) else joint$obj
   h <- outer_hessian(obj, par)
-  i_psi <- which(jn %in% psi)
-  i_beta <- which(!jn %in% psi)
+  i_psi <- which(jn %in% psi_pars)
+  i_beta <- which(!jn %in% psi_pars)
   # 聯合模式的 β 順序要和第二步一致
   if (!identical(jn[i_beta], n2)) stop("jaba: cut(): the joint model's parameters do not line up with stage 2", call. = FALSE)
   h21 <- h[i_beta, i_psi, drop = FALSE]
   v2 <- vcov(fit2)
-  s11 <- vcov(fit1)[n1 %in% psi, n1 %in% psi, drop = FALSE]
+  s11 <- vcov(fit1)[n1 %in% psi_pars, n1 %in% psi_pars, drop = FALSE]
   a <- v2 %*% h21
   extra <- a %*% s11 %*% t(a)
   cov <- v2 + extra
@@ -666,7 +674,8 @@ cut_sandwich_cov <- function(mods, fit1, fit2, h21) {
   a11 <- solve(fit_cov(fit1)$cov)
   a22 <- solve(fit_cov(fit2)$cov)
   a21 <- matrix(0, p2, p1)
-  a21[, n1 %in% mods$psi] <- h21
+  psi_pars <- unique(c(mods$psi, paste0(mods$psi, "_free")))
+  a21[, n1 %in% psi_pars] <- h21
   cov <- stacked_sandwich(a11, a21, a22, crossprod(cbind(s1_full, s2)))
   dimnames(cov) <- list(names(fit2$par), names(fit2$par))
   list(cov = cov, r_i = crossprod(s2, s1_full), n_unit = um$n2, scores1 = s1_full, scores2 = s2)
@@ -685,8 +694,9 @@ cut_md_cov <- function(mods, fit1, fit2, cr, sandwich) {
   # 模組 1 的單位先加總到第二步的單位再取 Hessian
   sh1 <- unit_score_hessian(fit1$model, fit1$par, group = um$map)
   jn <- names(cr$joint_par)
-  i_psi <- which(jn %in% mods$psi)
-  i_beta <- which(!jn %in% mods$psi)
+  psi_pars <- unique(c(mods$psi, paste0(mods$psi, "_free")))
+  i_psi <- which(jn %in% psi_pars)
+  i_beta <- which(!jn %in% psi_pars)
   # 聯合模式只要第二步參數（β）那幾列：A₂₁_b、A₂₂_b
   sh2 <- unit_score_hessian(cr$joint, cr$joint_par, rows = i_beta)
   if (sh1$n_unit > um$n2 || sh2$n_unit != um$n2) {
@@ -694,7 +704,7 @@ cut_md_cov <- function(mods, fit1, fit2, cr, sandwich) {
   }
   n1 <- names(fit1$par)
   p1 <- length(n1)
-  i_psi1 <- which(n1 %in% mods$psi)
+  i_psi1 <- which(n1 %in% psi_pars)
   p2 <- length(i_beta)
   a1_unit <- array(0, c(p1, p1, um$n2))
   a1_unit[, , seq_len(sh1$n_unit)] <- sh1$hess

@@ -247,8 +247,14 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
             paste(names(arg_txt), arg_txt, sep = " = ", collapse = ", "))
           if (blk) {
             gname_g <- sprintf(".G%d_%d", k, gi)
-            assign(gname_g, Matrix::sparseMatrix(i = mz$label[gids[members]], j = seq_along(members), x = 1,
-              dims = c(mz$n_grp, length(members))), envir = target)
+            if (isTRUE(mz$is_markov)) {
+              mk_i_g <- (mz$label[gids[members]] - 1L) * mz$markov$n_time + mz$markov$time_label[gids[members]]
+              assign(gname_g, Matrix::sparseMatrix(i = mk_i_g, j = seq_along(members), x = 1,
+                dims = c(mz$markov$n_units * mz$markov$n_time, length(members))), envir = target)
+            } else {
+              assign(gname_g, Matrix::sparseMatrix(i = mz$label[gids[members]], j = seq_along(members), x = 1,
+                dims = c(mz$n_grp, length(members))), envir = target)
+            }
             line <- c(line, sprintf(".lzk <- .lzk + as.vector(%s %%*%% %s)", gname_g, dens))
           } else if (unit_mode) {
             uname_g <- sprintf(".U%d_%d", k, gi)
@@ -268,7 +274,13 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
         }))
         if (is.null(tab)) next
         tab <- tab[ir_topo_order(ir, tab$gid), ]
-        if (blk) tab$grp <- mz$label[tab$gid]
+        if (blk) {
+          tab$grp <- if (isTRUE(mz$is_markov)) {
+            (mz$label[tab$gid] - 1L) * mz$markov$n_time + mz$markov$time_label[tab$gid]
+          } else {
+            mz$label[tab$gid]
+          }
+        }
         if (unit_mode) tab$unit <- unit_gid[tab$gid]
         tname <- sprintf(".rows%d", ci)
         assign(tname, tab, envir = target)
@@ -358,20 +370,35 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
           "})",
           sprintf(".mk_em <- vector(\"list\", %dL)", K_mk),
           sprintf("for (.kz in seq_len(%dL)) {", K_mk),
-          sprintf("  .lzk <- numeric(%dL)", n_u_mk * n_t_mk),
+          sprintf("  .lzk <- RTMB::AD(numeric(%dL))", n_u_mk * n_t_mk),
           paste0("  ", block_lines),
           "  .mk_em[[.kz]] <- .lzk",
           "}",
-          sprintf(".mk_al <- lapply(seq_len(%dL), function(.kz) .mk_lp0[[.kz]] + .mk_em[[.kz]][.mk_u_idx[[1L]]])", K_mk),
-          sprintf("for (.tm in 2L:%dL) {", n_t_mk),
+          sprintf(".mk_al_all <- vector(\"list\", %dL)", n_t_mk),
+          sprintf(".mk_al_all[[1L]] <- lapply(seq_len(%dL), function(.kz) .mk_lp0[[.kz]] + .mk_em[[.kz]][.mk_u_idx[[1L]]])", K_mk),
+          sprintf("if (%dL >= 2L) for (.tm in 2L:%dL) {", n_t_mk, n_t_mk),
           "  .sl <- .mk_tr_sl[[.tm - 1L]]",
           "  .ui <- .mk_u_idx[[.tm]]",
-          sprintf("  .mk_al <- lapply(seq_len(%dL), function(.kc) {", K_mk),
-          sprintf("    .mk_em[[.kc]][.ui] + Reduce(RTMB::logspace_add, lapply(seq_len(%dL), function(.kp) .mk_al[[.kp]] + .mk_ltr[[.kp]][[.kc]][.sl]))", K_mk),
+          sprintf("  .mk_al_all[[.tm]] <- lapply(seq_len(%dL), function(.kc) {", K_mk),
+          sprintf("    .mk_em[[.kc]][.ui] + Reduce(RTMB::logspace_add, lapply(seq_len(%dL), function(.kp) .mk_al_all[[.tm - 1L]][[.kp]] + .mk_ltr[[.kp]][[.kc]][.sl]))", K_mk),
           "  })",
           "}",
-          ".lz <- Reduce(RTMB::logspace_add, .mk_al)",
-          if (unit_mode) ".llu <- .llu + as.vector(.Uz %*% .lz)" else ".ll <- .ll + sum(.lz)"
+          sprintf(".lz <- Reduce(RTMB::logspace_add, .mk_al_all[[%dL]])", n_t_mk),
+          if (unit_mode) ".llu <- .llu + as.vector(.Uz %*% .lz)" else ".ll <- .ll + sum(.lz)",
+          if (!unit_mode) c(
+            sprintf(".mk_be_all <- vector(\"list\", %dL)", n_t_mk),
+            sprintf(".mk_be_all[[%dL]] <- lapply(seq_len(%dL), function(.kp) numeric(%dL))", n_t_mk, K_mk, n_u_mk),
+            sprintf("if (%dL >= 2L) for (.tm in seq.int(%dL, 1L)) {", n_t_mk, n_t_mk - 1L),
+            "  .sl <- .mk_tr_sl[[.tm]]",
+            "  .ui_n <- .mk_u_idx[[.tm + 1L]]",
+            sprintf("  .mk_be_all[[.tm]] <- lapply(seq_len(%dL), function(.kp) {", K_mk),
+            sprintf("    Reduce(RTMB::logspace_add, lapply(seq_len(%dL), function(.kc) .mk_ltr[[.kp]][[.kc]][.sl] + .mk_em[[.kc]][.ui_n] + .mk_be_all[[.tm + 1L]][[.kc]]))", K_mk),
+            "  })",
+            "}",
+            sprintf("post_class <- do.call(c, lapply(seq_len(%dL), function(.kz) do.call(c, lapply(seq_len(%dL), function(.tm) exp(.mk_al_all[[.tm]][[.kz]] + .mk_be_all[[.tm]][[.kz]] - .lz)))))", K_mk, n_t_mk),
+            sprintf("dim(post_class) <- c(%dL, %dL, %dL)", n_u_mk, n_t_mk, K_mk),
+            "RTMB::REPORT(post_class)"
+          )
         )
         if (unit_mode) {
           assign(".Uz", unit_matrix(mk$init_gid), envir = target)

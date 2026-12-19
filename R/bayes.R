@@ -548,8 +548,19 @@ outer_labels <- function(model) {
       nodes <- if (is.null(ir) || is.null(ir$vars[[v]])) character() else ir_elem_names(ir, v, model$idx[[v]])
       pos <- free_positions(model$obj, v)
       elem <- if (length(pos) == length(sel) && length(nodes) >= max(pos) &&
-        !v %in% c(model$layers$pd_par, model$layers$simplex_par)) {
+        !v %in% c(model$layers$pd_par, model$layers$simplex_par, model$layers$ordered_par)) {
         nodes[pos]
+      } else if (v %in% model$layers$ordered_par && !is.null(ir$layer$transform[[v]]$info$blocks)) {
+        blks_o <- ir$layer$transform[[v]]$info$blocks
+        ord_pos <- unlist(blks_o, use.names = FALSE)
+        if (length(ord_pos) == length(sel) && length(nodes) >= max(ord_pos)) {
+          unlist(lapply(blks_o, \(b) {
+            bn <- nodes[b]
+            if (length(bn) > 1L) c(bn[1L], sprintf("log_gap(%s)", bn[-1L])) else bn
+          }), use.names = FALSE)
+        } else {
+          sprintf("ordered(%s[%d])", v, seq_along(sel))
+        }
       } else {
         sprintf("%s[%d]", v, seq_along(sel))
       }

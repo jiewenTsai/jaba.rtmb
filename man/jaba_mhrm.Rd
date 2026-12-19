@@ -4,35 +4,94 @@
 \alias{jaba_mhrm}
 \title{Metropolis-Hastings Robbins-Monro (MH-RM) estimation for high-dimensional latent models}
 \usage{
-jaba_mhrm(model, start = NULL, n_burn = 80L, n_stage2 = 60L, n_iter = 200L,
-  mh_steps = 5L, mh_sd = 0.75, gain_c = 1, gain_alpha = 0.75, he_every = 5L,
-  max_step = 0.5, polyak = 0.5, se = TRUE, se_draws = 80L, tol = 1e-3,
-  win = 20L, min_iter = 60L, mll_draws = 100L, seed = 1L,
-  backend = c("rtmb", "anvl"), device = c("cpu", "cuda"), trace = FALSE)
+jaba_mhrm(
+  model,
+  start = NULL,
+  n_burn = 80L,
+  n_stage2 = 60L,
+  n_iter = 200L,
+  mh_steps = 5L,
+  mh_sd = 0.75,
+  gain_c = 1,
+  gain_alpha = 0.75,
+  he_every = 5L,
+  max_step = 0.5,
+  polyak = 0.5,
+  se = TRUE,
+  se_draws = 80L,
+  tol = 0.001,
+  win = 20L,
+  min_iter = 60L,
+  mll_draws = 100L,
+  seed = 1L,
+  backend = c("rtmb", "anvl"),
+  device = c("cpu", "cuda"),
+  trace = FALSE
+)
 }
 \arguments{
-\item{model}{A \code{jaba_model} with continuous latent variables (\code{laplace()} or \code{quadrature()}).}
+\item{model}{A \code{jaba_model} with continuous latent variables (\code{laplace()} or
+\code{quadrature()}), built with \code{bayes = FALSE} (ML) or \code{bayes = TRUE} (MAP).}
+
 \item{start}{Optional starting vector for outer parameters (estimation scale).}
+
 \item{n_burn}{Stage-1 burn-in iterations (constant gain + MH proposal tuning).}
+
 \item{n_stage2}{Stage-2 stabilization iterations (constant gain).}
+
 \item{n_iter}{Stage-3 Robbins-Monro iterations (decaying gain + Polyak-Ruppert averaging).}
+
 \item{mh_steps}{Number of vectorized MH transitions per MH-RM iteration.}
+
 \item{mh_sd}{Initial Gaussian random-walk proposal SD for latent variables.}
-\item{gain_c}{Numerator constant for Robbins-Monro gain.}
-\item{gain_alpha}{Decay exponent in \code{(0.5, 1]}.}
-\item{he_every}{Refresh interval (iterations) for complete-data outer Hessian.}
+
+\item{gain_c}{Numerator constant for Robbins-Monro gain \code{gain_c / (k ^ gain_alpha)}.}
+
+\item{gain_alpha}{Decay exponent in \verb{(0.5, 1]} (Cai 2010 recommends \code{0.75} to \code{1.0}).}
+
+\item{he_every}{Refresh interval (iterations) for complete-data outer Hessian in Stage 3.}
+
 \item{max_step}{Maximum Euclidean step size per outer parameter update.}
-\item{polyak}{Fraction of Stage-3 iterates averaged for the final estimate.}
-\item{se}{Logical; if \code{TRUE}, computes Louis (1982) observed information and SEs.}
+
+\item{polyak}{Fraction of Stage-3 iterates averaged for the final estimate (\code{0} uses last iterate).}
+
+\item{se}{Logical; if \code{TRUE}, computes Louis (1982) observed information and SEs
+from \code{se_draws} post-convergence MH samples at the final estimate.}
+
 \item{se_draws}{Number of posterior MH draws used for Louis observed information.}
+
+\item{tol}{Window early-stopping tolerance in Stage 3 (\code{0} disables early stopping).}
+
+\item{win}{Window size (iterations) for Stage-3 early stopping check (default \code{20L}).}
+
+\item{min_iter}{Minimum Stage-3 iterations before early stopping can trigger.}
+
+\item{mll_draws}{Number of Monte Carlo Importance Sampling draws per unit for
+estimating the marginal log-likelihood (\code{0} skips \code{logLik}/\code{AIC}/\code{BIC}).}
+
 \item{seed}{Random seed.}
+
+\item{backend}{Computation backend: \code{"rtmb"} (default) or \code{"anvl"} (XLA-compiled
+fused MH transitions + complete-data gradient via \code{anvl::jit()}).}
+
+\item{device}{Target device for \code{backend = "anvl"}: \code{"cpu"} (default) or \code{"cuda"}.}
+
 \item{trace}{Logical; if \code{TRUE}, prints periodic progress.}
 }
 \value{
-A \code{jaba_mhrm} object (compatible with \code{\link{jaba_values}}, \code{coef()}, \code{vcov()}, \code{print()}).
+A \code{jaba_mhrm} object (compatible with \code{\link[=jaba_values]{jaba_values()}}, \code{coef()}, \code{vcov()}, \code{logLik()}, \code{AIC()}, \code{BIC()}, \code{print()}).
 }
 \description{
 Implements Cai's (2010a, 2010b) three-stage MH-RM algorithm (the flagship
 high-dimensional MIRT estimator of flexMIRT and mirt) directly on any
-\code{jaba_model} with continuous latent variables.
+\code{jaba_model} with continuous latent variables (\code{laplace()} or \code{quadrature()}).
+}
+\details{
+Each iteration runs vectorized per-unit random-walk Metropolis-Hastings via
+\code{model$make_unit_f()}, computes the exact complete-data score and outer
+information matrix via RTMB automatic differentiation, and updates the outer
+parameters using the Robbins-Monro stochastic approximation with recursive
+information filtering and Polyak-Ruppert tail averaging. Optional
+post-convergence Louis (1982) observed information yields asymptotic standard
+errors and \code{vcov()}.
 }
