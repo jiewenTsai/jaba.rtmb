@@ -194,6 +194,36 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
       x[!is.na(fv)] <- fv[!is.na(fv)]
       inits[[v]] <- x
     }
+    # tie()：若使用者以原宣告變數名提供 inits[[v]]，驗證相等／固定拘束並轉寫至 inits[[free_var]]
+    for (v in intersect(names(tr$tie), names(inits))) {
+      ti <- tr$tie[[v]]
+      iv <- inits[[v]]
+      if (!is.numeric(iv) || length(iv) != length(ti$map)) {
+        stop(sprintf("jaba: `inits$%s` has length %d, expected %d", v, length(iv), length(ti$map)), call. = FALSE)
+      }
+      iv_num <- as.numeric(iv)
+      if (!is.null(ti$fixed)) {
+        fx <- as.numeric(ti$fixed)
+        chk_fx <- !is.na(fx) & !is.na(iv_num)
+        if (any(abs(iv_num[chk_fx] - fx[chk_fx]) > 1e-8)) {
+          stop(sprintf("jaba: `inits$%s` conflicts with fixed values in fix()/tie()", v), call. = FALSE)
+        }
+      }
+      if (is.null(inits[[ti$free_var]]) && ti$n_free > 0L) {
+        fv_init <- numeric(ti$n_free)
+        for (g in seq_len(ti$n_free)) {
+          idx_g <- which(!is.na(ti$map) & ti$map == g)
+          vg <- iv_num[idx_g]
+          vg_fin <- vg[!is.na(vg)]
+          if (length(vg_fin) > 1L && max(abs(vg_fin - vg_fin[1L])) > 1e-8) {
+            stop(sprintf("jaba: `inits$%s` assigns different starting values to tied elements", v), call. = FALSE)
+          }
+          fv_init[g] <- if (length(vg_fin) > 0L) vg_fin[1L] else NA_real_
+        }
+        inits[[ti$free_var]] <- fv_init
+      }
+      inits[[v]] <- NULL
+    }
     map <- utils::modifyList(tr$map, map)
     # 管線給的設定：quadrature(points =)、grid(nodes =)、vi()
     if (is.null(sr_adaptive)) sr_adaptive <- tr$sr_adaptive
@@ -297,15 +327,16 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     sr <- auto$sr
     marginalize <- auto$marginalize
     ord_names_fix <- if (is.character(ordered_par)) ordered_par else (names(ordered_par) %||% character())
-    if (length(log_par) == 0) log_par <- setdiff(auto$log_par, ord_names_fix)
+    if (length(log_par) == 0) log_par <- auto$log_par
     if (length(pd_par) == 0) pd_par <- setdiff(auto$pd_par, ord_names_fix)
     if (is.null(sr_adaptive) && is.null(integrate)) sr_adaptive <- auto$sr_adaptive
     auto$priors <- priors_added
     given <- c(names(data), names(constants))
     roles <- prior_roles(code, fixed)
     scale <- lapply(setNames(fixed, fixed), \(v) if (roles[[v]] %in% c("sd", "prec", "var")) prior_scale(ir, v, data))
+    user_init_vars <- names(inits) %||% character()
     ir <- fill_inits(ir, fixed, mult = product_factors(code, given), roles = roles, scale = scale)
-    for (v in intersect(ord_names_fix, fixed)) {
+    for (v in setdiff(intersect(ord_names_fix, fixed), user_init_vars)) {
       entry <- if (is.list(ordered_par)) ordered_par[[v]] else NULL
       dims_v <- ir$vars[[v]]$dims
       blks <- if (is.list(entry) && !is.null(entry$blocks)) {
@@ -436,7 +467,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     layers = list(fixed = fixed, random = random, sr = sr, marginalize = marginalize, pd_par = pd_par,
       simplex_par = br$simplex_par,
       ordered_par = br$ordered_par,
-      log_par = log_par),
+      log_par = setdiff(log_par, br$ordered_par)),
     bayes = bayes, input = input, sr_adaptive = sr_adaptive, auto = auto,
     lower = bounds$lower, upper = bounds$upper, idx = br$idx, source = source_info,
     anvl_cache = new.env(parent = emptyenv()),
@@ -778,6 +809,9 @@ outer_nlminb <- function(par, fn, gr, lower, upper, control = list(), refine = T
 warn_identical_classes <- function(fit) {
   if (length(fit$model$layers$marginalize) == 0 || isTRUE(fit$model$bayes)) return(invisible())
   pc <- tryCatch(post_class(fit), error = function(e) NULL)
+  if (!is.null(pc) && length(dim(pc)) == 3L) {
+    pc <- matrix(pc, nrow = dim(pc)[1L] * dim(pc)[2L], ncol = dim(pc)[3L])
+  }
   if (is.null(pc) || !is.matrix(pc) || nrow(pc) < 2 || ncol(pc) < 2) return(invisible())
   spread <- max(apply(pc, 2, \(col) diff(range(col, na.rm = TRUE))))
   if (is.finite(spread) && spread < 1e-4) {

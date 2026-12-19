@@ -283,10 +283,14 @@ cut_modules <- function(model, data, latent_arg = NULL) {
     names(stmts) <- name_of
     psi <- name_of[is_cut]
   }
+  cut_eval_env <- list2env(
+    if (is.list(data) && !is.null(names(data))) data[nzchar(names(data))] else list(),
+    parent = if (bugs || !isTRUE(getOption("jaba.ir.strict", TRUE))) model$env else baseenv()
+  )
   setting <- function(a, default) {
     vals <- unique(lapply(sp[is_cut], \(x) {
       v <- x$cut[[a]]
-      if (is.null(v)) NULL else eval(v, model$env)
+      if (is.null(v)) NULL else eval(v, cut_eval_env)
     }))
     vals <- Filter(Negate(is.null), vals)
     if (length(vals) > 1) stop(sprintf("jaba_model: cut(%s =) must be the same for every variable", a), call. = FALSE)

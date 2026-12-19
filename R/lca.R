@@ -110,21 +110,30 @@ jaba_lca <- function(model, starts = c(20L, 4L), init_iter = 20L, start = NULL,
 #' @export
 jaba_lca_summary <- function(fit) {
   P <- post_class(fit)
-  n <- nrow(P)
-  K <- ncol(P)
+  if (length(dim(P)) == 3L) {
+    n_subj <- dim(P)[1L]
+    K <- dim(P)[3L]
+    P_mat <- matrix(P, nrow = dim(P)[1L] * dim(P)[2L], ncol = K)
+  } else {
+    P_mat <- as.matrix(P)
+    n_subj <- nrow(P_mat)
+    K <- ncol(P_mat)
+  }
+  n_cells <- nrow(P_mat)
   if (K < 2L) stop("jaba_lca_summary: need at least 2 classes", call. = FALSE)
-  modal <- max.col(P, ties.method = "first")
+  modal <- max.col(P_mat, ties.method = "first")
   modal_n <- tabulate(modal, nbins = K)
-  modal_prop <- modal_n / n
-  post_prop <- colMeans(P)
+  modal_prop <- modal_n / n_cells
+  post_prop <- colMeans(P_mat)
   avepp <- vapply(seq_len(K), \(k) {
     idx <- which(modal == k)
-    if (length(idx) == 0L) NA_real_ else mean(P[idx, k])
+    if (length(idx) == 0L) NA_real_ else mean(P_mat[idx, k])
   }, numeric(1))
   occ <- (avepp / pmax(1 - avepp, 1e-12)) / pmax(post_prop / pmax(1 - post_prop, 1e-12), 1e-12)
-  entropy <- 1 - (-sum(P * log(pmax(P, 1e-300)))) / (n * log(K))
+  entropy <- 1 - (-sum(P_mat * log(pmax(P_mat, 1e-300)))) / (n_cells * log(K))
   ll <- as.numeric(logLik(fit))
   k_par <- length(fit$par)
+  n <- n_subj
   ic <- c(
     logLik = ll,
     npar = k_par,

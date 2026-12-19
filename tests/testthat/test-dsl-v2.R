@@ -338,3 +338,111 @@ test_that("Audit #6 & #7 (RTMB): tie() |> cut() and cut() + Stage-2-only inferen
   expect_s3_class(fit, "jaba_cut")
   expect_true(all(is.finite(coef(fit))))
 })
+
+
+# --- Carbon Full-Stack Adversarial Audit Regressions (E35) ---
+
+test_that("Carbon P0-5 & P1-5 (RTMB): factor/character coords indexing and mixture() with NA observed outcomes", {
+  old_opt <- options(jaba.ir.strict = TRUE)
+  on.exit(options(old_opt), add = TRUE)
+
+  # P0-5: non-alphabetical coords with factor/character index in quadrature()
+  set.seed(101)
+  coords <- list(person = c("Bob", "Alice", "Carol"), item = c("Q2", "Q1"))
+  grid <- expand.grid(p = coords$person, it = coords$item, stringsAsFactors = FALSE)
+  p_true <- c(Bob = 1.5, Alice = -1.5, Carol = 0.0)
+  b_true <- c(Q2 = -0.5, Q1 = 0.5)
+  y <- rnorm(nrow(grid), p_true[grid$p] - b_true[grid$it], 0.3)
+  m_fac <- jaba_model({
+    b ~ normal(0, 3, dim = "item")
+    s ~ half_normal(2)
+    theta ~ normal(0, 1, dim = "person") |> quadrature(points = 7)
+    y ~ normal(theta[p] - b[it], s, observed = TRUE)
+  })
+  fit_chr <- suppressWarnings(suppressMessages(
+    jaba(m_fac, list(p = grid$p, it = grid$it, y = y), method = "ml", coords = coords)
+  ))
+  fit_fac <- suppressWarnings(suppressMessages(
+    jaba(m_fac, list(p = factor(grid$p), it = factor(grid$it), y = y), method = "ml", coords = coords)
+  ))
+  expect_equal(as.numeric(logLik(fit_chr)), as.numeric(logLik(fit_fac)), tolerance = 1e-10)
+  expect_equal(unname(coef(fit_chr)), unname(coef(fit_fac)), tolerance = 1e-8)
+
+  # P1-5: mixture(..., observed = TRUE) with NA in y matches non-NA subset exactly
+  y_mix <- c(-2.1, -1.8, NA_real_, 2.0, 2.3, NA_real_)
+  m_mix <- jaba_model({
+    w ~ dirichlet(c(2, 2))
+    mu ~ normal(0, 5, dim = 2) |> ordered()
+    y ~ mixture(w, normal(mu[1], 1), normal(mu[2], 1), observed = TRUE)
+  })
+  mod_na <- jaba(m_mix, list(y = y_mix), method = NULL, inits = list(w = c(0.5, 0.5), mu = c(-2, 2)))
+  mod_ok <- jaba(m_mix, list(y = y_mix[!is.na(y_mix)]), method = NULL, inits = list(w = c(0.5, 0.5), mu = c(-2, 2)))
+  expect_equal(as.numeric(mod_na$obj$fn(mod_na$obj$par)), as.numeric(mod_ok$obj$fn(mod_ok$obj$par)), tolerance = 1e-12)
+})
+
+test_that("Carbon P1-1, P1-4, P1-6, P2-2 (RTMB): positive ordered() constraint, 3D markov LCA summary, tie() inits, and cut() strict env", {
+  old_opt <- options(jaba.ir.strict = TRUE)
+  on.exit(options(old_opt), add = TRUE)
+
+  # P1-1: positive prior + ordered() enforces s[1] > 0 even when data pulls s[1] negative under ML
+  y_pull <- c(-3.0, -2.5, -2.0, 0.5, 1.0)
+  m_pos_ord <- jaba_model({
+    s ~ lognormal(0, 1, dim = 2) |> ordered()
+    y ~ normal(s[grp], 0.5, observed = TRUE)
+  })
+  fit_po <- suppressWarnings(suppressMessages(
+    jaba(m_pos_ord, list(y = y_pull, grp = c(1L, 1L, 1L, 2L, 2L)), method = "ml")
+  ))
+  s_hat <- jaba_values(fit_po)$s
+  expect_gt(s_hat[1L], 0)
+  expect_gt(s_hat[2L], s_hat[1L])
+
+  # Bad user inits on positive ordered() fail fast instead of being silently overwritten
+  expect_error(
+    jaba(m_pos_ord, list(y = y_pull, grp = c(1L, 1L, 1L, 2L, 2L)), method = NULL, inits = list(s = c(-1, 1))),
+    "strictly positive"
+  )
+
+  # P1-4: 3D markov() |> enumerate() works in warn_identical_classes and jaba_lca_summary
+  set.seed(102)
+  N <- 10L; Tt <- 3L; K <- 2L
+  grid <- expand.grid(pid = seq_len(N), tid = seq_len(Tt))
+  y_mk <- ifelse(grid$pid <= 5L, rnorm(nrow(grid), -2, 0.5), rnorm(nrow(grid), 2, 0.5))
+  m_mk <- jaba_model({
+    pi0 ~ dirichlet(c(2, 2))
+    A ~ dirichlet(c(2, 2), dim = 2)
+    mu ~ normal(0, 3, dim = 2) |> ordered()
+    z ~ markov(pi0, A, dim = c(N, Tt)) |> enumerate()
+    y ~ normal(mu[z[pid, tid]], 0.6, observed = TRUE)
+  })
+  fit_mk <- suppressWarnings(suppressMessages(
+    jaba(m_mk, list(y = y_mk, pid = grid$pid, tid = grid$tid, N = N, Tt = Tt), method = "ml",
+      inits = list(pi0 = c(0.5, 0.5), A = matrix(c(0.8, 0.2, 0.2, 0.8), 2, 2, byrow = TRUE), mu = c(-1.5, 1.5)))
+  ))
+  lca_sm <- jaba_lca_summary(fit_mk)
+  expect_s3_class(lca_sm, "jaba_lca_summary")
+  expect_equal(lca_sm$n, N)
+  expect_equal(sum(lca_sm$classes$modal_n), N * Tt)
+
+  # P1-6: user inits supplied under |> tie() declared variable name map to <var>_free
+  m_tie_in <- jaba_model({
+    b ~ normal(0, 3, dim = 3) |> tie(c(1, 1, 2))
+    y ~ normal(b[idx], 1, observed = TRUE)
+  })
+  mod_ti <- jaba(m_tie_in, list(y = c(1, 1, 2), idx = 1:3), method = NULL, inits = list(b = c(0.7, 0.7, -0.4)))
+  expect_equal(unname(mod_ti$obj$par), c(0.7, -0.4), tolerance = 1e-12)
+  expect_error(
+    jaba(m_tie_in, list(y = c(1, 1, 2), idx = 1:3), method = NULL, inits = list(b = c(0.7, 0.9, -0.4))),
+    "different starting values to tied elements"
+  )
+
+  # P2-2: cut() option symbol in data resolves without leaking caller env in strict mode
+  m_cut_d <- jaba_model({
+    a ~ normal(0, 2) |> cut(draws = D_in_data, se = "naive")
+    b ~ normal(0, 2)
+    y1 ~ normal(a, 1, observed = TRUE)
+    y2 ~ normal(a + b, 1, observed = TRUE)
+  })
+  mods_cd <- jaba:::cut_modules(m_cut_d, list(y1 = rnorm(8), y2 = rnorm(8), D_in_data = 12L))
+  expect_equal(mods_cd$draws, 12L)
+})
