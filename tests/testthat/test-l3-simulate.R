@@ -107,7 +107,7 @@ test_that("models simulate() cannot draw from give a clear error", {
   # 自訂對數概似：沒有抽樣的方法
   ll_mod <- jaba(jaba_model({
     mu ~ normal(0, 10)
-    y ~ loglik(-(y - mu)^2 / 2, dim = n)
+    y ~ loglik(-(y - mu)^2 / 2, dim = n, observed = TRUE)
   }), data = list(y = rnorm(30), n = 30))
   expect_error(simulate(jaba_ml(ll_mod)), "cannot be simulated")
 })
@@ -267,7 +267,7 @@ test_that("truncated data are drawn inside the bounds (IR engine; RTMB would ign
   fit <- jaba(jaba_model({
     mu ~ normal(0, 10)
     sigma ~ half_normal(5)
-    y ~ normal(mu, sigma, lower = 0)
+    y ~ normal(mu, sigma, lower = 0, observed = TRUE)
   }), data = list(y = y), method = "ml")
   sims <- simulate(fit, nsim = 200, seed = 1)
   expect_identical(attr(sims, "engine"), "ir")

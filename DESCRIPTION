@@ -1,6 +1,6 @@
 Package: jaba
 Title: Just Another Bayesian Approximation: Layered Latent Variable Models on the RTMB Engine
-Version: 0.9.1
+Version: 0.9.2
 Authors@R: person("Jie-Wen", "Tsai", email = "tsai.jiewen@gmail.com", role = c("aut", "cre", "cph"))
 Description: Writes models given in an embedded R syntax (jaba_model()) as
     vectorized RTMB objective functions. Each unknown is placed in a layer:
@@ -19,7 +19,7 @@ Encoding: UTF-8
 Depends:
     R (>= 4.4.0)
 Imports:
-    jaba.ir,
+    jaba.ir (>= 0.3.1),
     RTMB,
     TMB,
     Matrix,

@@ -16,7 +16,7 @@ model_2pl_dsl <- jaba_model({
   b ~ normal(0, 2, dim = n_item)
   theta ~ normal(0, 1, dim = n_person) |> quadrature()
   eta <- a[item] * (theta[person] - b[item])
-  y ~ bernoulli(logit = eta)
+  y ~ bernoulli(logit = eta, observed = TRUE)
 })
 
 long_2pl_data <- function(y_wide) {
@@ -64,7 +64,7 @@ test_that("Seeds in the embedded syntax gives the same fit as BUGS", {
     alpha12 ~ normal(0, 10)
     sigma ~ half_normal(1)
     b ~ normal(0, sigma, dim = n_plate) |> laplace()
-    r ~ binomial(n, logit = alpha0 + alpha1 * x1 + alpha2 * x2 + alpha12 * x1 * x2 + b)
+    r ~ binomial(n, logit = alpha0 + alpha1 * x1 + alpha2 * x2 + alpha12 * x1 * x2 + b, observed = TRUE)
   })
   code_seeds <- quote({
     alpha0 ~ dnorm(0, sd = 10)
@@ -91,19 +91,19 @@ test_that("the embedded syntax gives clear errors", {
   }), dat), "for loops are not allowed")
   expect_error(dsl_translate(jaba_model({
     u ~ normal(0, 1, dim = n_g)
-    y ~ bernoulli(logit = u)
+    y ~ bernoulli(logit = u, observed = TRUE)
   }), dat), "argument logit of bernoulli\\(\\) for `y` has length 2; it must have length 1 or 3")
   expect_error(dsl_translate(jaba_model({
-    y ~ bernoulli(logit = u[g])
+    y ~ bernoulli(logit = u[g], observed = TRUE)
   }), dat), "`u` is used before it is defined")
   expect_error(dsl_translate(jaba_model({
     z ~ bernoulli(p = 0.5)
   }), dat), "`z ~ ...` is not in `data` and nothing in the model uses it")
   expect_error(dsl_translate(jaba_model({
     u <- normal(0, 1)
-  }), dat), "a distribution is written with `~`: u ~ normal\\(0, 1\\)")
+  }), dat), "is written with `~`: u ~ normal\\(0, 1\\)")
   expect_error(dsl_translate(jaba_model({
-    y ~ bernoulli(p = 0.5) |> laplace()
+    y ~ bernoulli(p = 0.5, observed = TRUE) |> laplace()
   }), dat), "`y` is in `data` \\(observed\\), so it cannot be integrated out")
   expect_error(dsl_translate(jaba_model({
     u ~ normal(0, 1, dim = n_g) |> quadrature(15)
@@ -118,7 +118,7 @@ test_that("the embedded syntax gives clear errors", {
     u ~ normal(0, scale = 1)
   }), dat), "normal\\(\\) has no argument scale")
   expect_error(dsl_translate(jaba_model({
-    y ~ bernoulli(p = 0.5, logit = 0)
+    y ~ bernoulli(p = 0.5, logit = 0, observed = TRUE)
   }), dat), "exactly one of p = and logit =")
   expect_error(dsl_translate(jaba_model({
     u ~ normal(0, 1)
@@ -134,7 +134,7 @@ test_that("a discrete latent class (categorical |> enumerate()) gives the same f
     mu ~ normal(0, 10, dim = n_class)
     sigma ~ half_normal(5)
     z ~ categorical(p, dim = n) |> enumerate()
-    y ~ normal(mu[z], sigma)
+    y ~ normal(mu[z], sigma, observed = TRUE)
   })
   tr <- dsl_translate(mix, list(y = y, n = 200, n_class = 2))
   # rep(1, n_class) 只用到資料：先算成常數
@@ -171,7 +171,7 @@ test_that("a matrix of latent variables (dim = c(n, 2)) gives the same fit as BU
     a ~ lognormal(0, 1, dim = n_item)
     d ~ normal(0, 2, dim = n_item)
     theta ~ normal(0, 1, dim = c(n_person, 2)) |> quadrature()
-    y ~ bernoulli(logit = a[item] * theta[person, dimension[item]] + d[item])
+    y ~ bernoulli(logit = a[item] * theta[person, dimension[item]] + d[item], observed = TRUE)
   })
   code <- quote({
     for (j in 1:J) {
@@ -200,7 +200,7 @@ test_that("multi_normal random intercepts and slopes match lme4 (sleepstudy)", {
     sigma ~ half_normal(100)
     Sigma ~ inv_wishart(3, diag(2))
     u ~ multi_normal(c(0, 0), cov = Sigma, dim = n_subj) |> laplace()
-    y ~ normal(beta0 + u[subj, 1] + (beta1 + u[subj, 2]) * time, sigma)
+    y ~ normal(beta0 + u[subj, 1] + (beta1 + u[subj, 2]) * time, sigma, observed = TRUE)
   })
   tr <- dsl_translate(model, dat)
   expect_equal(deparse1(tr$code[[6]]), "for (i in 1L:18L) u[i, 1L:2L] ~ dmnorm(mean = u_mu[1L:2L], cov = Sigma[1L:2L, 1L:2L])")
@@ -223,7 +223,7 @@ test_that("ar1() with measurement error matches arima's ARMA(1, 1)", {
     sigma ~ half_normal(5)
     sigma_y ~ half_normal(5)
     x ~ ar1(rho, sigma, dim = n_t) |> laplace()
-    y ~ normal(mu + x, sigma_y)
+    y ~ normal(mu + x, sigma_y, observed = TRUE)
   })
   tr <- dsl_translate(model, list(y = y, n_t = n_t))
   expect_equal(deparse1(tr$code[[6]]), "x[1L] ~ dnorm(mean = 0, sd = sigma/sqrt(1 - rho^2))")
@@ -240,20 +240,20 @@ test_that("vector and matrix arguments give clear errors", {
   expect_error(dsl_translate(jaba_model({
     u ~ normal(0, 1, dim = c(n_g, 2))
     v <- u + 1
-  }), dat), "`u` is a matrix; index it")
+  }), dat), "`u` is an array; index it")
   expect_error(dsl_translate(jaba_model({
     S ~ inv_wishart(3, M)
   }), dat), "must be a square matrix")
   expect_error(dsl_translate(jaba_model({
     mu ~ normal(0, 1, dim = 3)
-    y ~ multi_normal(mu, cov = diag(2))
+    y ~ multi_normal(mu, cov = diag(2), observed = TRUE)
   }), dat), "different sizes \\(3, 2\\)")
   expect_error(dsl_translate(jaba_model({
     x ~ ar1(0.5, 1)
   }), dat), "needs dim = the length of the series")
   expect_error(dsl_translate(jaba_model({
-    y ~ multi_normal(c(0, 0), cov = diag(2), prec = diag(2))
-  }), dat), "exactly one of cov = and prec =")
+    y ~ multi_normal(c(0, 0), cov = diag(2), prec = diag(2), observed = TRUE)
+  }), dat), "exactly one of cov =, prec =")
 })
 
 test_that("method pipes carry their settings: quadrature(points =), grid(nodes =), integrate() alias", {
@@ -261,7 +261,7 @@ test_that("method pipes carry their settings: quadrature(points =), grid(nodes =
   m_q <- jaba_model({
     b ~ normal(0, 2, dim = n_item)
     theta ~ normal(0, 1, dim = n_person) |> quadrature(points = 15)
-    y ~ bernoulli(logit = theta[person] - b[item])
+    y ~ bernoulli(logit = theta[person] - b[item], observed = TRUE)
   })
   tr <- dsl_translate(m_q, dat)
   expect_equal(tr$latent, list(quadrature = "theta"))
@@ -271,7 +271,7 @@ test_that("method pipes carry their settings: quadrature(points =), grid(nodes =
   m_g <- jaba_model({
     b ~ normal(0, 2, dim = n_item)
     theta ~ normal(0, 1, dim = n_person) |> grid(nodes = seq(-5, 5, 0.5))
-    y ~ bernoulli(logit = theta[person] - b[item])
+    y ~ bernoulli(logit = theta[person] - b[item], observed = TRUE)
   })
   tr <- dsl_translate(m_g, dat)
   expect_equal(tr$latent, list(grid = "theta"))
@@ -281,7 +281,9 @@ test_that("method pipes carry their settings: quadrature(points =), grid(nodes =
     theta ~ normal(0, 1, dim = n_person) |> integrate("sum")
     y ~ bernoulli(logit = theta[person] - b[item])
   })
-  expect_equal(dsl_translate(m_alias, dat)$latent, list(sum = "theta"))
+  # jaba.ir 0.2.0 起 strict 預設開：integrate() 已移除，只在 strict = FALSE 時當別名
+  expect_error(dsl_translate(m_alias, dat), "integrate\\(\\)` is removed")
+  expect_equal(dsl_translate(m_alias, dat, strict = FALSE)$latent, list(sum = "theta"))
 })
 
 test_that("vi() runs jaba_vi() with its settings, as jaba(method = \"vi\") on BUGS", {
@@ -293,7 +295,7 @@ test_that("vi() runs jaba_vi() with its settings, as jaba(method = \"vi\") on BU
     alpha1 ~ normal(0, 10)
     sigma ~ half_normal(1)
     b ~ normal(0, sigma, dim = n_plate) |> vi(q = 9)
-    r ~ binomial(n, logit = alpha0 + alpha1 * x1 + b)
+    r ~ binomial(n, logit = alpha0 + alpha1 * x1 + b, observed = TRUE)
   })
   expect_equal(dsl_translate(model, seeds)$vi, list(q = 9))
   fit_dsl <- jaba(model, data = seeds)
@@ -320,12 +322,12 @@ test_that("loglik() gives the same fit as the built-in distribution (Poisson)", 
     b0 ~ normal(0, 10)
     b1 ~ normal(0, 10)
     eta <- b0 + b1 * x
-    y ~ loglik(y * eta - exp(eta) - lgamma(y + 1))
+    y ~ loglik(y * eta - exp(eta) - lgamma(y + 1), observed = TRUE)
   })
   m_p <- jaba_model({
     b0 ~ normal(0, 10)
     b1 ~ normal(0, 10)
-    y ~ poisson(log = b0 + b1 * x)
+    y ~ poisson(log = b0 + b1 * x, observed = TRUE)
   })
   # 式子裡的 y 指資料：換成常數 y_value，宣告不引用自己
   tr <- dsl_translate(m_ll, list(y = y, x = x))
@@ -342,7 +344,7 @@ test_that("lower = truncates data and parameters", {
   model <- jaba_model({
     mu ~ normal(0, 10)
     sigma ~ half_normal(5)
-    y ~ normal(mu, sigma, lower = 0)
+    y ~ normal(mu, sigma, lower = 0, observed = TRUE)
   })
   tr <- dsl_translate(model, list(y = y))
   expect_equal(deparse1(tr$code[[4]]), "for (i in 1L:60L) y[i] ~ T(dnorm(mean = mu, sd = sigma), 0, Inf)")
@@ -355,7 +357,7 @@ test_that("lower = truncates data and parameters", {
   # 參數：normal(0, 1, lower = 0) 就是半常態
   m_par <- jaba_model({
     s ~ normal(0, 1, lower = 0)
-    y ~ normal(0, s)
+    y ~ normal(0, s, observed = TRUE)
   })
   expect_equal(deparse1(dsl_translate(m_par, list(y = y))$code[[2]]), "s ~ T(dnorm(mean = 0, sd = 1), 0, Inf)")
   expect_error(dsl_translate(jaba_model({
@@ -376,7 +378,7 @@ test_that("fix() and a three-factor CFA match lavaan (Holzinger-Swineford)", {
     sigma ~ half_normal(10, dim = n_ind)
     Phi ~ inv_wishart(4, diag(3))
     eta ~ multi_normal(c(0, 0, 0), cov = Phi, dim = n) |> laplace()
-    y ~ normal(nu[ind] + lambda[ind] * eta[person, factor[ind]], sigma[ind])
+    y ~ normal(nu[ind] + lambda[ind] * eta[person, factor[ind]], sigma[ind], observed = TRUE)
   })
   tr <- dsl_translate(cfa, dat)
   expect_equal(tr$map$lambda, factor(c(NA, 1, 2, NA, 3, 4, NA, 5, 6)))
@@ -397,7 +399,7 @@ test_that("fix() gives clear errors", {
     y ~ normal(u[1] + u[2], 1)
   }), dat), "fix\\(\\) for `u` needs 2 values")
   expect_error(dsl_translate(jaba_model({
-    y ~ normal(0, 1) |> fix(1)
+    y ~ normal(0, 1, observed = TRUE) |> fix(1)
   }), dat), "`y` is in `data`, so fix\\(\\) does not apply")
 })
 
@@ -409,7 +411,7 @@ test_that("statement order, design matrices, unused data and badly scaled data (
   ref <- as.numeric(logLik(lm(y ~ x)))
   # 敘述順序不影響意思（BUGS 是宣告式的）
   rev_mod <- jaba_model({
-    y ~ normal(mu, s)
+    y ~ normal(mu, s, observed = TRUE)
     mu <- b0 + b1 * x
     s ~ half_normal(5)
     b1 ~ normal(0, 10)
@@ -427,7 +429,7 @@ test_that("statement order, design matrices, unused data and badly scaled data (
   mm <- jaba_model({
     beta ~ normal(0, 10, dim = 3)
     s ~ half_normal(5)
-    y ~ normal(X %*% beta, s)
+    y ~ normal(X %*% beta, s, observed = TRUE)
   })
   expect_match(vapply(as.list(dsl_translate(mm, list(y = y, X = X))$code)[-1], deparse1, ""), all = FALSE,
     "inprod(X[X_row[i], 1L:3L], beta[1L:3L])",
@@ -436,7 +438,7 @@ test_that("statement order, design matrices, unused data and badly scaled data (
   ip <- jaba_model({
     beta ~ normal(0, 10, dim = 3)
     s ~ half_normal(5)
-    y ~ normal(inprod(X[obs, ], beta), s)
+    y ~ normal(inprod(X[obs, ], beta), s, observed = TRUE)
   })
   expect_equal(as.numeric(logLik(jaba(ip, data = list(y = y, X = X, obs = seq_len(n)), method = "ml"))), ref_q,
     tolerance = 1e-7)
@@ -445,7 +447,7 @@ test_that("statement order, design matrices, unused data and badly scaled data (
     b0 ~ normal(0, 10)
     b1 ~ normal(0, 10)
     s ~ half_normal(5)
-    y ~ normal(b0 + b1 * x, s)
+    y ~ normal(b0 + b1 * x, s, observed = TRUE)
   })
   expect_equal(as.numeric(logLik(jaba(lm_mod, data = list(y = y, x = x, note = letters), method = "ml"))), ref,
     tolerance = 1e-7)
@@ -464,7 +466,7 @@ test_that("min() and max() with two arguments are elementwise; pow() outside a r
     b0 ~ normal(0, 10)
     b1 ~ normal(0, 10)
     s ~ half_normal(5)
-    y ~ normal(b0 + b1 * max(0, x), s)
+    y ~ normal(b0 + b1 * max(0, x), s, observed = TRUE)
   })
   fit <- jaba(hinge, data = list(y = y, x = x), method = "ml")
   expect_equal(as.numeric(logLik(fit)), as.numeric(logLik(lm(y ~ pmax(0, x)))), tolerance = 1e-7)
@@ -473,7 +475,7 @@ test_that("min() and max() with two arguments are elementwise; pow() outside a r
     b1 ~ normal(0, 10)
     s ~ half_normal(5)
     x2 <- pow(x, 2)
-    y ~ normal(b0 + b1 * x2, s)
+    y ~ normal(b0 + b1 * x2, s, observed = TRUE)
   })
   code <- vapply(as.list(dsl_translate(sq, list(y = y, x = x))$code)[-1], deparse1, "")
   expect_match(code, "pow(x[i], 2)", all = FALSE, fixed = TRUE)
@@ -481,7 +483,7 @@ test_that("min() and max() with two arguments are elementwise; pow() outside a r
   rm <- jaba_model({
     b ~ normal(0, 10)
     s ~ half_normal(5)
-    y ~ normal(b * max(W[id, ]), s)
+    y ~ normal(b * max(W[id, ]), s, observed = TRUE)
   })
   w_mat <- matrix(runif(n * 3), n, 3)
   code <- vapply(as.list(dsl_translate(rm, list(y = y, W = w_mat, id = seq_len(n)))$code)[-1], deparse1, "")
@@ -497,7 +499,7 @@ test_that("jaba() takes only jaba_model() models from users; BUGS code points to
   m <- jaba_model({
     mu ~ normal(0, 10)
     s ~ half_normal(5)
-    y ~ normal(mu, s)
+    y ~ normal(mu, s, observed = TRUE)
   })
   dat <- list(y = c(0.1, -0.4, 1.2, 0.3))
   expect_error(jaba(m, data = dat, latent = list(laplace = "mu")), "`latent` is not an argument of jaba")

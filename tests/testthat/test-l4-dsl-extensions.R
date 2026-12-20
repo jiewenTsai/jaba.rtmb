@@ -14,7 +14,7 @@ test_that("censor(upper =) on a log-normal time matches survreg", {
     b0 ~ normal(0, 10)
     b1 ~ normal(0, 10)
     s ~ half_normal(5)
-    t ~ lognormal(b0 + b1 * x, s) |> censor(upper = 5)
+    t ~ lognormal(b0 + b1 * x, s, observed = TRUE) |> censor(upper = 5)
   })
   dat <- list(t = pmin(t_raw, 5), x = x)
   code <- dsl_translate(cens, dat)$code
@@ -29,7 +29,7 @@ test_that("censor() needs fully observed data", {
   cens <- jaba_model({
     b0 ~ normal(0, 10)
     s ~ half_normal(5)
-    t ~ lognormal(b0, s) |> censor(upper = 5)
+    t ~ lognormal(b0, s, observed = TRUE) |> censor(upper = 5)
   })
   expect_error(dsl_translate(cens, list(t = c(1, NA, 3))), "missing values")
 })
@@ -44,7 +44,7 @@ test_that("asymmetric_laplace() gives the rq quantile regression", {
     b0 ~ normal(0, 10)
     b1 ~ normal(0, 10)
     s ~ half_normal(5)
-    y ~ asymmetric_laplace(b0 + b1 * x, s, 0.9)
+    y ~ asymmetric_laplace(b0 + b1 * x, s, 0.9, observed = TRUE)
   })
   fit <- jaba(ald, data = list(y = y, x = x), method = "ml")
   ref <- quantreg::rq(y ~ x, tau = 0.9)
@@ -59,7 +59,7 @@ test_that("shash() matches a direct optim of the SHASH density", {
     sigma ~ half_normal(5)
     skew ~ normal(0, 5)
     tail ~ lognormal(0, 1)
-    y ~ shash(mu, sigma, skew, tail)
+    y ~ shash(mu, sigma, skew, tail, observed = TRUE)
   })
   fit <- jaba(sh, data = list(y = y), method = "ml")
   nll <- function(p) {
@@ -81,8 +81,8 @@ test_that("ordered_probit(scale =) is the HETOP model of ordinal::clm with a sca
   hetop <- jaba_model({
     mu ~ normal(0, 5, dim = n_g) |> fix(mu_fix)
     s ~ lognormal(0, 1, dim = n_g) |> fix(s_fix)
-    cut ~ normal(0, 5, dim = 3)
-    y ~ ordered_probit(mu[g], cut, scale = s[g])
+    cut ~ normal(0, 5, dim = 3) |> ordered()
+    y ~ ordered_probit(mu[g], cut, scale = s[g], observed = TRUE)
   })
   dat <- list(y = y, g = g, n_g = n_g, mu_fix = c(0, rep(NA, n_g - 1)), s_fix = c(1, rep(NA, n_g - 1)))
   fit <- jaba(hetop, data = dat, method = "ml")
@@ -100,7 +100,7 @@ test_that("categorical(logit =) is the nominal response model of mirt (Science)"
     a ~ normal(0, 5, dim = c(n_item, 4)) |> fix(zero_first)
     c ~ normal(0, 5, dim = c(n_item, 4)) |> fix(zero_first)
     theta ~ normal(0, 1, dim = n) |> quadrature()
-    y ~ categorical(logit = a[item, ] * theta[person] + c[item, ])
+    y ~ categorical(logit = a[item, ] * theta[person] + c[item, ], observed = TRUE)
   })
   expect_match(bugs_lines(dsl_translate(nrm, dat)$code), "dcatlogit", all = FALSE)
   a0 <- cbind(0, matrix(1:3, 4, 3, byrow = TRUE))
@@ -121,7 +121,7 @@ test_that("partial_credit(disc = a[item, ]) is the TPPCM (CDM::data.Students)", 
     a ~ normal(1, 2, dim = c(n_item, 3))
     b ~ normal(0, 3, dim = c(n_item, 3))
     theta ~ normal(0, 1, dim = n) |> grid()
-    y ~ partial_credit(theta[person], b[item, ], disc = a[item, ])
+    y ~ partial_credit(theta[person], b[item, ], disc = a[item, ], observed = TRUE)
   })
   expect_match(bugs_lines(dsl_translate(tppcm, dat)$code), "dtppcm", all = FALSE)
   fit <- jaba(tppcm, data = dat, inits = list(a = matrix(1, 4, 3), b = matrix(0, 4, 3)), method = "ml")
@@ -142,7 +142,7 @@ test_that("lkj_corr() fixes factor variances at 1 (HS CFA equals lavaan std.lv)"
     sigma ~ half_normal(10, dim = n_ind)
     R ~ lkj_corr(1, dim = 3)
     eta ~ multi_normal(c(0, 0, 0), cov = R, dim = n) |> laplace()
-    y ~ normal(nu[ind] + lambda[ind] * eta[person, factor[ind]], sigma[ind])
+    y ~ normal(nu[ind] + lambda[ind] * eta[person, factor[ind]], sigma[ind], observed = TRUE)
   })
   fit <- jaba(cfa, data = dat, inits = list(nu = colMeans(y_wide), sigma = rep(0.7, 9), lambda = rep(0.8, 9)),
     method = "ml")
@@ -171,7 +171,7 @@ test_that("a random item slope in a CCREM matches glmer (VerbAgg)", {
     z ~ normal(0, 1, dim = c(n_item, 2)) |> laplace()
     u_int <- s_int * z[item, 1]
     u_slope <- s_slope * (r * z[item, 1] + sqrt(1 - r^2) * z[item, 2])
-    y ~ bernoulli(logit = mu + (b_anger + u_slope) * anger + b_male * male + theta[person] + u_int)
+    y ~ bernoulli(logit = mu + (b_anger + u_slope) * anger + b_male * male + theta[person] + u_int, observed = TRUE)
   })
   fit <- jaba(ccrem, data = dat, inits = list(s_int = 0.5, s_slope = 0.2, sigma_p = 1), method = "ml")
   # glmer(r2 ~ anger_c + Gender + (1 | id) + (1 + anger_c | item), binomial)：-4094.035；

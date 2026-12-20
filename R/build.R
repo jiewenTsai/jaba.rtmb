@@ -48,6 +48,12 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
 
   # 邊際化的離散索引節點（設定與合法性檢查在 ir_layer()）
   mz <- lay$mz
+  # jaba.ir 會為離散類別的馬可夫鏈（z[i, 1] ~ dcat()、z[i, t] ~ dcat(A[z[i, t - 1], ])）做邊際化計畫，
+  # 但 RTMB 引擎只會一次加總一個宣告的類別，不會做前向演算法：明確拒絕，不讓它在後面撞上兩個宣告（2026-12-21）
+  if (isTRUE(mz$is_markov)) {
+    stop("marginalize: ", mz$z, " is a Markov chain of classes; jaba's RTMB engine does not marginalize Markov chains",
+      call. = FALSE)
+  }
   in_block <- function(kk) !is.null(mz) && kk %in% mz$block_decl
   keep_row <- lay$keep_row
   need_det <- lay$need_det

@@ -12,7 +12,7 @@ test_that("diverging adaptive rounds fall back to the fixed grid and name the ru
     a ~ lognormal(0, 1, dim = n_item)
     b ~ normal(0, 5, dim = n_item)
     theta ~ normal(0, 1, dim = n) |> quadrature()
-    y ~ bernoulli(logit = a[item] * theta[person] - b[item])
+    y ~ bernoulli(logit = a[item] * theta[person] - b[item], observed = TRUE)
   })
   expect_warning(fit <- jaba(m, data = dat, method = "ml"), "b\\[1\\], log\\(a\\[1\\]\\) moved.*returning the fixed-grid fit")
   expect_null(fit$model$sr_adaptive)

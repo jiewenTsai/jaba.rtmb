@@ -37,7 +37,7 @@ twopl <- jaba_model({
   log_a ~ normal(0, 1, dim = n_item)
   b ~ normal(0, 2, dim = n_item)
   theta ~ normal(0, 1, dim = n_person) |> quadrature()
-  y ~ bernoulli(logit = exp(log_a[item]) * (theta[person] - b[item]))
+  y ~ bernoulli(logit = exp(log_a[item]) * (theta[person] - b[item]), observed = TRUE)
 })
 
 fit <- jaba(twopl, data = lsat7, method = "ml")
@@ -104,7 +104,7 @@ growth <- jaba_model({
   sigma ~ half_normal(100)
   Sigma ~ inv_wishart(3, diag(2))
   u ~ multi_normal(c(0, 0), cov = Sigma, dim = n_subj) |> laplace()
-  y ~ normal(beta0 + u[subj, 1] + (beta1 + u[subj, 2]) * time, sigma)
+  y ~ normal(beta0 + u[subj, 1] + (beta1 + u[subj, 2]) * time, sigma, observed = TRUE)
 })
 fit <- jaba(growth, data = sleep, method = "ml",
   inits = list(beta0 = 250, beta1 = 10, sigma = 25, Sigma = diag(c(500, 30))))
@@ -124,7 +124,7 @@ seeds_model <- jaba_model({
   alpha1 ~ normal(0, 10)
   sigma ~ half_normal(1)
   b ~ normal(0, sigma, dim = n_plate) |> laplace()
-  r ~ binomial(n, logit = alpha0 + alpha1 * x1 + b)
+  r ~ binomial(n, logit = alpha0 + alpha1 * x1 + b, observed = TRUE)
 })
 fit <- jaba(seeds_model, data = seeds, method = "bayes", k = 5)
 fit   # posterior means and quantiles, log p(y) -72.51, checked by importance sampling
@@ -135,9 +135,9 @@ Graded response model (equals `mirt(Science, 1, "graded")`):
 ```r
 grm <- jaba_model({
   a ~ lognormal(0, 1, dim = n_item)
-  kappa ~ normal(0, 5, dim = c(n_item, 3))
+  kappa ~ normal(0, 5, dim = c(n_item, 3)) |> ordered(axis = 2)
   theta ~ normal(0, 1, dim = n) |> quadrature()
-  y ~ ordered_logistic(a[item] * theta[person], kappa[item, ])
+  y ~ ordered_logistic(a[item] * theta[person], kappa[item, ], observed = TRUE)
 })
 ```
 
@@ -151,7 +151,7 @@ mix <- jaba_model({
   mu ~ normal(0, 10, dim = n_class)
   sigma ~ half_normal(5)
   z ~ categorical(p, dim = n) |> enumerate()
-  y ~ normal(mu[z], sigma)
+  y ~ normal(mu[z], sigma, observed = TRUE)
 })
 ```
 
@@ -163,7 +163,7 @@ dina <- jaba_model({
   alpha ~ bernoulli(p = pk, dim = c(n, K)) |> enumerate()
   g ~ normal(0, 3, dim = n_item)
   mastery <- prod(alpha[person, ]^Q[item, ])
-  y ~ bernoulli(p = mastery * 0.9 + (1 - mastery) * inv_logit(g[item]))
+  y ~ bernoulli(p = mastery * 0.9 + (1 - mastery) * plogis(g[item]), observed = TRUE)
 })
 ```
 
@@ -176,7 +176,7 @@ ar_model <- jaba_model({
   sigma ~ half_normal(5)
   sigma_y ~ half_normal(5)
   x ~ ar1(rho, sigma, dim = n_t) |> laplace()
-  y ~ normal(mu + x, sigma_y)
+  y ~ normal(mu + x, sigma_y, observed = TRUE)
 })
 ```
 
@@ -193,7 +193,7 @@ tppcm_random <- jaba_model({
   log_a ~ normal(mu_a, sigma_a, dim = c(n_item, 3)) |> laplace()
   b ~ normal(mu_b, sigma_b, dim = c(n_item, 3)) |> laplace()
   theta ~ normal(0, 1, dim = n_person) |> quadrature(points = 10)
-  y ~ partial_credit(theta[person], b[item, ], disc = exp(log_a[item, ]))
+  y ~ partial_credit(theta[person], b[item, ], disc = exp(log_a[item, ]), observed = TRUE)
 })
 ```
 
@@ -211,7 +211,7 @@ rasch_schools <- jaba_model({
   sw ~ half_normal(2)
   u ~ normal(gamma * z, tau, dim = n_school) |> laplace()
   theta ~ normal(u[school], sw, dim = n_person) |> quadrature()
-  y ~ bernoulli(logit = theta[person] - b[item])
+  y ~ bernoulli(logit = theta[person] - b[item], observed = TRUE)
 })
 # schools: a list with y, person, item, school (of each person), z (a school covariate)
 # and the sizes n_person, n_item, n_school

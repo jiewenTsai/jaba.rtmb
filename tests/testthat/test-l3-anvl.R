@@ -87,7 +87,7 @@ test_that("control$backend is checked without anvl", {
   set.seed(1)
   m <- jaba(jaba_model({
     mu ~ normal(0, 10)
-    y ~ normal(mu, 1)
+    y ~ normal(mu, 1, observed = TRUE)
   }), data = list(y = rnorm(20)))
   expect_error(jaba_ml(m, control = list(backend = "anvl")), "backend = \"anvl\" cannot be used here")
 })

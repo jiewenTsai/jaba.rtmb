@@ -16,7 +16,7 @@ nested_test_model <- function() {
     tau ~ half_normal(3)
     u ~ normal(0, tau, dim = n_school) |> laplace()
     theta ~ normal(u[school], sigma, dim = n) |> quadrature()
-    y ~ bernoulli(logit = theta[person] - b[item])
+    y ~ bernoulli(logit = theta[person] - b[item], observed = TRUE)
   })
   list(m = m, dat = dat)
 }

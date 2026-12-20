@@ -39,7 +39,7 @@ test_that("options(jaba.inner_rule = \"stroud7\") beats the product rule with 3 
   m <- jaba_model({
     b ~ normal(0, 5, dim = n_item)
     theta ~ normal(0, 1, dim = c(n, d)) |> quadrature()
-    y ~ bernoulli(logit = inprod(lmat[item, ], theta[person, ]) - b[item])
+    y ~ bernoulli(logit = inprod(lmat[item, ], theta[person, ]) - b[item], observed = TRUE)
   })
   fit <- suppressMessages(jaba(m, data = dat, method = "ml"))
   ll <- function(q, rule = "product") {
@@ -72,7 +72,7 @@ test_that("summary() does not build the AD Hessian of a grid sum over 3-dimensio
   m <- jaba_model({
     b ~ normal(0, 5, dim = n_item)
     theta ~ normal(0, 1, dim = c(n, d)) |> grid()
-    y ~ bernoulli(logit = inprod(lmat[item, ], theta[person, ]) - b[item])
+    y ~ bernoulli(logit = inprod(lmat[item, ], theta[person, ]) - b[item], observed = TRUE)
   })
   fit <- suppressMessages(jaba(m, data = dat, method = "ml"))
   expect_equal(fit$model$obj$jaba_sr_dim, 3)
@@ -82,7 +82,7 @@ test_that("summary() does not build the AD Hessian of a grid sum over 3-dimensio
   m_q <- jaba_model({
     b ~ normal(0, 5, dim = n_item)
     theta ~ normal(0, 1, dim = c(n, d)) |> quadrature()
-    y ~ bernoulli(logit = inprod(lmat[item, ], theta[person, ]) - b[item])
+    y ~ bernoulli(logit = inprod(lmat[item, ], theta[person, ]) - b[item], observed = TRUE)
   })
   expect_no_message(fit_q <- jaba(m_q, data = dat, method = "ml"), message = "Laplace")
   expect_equal(fit_q$model$sr_adaptive, 10)

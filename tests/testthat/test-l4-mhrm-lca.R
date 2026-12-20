@@ -15,7 +15,7 @@ test_that("jaba_mhrm recovers 3D MIRT parameters without quadrature grid explosi
     a ~ lognormal(0, 0.5, dim = J)
     b ~ normal(0, 2, dim = J)
     theta ~ normal(0, 1, dim = c(N, D)) |> laplace()
-    y ~ bernoulli(logit = a[j_id] * theta[p_id, d_id] + b[j_id])
+    y ~ bernoulli(logit = a[j_id] * theta[p_id, d_id] + b[j_id], observed = TRUE)
   })
   bm <- jaba(m_mirt, data = list(N = N, D = D, J = J, p_id = p_id, j_id = j_id, d_id = d_id, y = y),
     bayes = FALSE)
@@ -41,13 +41,13 @@ test_that("jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end", {
 
   m_k1 <- jaba_model({
     p ~ beta(1, 1, dim = J)
-    y ~ bernoulli(p = p[j_id])
+    y ~ bernoulli(p = p[j_id], observed = TRUE)
   })
   m_k2 <- jaba_model({
     w ~ dirichlet(c(1, 1))
     p ~ beta(1, 1, dim = c(J, 2))
     cls ~ categorical(w, dim = N) |> enumerate()
-    y ~ bernoulli(p = p[j_id, cls[p_id]])
+    y ~ bernoulli(p = p[j_id, cls[p_id]], observed = TRUE)
   })
 
   dat <- list(N = N, J = J, p_id = p_id, j_id = j_id, y = y)

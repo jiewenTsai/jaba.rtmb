@@ -34,8 +34,8 @@ test_that("van der Linden RT-IRT with correlated ability and speed matches birt"
     s_speed ~ half_normal(2)
     r ~ uniform(-1, 1)
     z ~ normal(0, 1, dim = c(n, 2)) |> quadrature()
-    y ~ bernoulli(logit = d[item] + lam[item] * z[person, 1])
-    t ~ normal(xi[item] - s_speed * (r * z[person, 1] + sqrt(1 - r^2) * z[person, 2]), sig[item])
+    y ~ bernoulli(logit = d[item] + lam[item] * z[person, 1], observed = TRUE)
+    t ~ normal(xi[item] - s_speed * (r * z[person, 1] + sqrt(1 - r^2) * z[person, 2]), sig[item], observed = TRUE)
   })
   fit <- suppressMessages(jaba(rtirt, data = dat, inits = rt_start(dat), method = "ml"))
   expect_birt(fit, "rtirt")
@@ -53,8 +53,8 @@ test_that("RT-IRT with cross-loadings of time on ability matches birt", {
     s_speed ~ half_normal(2)
     ability ~ normal(0, 1, dim = n) |> quadrature()
     speed ~ normal(0, s_speed, dim = n) |> quadrature()
-    y ~ bernoulli(logit = d[item] + lam[item] * ability[person])
-    t ~ normal(xi[item] - speed[person] + rho[item] * ability[person], sig[item])
+    y ~ bernoulli(logit = d[item] + lam[item] * ability[person], observed = TRUE)
+    t ~ normal(xi[item] - speed[person] + rho[item] * ability[person], sig[item], observed = TRUE)
   })
   fit <- suppressMessages(jaba(cross, data = dat, inits = rt_start(dat), method = "ml"))
   expect_birt(fit, "cross")
@@ -73,8 +73,8 @@ test_that("RT-IRT with the time SD moderated by ability matches birt", {
     s_speed ~ half_normal(2)
     ability ~ normal(0, 1, dim = n) |> quadrature()
     speed ~ normal(0, s_speed, dim = n) |> quadrature()
-    y ~ bernoulli(logit = d[item] + lam[item] * ability[person])
-    t ~ normal(xi[item] - speed[person] + rho[item] * ability[person], sig[item] * exp(psi[item] * ability[person]))
+    y ~ bernoulli(logit = d[item] + lam[item] * ability[person], observed = TRUE)
+    t ~ normal(xi[item] - speed[person] + rho[item] * ability[person], sig[item] * exp(psi[item] * ability[person]), observed = TRUE)
   })
   fit <- suppressMessages(jaba(scale_mod, data = dat, inits = rt_start(dat), method = "ml"))
   expect_birt(fit, "scale")
@@ -93,9 +93,9 @@ test_that("RT-IRT with SHASH time residuals matches birt", {
     s_speed ~ half_normal(2)
     r ~ uniform(-1, 1)
     z ~ normal(0, 1, dim = c(n, 2)) |> quadrature()
-    y ~ bernoulli(logit = d[item] + lam[item] * z[person, 1])
+    y ~ bernoulli(logit = d[item] + lam[item] * z[person, 1], observed = TRUE)
     t ~ shash(xi[item] - s_speed * (r * z[person, 1] + sqrt(1 - r^2) * z[person, 2]), sig[item], skew[item],
-      tail[item])
+      tail[item], observed = TRUE)
   })
   fit <- suppressMessages(jaba(shash_mod, data = dat, inits = rt_start(dat), method = "ml"))
   expect_birt(fit, "shash")
@@ -112,8 +112,8 @@ test_that("RT-IRT with times right-censored at a time limit matches birt", {
     s_speed ~ half_normal(2)
     r ~ uniform(-1, 1)
     z ~ normal(0, 1, dim = c(n, 2)) |> quadrature()
-    y ~ bernoulli(logit = d[item] + lam[item] * z[person, 1])
-    t ~ normal(xi[item] - s_speed * (r * z[person, 1] + sqrt(1 - r^2) * z[person, 2]), sig[item]) |>
+    y ~ bernoulli(logit = d[item] + lam[item] * z[person, 1], observed = TRUE)
+    t ~ normal(xi[item] - s_speed * (r * z[person, 1] + sqrt(1 - r^2) * z[person, 2]), sig[item], observed = TRUE) |>
       censor(upper = limit[item])
   })
   fit <- suppressMessages(jaba(cens, data = dat, inits = rt_start(dat), method = "ml"))
@@ -130,6 +130,10 @@ test_that("HGRM with discrimination, DIF and latent mean and SD moderated by log
   b_fix[1, 3] <- 30
   dat <- list(y = as.vector(y), person = rep(seq_len(n), 8), item = rep(1:8, each = n), logT = hgrm_data$logT,
     n = n, n_item = 8, dif = c(1, 1, rep(0, 6)), b_fix = b_fix)
+  # 照 birt 的參數化：第 1 題的第 3 個切點固定在 30（等於沒有這個切點），birt 也沒有順序拘束。
+  # ordered() 不能只固定一個元素，所以這個對照關掉 strict（jaba.ir 0.2.0 起預設開）
+  op <- options(jaba.ir.strict = FALSE)
+  on.exit(options(op), add = TRUE)
   hgrm <- jaba_model({
     lam ~ lognormal(0, 1, dim = n_item)
     b ~ normal(0, 5, dim = c(n_item, 3)) |> fix(b_fix)
@@ -139,7 +143,7 @@ test_that("HGRM with discrimination, DIF and latent mean and SD moderated by log
     psi ~ normal(0, 1)
     SA ~ normal(beta * logT, exp(psi * logT), dim = n) |> quadrature()
     a_ij <- lam[item] * exp(pa * logT[person])
-    y ~ ordered_logistic(a_ij * (SA[person] - dif[item] * beta_i[item] * logT[person]), a_ij * b[item, ])
+    y ~ ordered_logistic(a_ij * (SA[person] - dif[item] * beta_i[item] * logT[person]), a_ij * b[item, ], observed = TRUE)
   })
   b_start <- matrix(c(-1, 0, 1), 8, 3, byrow = TRUE)
   b_start[1, 3] <- 30
@@ -165,7 +169,7 @@ test_that("two-class mixture Rasch with enumerate() and quadrature() matches Gau
     s ~ half_normal(3, dim = n_class)
     cls ~ categorical(w, dim = n) |> enumerate()
     z ~ normal(0, 1, dim = n) |> quadrature()
-    y ~ bernoulli(logit = s[cls[person]] * z[person] - b[item, cls[person]])
+    y ~ bernoulli(logit = s[cls[person]] * z[person] - b[item, cls[person]], observed = TRUE)
   })
   fit <- jaba(mix, data = dat, inits = list(b = b_true, w = c(0.6, 0.4), s = c(1, 1)), method = "ml")
   # 參考：每類 81 點 Gauss-Hermite，optim（BFGS，reltol 1e-12）最大化同一個邊際概似；SD 1.106、1.026，第 1 類權重 0.690

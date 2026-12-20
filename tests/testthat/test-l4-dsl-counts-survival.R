@@ -20,7 +20,7 @@ test_that("negative_binomial matches glm.nb and glmmTMB nbinom2", {
     b0 ~ normal(0, 10)
     b1 ~ normal(0, 10)
     phi ~ gamma(1, 0.1)
-    y ~ negative_binomial(log = b0 + b1 * x, phi = phi)
+    y ~ negative_binomial(log = b0 + b1 * x, phi = phi, observed = TRUE)
   })
   fit <- jaba(nb, data = list(y = y, x = s$x), method = "ml")
   ref <- MASS::glm.nb(y ~ s$x)
@@ -33,7 +33,7 @@ test_that("negative_binomial matches glm.nb and glmmTMB nbinom2", {
     phi ~ gamma(1, 0.1)
     tau ~ half_normal(2)
     u ~ normal(0, tau, dim = n_g) |> laplace()
-    y ~ negative_binomial(log = b0 + b1 * x + u[g], phi = phi)
+    y ~ negative_binomial(log = b0 + b1 * x + u[g], phi = phi, observed = TRUE)
   })
   fit <- jaba(nbm, data = list(y = y_m, x = s$x, g = s$g, n_g = 20), method = "ml")
   d <- data.frame(y = y_m, x = s$x, g = s$g)
@@ -48,7 +48,7 @@ test_that("zero_inflated_poisson matches glmmTMB with ziformula = ~1", {
     b0 ~ normal(0, 10)
     b1 ~ normal(0, 10)
     zi ~ beta(1, 1)
-    y ~ zero_inflated_poisson(log = b0 + b1 * x, zi = zi)
+    y ~ zero_inflated_poisson(log = b0 + b1 * x, zi = zi, observed = TRUE)
   })
   fit <- jaba(zip, data = list(y = y, x = s$x), method = "ml")
   d <- data.frame(y = y, x = s$x)
@@ -62,7 +62,7 @@ test_that("weibull with censor() matches survreg; logistic matches optim", {
     b0 ~ normal(0, 10)
     b1 ~ normal(0, 10)
     k ~ gamma(1, 0.1)
-    t ~ weibull(k, exp(b0 + b1 * x)) |> censor(upper = 4)
+    t ~ weibull(k, exp(b0 + b1 * x), observed = TRUE) |> censor(upper = 4)
   })
   fit <- jaba(wb, data = list(t = pmin(t_raw, 4), x = s$x), method = "ml")
   ref <- survival::survreg(survival::Surv(pmin(t_raw, 4), t_raw < 4) ~ s$x, dist = "weibull")
@@ -74,7 +74,7 @@ test_that("weibull with censor() matches survreg; logistic matches optim", {
     b0 ~ normal(0, 10)
     b1 ~ normal(0, 10)
     sc ~ half_normal(5)
-    y ~ logistic(b0 + b1 * x, sc)
+    y ~ logistic(b0 + b1 * x, sc, observed = TRUE)
   })
   fit <- jaba(lo, data = list(y = y, x = s$x), method = "ml")
   o <- optim(c(1, 2, 0), \(p) -sum(dlogis(y, p[1] + p[2] * s$x, exp(p[3]), log = TRUE)), method = "BFGS",
@@ -91,7 +91,7 @@ test_that("beta_proportion matches glmmTMB beta_family", {
     b0 ~ normal(0, 10)
     b1 ~ normal(0, 10)
     phi ~ gamma(1, 0.1)
-    y ~ beta_proportion(inv_logit(b0 + b1 * x), phi)
+    y ~ beta_proportion(plogis(b0 + b1 * x), phi, observed = TRUE)
   })
   fit <- jaba(be, data = list(y = y, x = s$x), method = "ml")
   d <- data.frame(y = y, x = s$x)
@@ -113,7 +113,7 @@ test_that("latent class regression with categorical(logit =) and enumerate() mat
     g1 ~ normal(0, 5)
     p ~ beta(1, 1, dim = c(n_item, 2))
     cls ~ categorical(logit = k01 * (g0 + g1 * z), dim = n) |> enumerate()
-    y ~ bernoulli(p = p[item, cls[person]])
+    y ~ bernoulli(p = p[item, cls[person]], observed = TRUE)
   })
   dat <- list(y = as.vector(y), person = rep(seq_len(n), n_item), item = rep(seq_len(n_item), each = n), n = n,
     n_item = n_item, z = z, k01 = c(0, 1))
@@ -127,8 +127,8 @@ test_that("latent class regression with categorical(logit =) and enumerate() mat
   expect_error(dsl_translate(jaba_model({
     g0 ~ normal(0, 5)
     cls ~ categorical(logit = g0 + z, dim = n) |> enumerate()
-    y ~ bernoulli(p = 0.5 + 0 * cls[person])
-  }), dat), "needs a whole row")
+    y ~ bernoulli(p = 0.5 + 0 * cls[person], observed = TRUE)
+  }), dat), "needs a slice")
 })
 
 test_that("ordinal mixed model matches clmm; LLTM is at least as good as glmer", {
@@ -138,10 +138,10 @@ test_that("ordinal mixed model matches clmm; LLTM is at least as good as glmer",
   om <- jaba_model({
     b_temp ~ normal(0, 5)
     b_contact ~ normal(0, 5)
-    cut ~ normal(0, 5, dim = 4)
+    cut ~ normal(0, 5, dim = 4) |> ordered()
     tau ~ half_normal(2)
     u ~ normal(0, tau, dim = n_j) |> laplace()
-    y ~ ordered_logistic(b_temp * temp + b_contact * contact + u[judge], cut)
+    y ~ ordered_logistic(b_temp * temp + b_contact * contact + u[judge], cut, observed = TRUE)
   })
   fit <- jaba(om, data = list(y = as.integer(wine$rating), temp = as.integer(wine$temp == "warm"),
     contact = as.integer(wine$contact == "yes"), judge = as.integer(wine$judge), n_j = nlevels(wine$judge)),
@@ -156,7 +156,7 @@ test_that("ordinal mixed model matches clmm; LLTM is at least as good as glmer",
     eta ~ normal(0, 5, dim = n_q)
     sigma ~ half_normal(2)
     theta ~ normal(0, sigma, dim = n) |> laplace()
-    y ~ bernoulli(logit = theta[person] + inprod(Q[item, ], eta))
+    y ~ bernoulli(logit = theta[person] + inprod(Q[item, ], eta), observed = TRUE)
   })
   fit <- jaba(lltm, data = list(y = as.integer(va$r2 == "Y"), person = as.integer(va$id), item = as.integer(va$item),
     Q = q_mat, n = nlevels(va$id), n_q = ncol(q_mat)), method = "ml")

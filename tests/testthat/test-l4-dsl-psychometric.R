@@ -11,9 +11,9 @@ test_that("GRM, GPCM and PCM in the embedded syntax match mirt (Science)", {
   dat <- science_long()
   grm <- jaba_model({
     a ~ lognormal(0, 1, dim = n_item)
-    kappa ~ normal(0, 5, dim = c(n_item, 3))
+    kappa ~ normal(0, 5, dim = c(n_item, 3)) |> ordered(axis = 2)
     theta ~ normal(0, 1, dim = n) |> quadrature()
-    y ~ ordered_logistic(a[item] * theta[person], kappa[item, ])
+    y ~ ordered_logistic(a[item] * theta[person], kappa[item, ], observed = TRUE)
   })
   expect_equal(deparse1(dsl_translate(grm, dat)$code[[5]]),
     "for (i in 1L:1568L) y[i] ~ dordlogit(eta = a[item[i]] * theta[person[i]], cut = kappa[item[i], 1L:3L])")
@@ -25,7 +25,7 @@ test_that("GRM, GPCM and PCM in the embedded syntax match mirt (Science)", {
     a ~ lognormal(0, 1, dim = n_item)
     delta ~ normal(0, 5, dim = c(n_item, 3))
     theta ~ normal(0, 1, dim = n) |> quadrature()
-    y ~ partial_credit(theta[person], delta[item, ], disc = a[item])
+    y ~ partial_credit(theta[person], delta[item, ], disc = a[item], observed = TRUE)
   })
   fit <- jaba(gpcm, data = dat, method = "ml")
   ref <- mirt::mirt(mirt::Science, 1, "gpcm", verbose = FALSE)
@@ -35,7 +35,7 @@ test_that("GRM, GPCM and PCM in the embedded syntax match mirt (Science)", {
     delta ~ normal(0, 5, dim = c(n_item, 3))
     sigma ~ half_normal(2)
     theta ~ normal(0, sigma, dim = n) |> quadrature()
-    y ~ partial_credit(theta[person], delta[item, ])
+    y ~ partial_credit(theta[person], delta[item, ], observed = TRUE)
   })
   fit <- jaba(pcm, data = dat, method = "ml")
   ref <- mirt::mirt(mirt::Science, 1, "Rasch", verbose = FALSE)
@@ -53,7 +53,7 @@ test_that("dpcm equals the softmax of cumulated logits", {
   }
 })
 
-test_that("probit, inv_logit and row reductions translate as in BUGS", {
+test_that("probit, plogis and row reductions translate as in BUGS", {
   dat <- list(y = rep(0:1, 6), person = rep(1:3, 4), item = rep(1:4, each = 3), Q = matrix(c(1, 0, 1, 1, 0, 1, 1, 1), 4),
     n = 3, n_item = 4, K = 2)
   m <- jaba_model({
@@ -61,7 +61,7 @@ test_that("probit, inv_logit and row reductions translate as in BUGS", {
     alpha ~ bernoulli(p = pk, dim = c(n, K)) |> enumerate()
     g ~ normal(0, 3, dim = n_item)
     mastery <- prod(alpha[person, ]^Q[item, ])
-    y ~ bernoulli(p = mastery * 0.9 + (1 - mastery) * inv_logit(g[item]))
+    y ~ bernoulli(p = mastery * 0.9 + (1 - mastery) * plogis(g[item]), observed = TRUE)
   })
   code <- dsl_translate(m, dat)$code
   expect_equal(deparse1(code[[3]]), "for (i in 1L:3L) for (j in 1L:2L) alpha[i, j] ~ dbern(prob = pk[j])")
@@ -69,18 +69,18 @@ test_that("probit, inv_logit and row reductions translate as in BUGS", {
   expect_match(deparse1(code[[6]]), "ilogit(g[item[i]])", fixed = TRUE)
   m2 <- jaba_model({
     d ~ normal(0, 1, dim = n_item)
-    y ~ bernoulli(probit = d[item])
+    y ~ bernoulli(probit = d[item], observed = TRUE)
   })
   expect_equal(deparse1(dsl_translate(m2, dat)$code[[3]]), "for (i in 1L:12L) y[i] ~ dbern(prob = phi(d[item[i]]))")
   # 列與欄的長度相同時要自己寫索引；整列只能用在彙總函數裡
   expect_error(dsl_translate(jaba_model({
     v ~ normal(0, 1, dim = n)
     x ~ normal(v, 1, dim = c(n, n))
-    y ~ bernoulli(logit = x[person, 1])
-  }), dat), "both the rows and columns")
+    y ~ bernoulli(logit = x[person, 1], observed = TRUE)
+  }), dat), "matching multiple axes")
   expect_error(dsl_translate(jaba_model({
     d ~ normal(0, 1, dim = c(n_item, 2))
-    y ~ bernoulli(logit = d[item, ])
+    y ~ bernoulli(logit = d[item, ], observed = TRUE)
   }), dat), "empty index")
 })
 
@@ -93,7 +93,7 @@ test_that("normal-ogive 2PL and DINA in the embedded syntax equal the BUGS model
     a ~ lognormal(0, 1, dim = n_item)
     d ~ normal(0, 5, dim = n_item)
     theta ~ normal(0, 1, dim = n) |> quadrature()
-    y ~ bernoulli(probit = a[item] * theta[person] + d[item])
+    y ~ bernoulli(probit = a[item] * theta[person] + d[item], observed = TRUE)
   })
   fit <- jaba(ogive, data = list(y = as.vector(ls7), person = rep(seq_len(nl), 5), item = rep(1:5, each = nl), n = nl,
     n_item = 5), method = "ml")
@@ -122,7 +122,7 @@ test_that("normal-ogive 2PL and DINA in the embedded syntax equal the BUGS model
     guess ~ normal(0, 3, dim = n_item)
     one_minus_slip ~ normal(0, 3, dim = n_item)
     mastery <- prod(alpha[person, ]^Q[item, ])
-    y ~ bernoulli(p = mastery * inv_logit(one_minus_slip[item]) + (1 - mastery) * inv_logit(guess[item]))
+    y ~ bernoulli(p = mastery * plogis(one_minus_slip[item]) + (1 - mastery) * plogis(guess[item]), observed = TRUE)
   })
   fit <- jaba(dina, data = list(y = as.vector(y_cdm), person = rep(seq_len(ne), nj), item = rep(seq_len(nj), each = ne),
     Q = q_mat, n = ne, n_item = nj, K = 3), method = "ml")
@@ -157,7 +157,7 @@ test_that("LCA in the embedded syntax matches poLCA (carcinoma, 3 classes)", {
     w ~ dirichlet(rep(1, n_class))
     p ~ beta(1, 1, dim = c(n_item, n_class))
     cls ~ categorical(w, dim = n) |> enumerate()
-    y ~ bernoulli(p = p[item, cls[person]])
+    y ~ bernoulli(p = p[item, cls[person]], observed = TRUE)
   })
   fit <- jaba(lca, data = list(y = as.vector(x), person = rep(seq_len(nc), 7), item = rep(1:7, each = nc), n = nc,
     n_item = 7, n_class = 3), inits = list(p = matrix(c(0.1, 0.5, 0.9), 7, 3, byrow = TRUE), w = rep(1 / 3, 3)),
@@ -177,7 +177,7 @@ test_that("crossed random persons and items with DIF match glmer; school-level I
     sigma_i ~ half_normal(2)
     theta ~ normal(0, sigma_p, dim = n) |> laplace()
     b ~ normal(0, sigma_i, dim = n_item) |> laplace()
-    y ~ bernoulli(logit = mu + b_anger * anger + b_male * male + theta[person] + b[item])
+    y ~ bernoulli(logit = mu + b_anger * anger + b_male * male + theta[person] + b[item], observed = TRUE)
   })
   fit <- jaba(cross, data = list(y = as.integer(va$r2 == "Y"), person = as.integer(va$id), item = as.integer(va$item),
     male = as.integer(va$Gender == "M"), anger = va$Anger, n = nlevels(va$id), n_item = nlevels(va$item)),
@@ -195,7 +195,7 @@ test_that("crossed random persons and items with DIF match glmer; school-level I
     tau ~ half_normal(2)
     u ~ normal(0, tau, dim = n_school) |> laplace()
     theta ~ normal(u[school], 1, dim = n) |> quadrature()
-    y ~ bernoulli(logit = theta[person] - b[item])
+    y ~ bernoulli(logit = theta[person] - b[item], observed = TRUE)
   })
   fit <- jaba(mlirt, data = list(y = as.vector(y), person = rep(1:600, 8), item = rep(1:8, each = 600), school = school,
     n = 600, n_item = 8, n_school = 30), method = "ml")

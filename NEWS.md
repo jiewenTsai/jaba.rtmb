@@ -1,3 +1,14 @@
+# jaba 0.9.2
+
+- Requires jaba.ir 0.3.1, which finds jaba's distribution registry and density and function tables again (registered
+  distributions, the log density of a row in `jaba_gibbs()` and `jaba_simulate()` checks), and no longer reads a data
+  covariate of length N as the K class logits of `categorical(logit = )`.
+- Marginalizing a Markov chain of classes (`z[i, t] ~ dcat(A[z[i, t - 1], ])` with `|> enumerate()`) stops with a
+  clear message: the RTMB engine sums one declaration's classes at a time and has no forward algorithm. It used to
+  fail with an internal error.
+- Tests use the strict syntax of jaba.ir (`observed = TRUE` on data statements, `plogis()`, `|> quadrature()`,
+  `|> ordered()` on cutpoints) and the jaba.torch 0.5.0 API.
+
 # jaba 0.7.0
 
 ## BUGS code moves to jabaBugs

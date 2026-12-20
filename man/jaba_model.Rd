@@ -84,7 +84,7 @@ rasch <- jaba_model({
   b ~ normal(0, 5, dim = n_item)
   sigma ~ half_normal(2)
   theta ~ normal(0, sigma, dim = n_person) |> quadrature()
-  y ~ bernoulli(logit = theta[person] - b[item])
+  y ~ bernoulli(logit = theta[person] - b[item], observed = TRUE)
 })
 \donttest{
 fit <- jaba(rasch, data = list(y = y, person = person, item = item,
