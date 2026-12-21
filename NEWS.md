@@ -6,6 +6,8 @@
 - Marginalizing a Markov chain of classes (`z[i, t] ~ dcat(A[z[i, t - 1], ])` with `|> enumerate()`) stops with a
   clear message: the RTMB engine sums one declaration's classes at a time and has no forward algorithm. It used to
   fail with an internal error.
+- Documentation: `jaba_rotate(target = )`, `jaba_lca(cores = )` and the newer `jaba_mhrm()` arguments are documented
+  (`R CMD check` warned); `jaba_blrt()` and `jaba_lca_summary()` get their own help pages.
 - `mixture()` with three or more components works: jaba.ir writes it as `log_mix_k(w[1:K], ...)`, which jaba's
   function table did not have ("could not find function"). The log likelihood equals the closed form and jaba.torch.
 - Tests use the strict syntax of jaba.ir (`observed = TRUE` on data statements, `plogis()`, `|> quadrature()`,

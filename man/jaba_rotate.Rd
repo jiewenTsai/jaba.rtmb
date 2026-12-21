@@ -12,6 +12,7 @@ jaba_rotate(
   orthogonal = FALSE,
   eps = NULL,
   standardize = !is.null(resid_sd),
+  target = NULL,
   n_starts = 30,
   se = TRUE
 )
@@ -36,6 +37,8 @@ indicators) and the standardized residual variances are returned.}
 for three, 0.01 for four or more.}
 
 \item{standardize}{See \code{resid_sd}.}
+
+\item{target}{A J x m target matrix for target (ESEM) rotation; giving it sets \code{method = "target"}.}
 
 \item{n_starts}{Random starts of the rotation (the best criterion is kept).}
 
