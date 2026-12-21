@@ -72,3 +72,26 @@ test_that("jaba.ir mixture() syntax works on jaba RTMB (jaba_ml) and matches jab
     expect_lt(max(abs(log(ct[c("s1", "s2")]) - unname(cm[c("log(s1)", "log(s2)")]))), 1e-4)
   }
 })
+
+test_that("a three-component mixture() (log_mix_k) fits on jaba RTMB and matches the closed form", {
+  # jaba.ir 把 K >= 3 的 mixture() 展開成 log_mix_k；jaba 0.9.2 以前 vec_fun 沒有它（2026-12-21 跨引擎驗收抓到）
+  set.seed(3)
+  zz <- sample(3L, 300L, TRUE, c(0.3, 0.4, 0.3))
+  x <- rnorm(300L, c(-3, 0, 3)[zz], 0.7)
+  m3 <- jaba.ir::jaba_model({
+    w ~ dirichlet(c(1, 1, 1))
+    mu ~ normal(0, 5, dim = 3) |> ordered()
+    s ~ half_normal(2)
+    x ~ mixture(w, normal(mu[1], s), normal(mu[2], s), normal(mu[3], s), observed = TRUE)
+  })
+  fit <- jaba::jaba(m3, list(x = x), inits = list(w = c(0.3, 0.4, 0.3), mu = c(-2.5, 0, 2.5), s = 0.8), method = "ml")
+  expect_equal(fit$opt$convergence, 0L)
+  cf <- coef(fit)
+  e <- exp(unname(cf[c("alr(w[1])", "alr(w[2])")]))
+  w <- c(e, 1) / (1 + sum(e))
+  mu <- unname(cf[c("mu[1]", "mu[2]", "mu[3]")])
+  s <- unname(cf["s"])
+  ll <- sum(log(sapply(1:3, \(k) w[k] * dnorm(x, mu[k], s)) %*% rep(1, 3)))
+  expect_lt(abs(as.numeric(logLik(fit)) - ll), 1e-6)
+  expect_lt(max(abs(mu - c(-3, 0, 3))), 0.3)
+})

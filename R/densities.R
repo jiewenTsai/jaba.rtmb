@@ -214,6 +214,14 @@ vec_fun <- list(
   logdet = function(x) ad_logdet(x),
   log_mix = function(w, ll1, ll2) {
     RTMB::logspace_add(log(w) + ll1, log(1 - w) + ll2)
+  },
+  # K 成分混合：jaba.ir 把 K >= 3 的 mixture() 展開成 log_mix_k(w[1:K], 成分1, ..., 成分K)，
+  # w 是權重向量；逐項 logspace_add 累加 log w_k + 成分 k（2026-12-21 補上，之前 K >= 3 會找不到函數）
+  log_mix_k = function(w, ...) {
+    lps <- list(...)
+    acc <- log(w[1]) + lps[[1]]
+    for (k in seq_along(lps)[-1]) acc <- RTMB::logspace_add(acc, log(w[k]) + lps[[k]])
+    acc
   }
 )
 
