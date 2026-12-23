@@ -42,7 +42,7 @@ hpv_log_post <- function(dat, th1, th2) {
 test_that("the Bayesian outer layer re-centres the inner quadrature at each value (HPV)", {
   dat <- hpv_data()
   mod <- jaba(hpv_code, dat, latent = list(quadrature = "u"), bayes = TRUE)
-  fz <- suppressMessages(jaba:::freeze_adaptive(mod))
+  fz <- suppressMessages(jaba.rtmb:::freeze_adaptive(mod))
   expect_false(is.null(fz$model$recentred))
   pts <- rbind(c(-2.35, 24), c(-2.35, 30), c(-2.2, 18), c(-2.4, 34))
   ref <- apply(pts, 1, \(p) hpv_log_post(dat, p[1], p[2]))
@@ -90,7 +90,7 @@ test_that("Seeds: the re-centred objective equals integrate() over each plate", 
     N = 21
   )
   mod <- jaba(seeds_code, seeds, bayes = TRUE)
-  fz <- suppressMessages(jaba:::freeze_adaptive(mod))
+  fz <- suppressMessages(jaba.rtmb:::freeze_adaptive(mod))
   # 外層的順序是 alpha0, alpha1, alpha2, alpha12, sigma（原尺度）；sigma 在右尾
   x <- c(-0.5, 0.1, 1.3, -0.8, 0.65)
   expect_equal(names(fz$start), c("alpha0", "alpha1", "alpha2", "alpha12", "sigma"))
@@ -106,10 +106,10 @@ test_that("Seeds: the re-centred objective equals integrate() over each plate", 
 test_that("one Newton step from the extrapolated mode matches the exact inner solve; grid points in parallel", {
   dat <- hpv_data()
   mod <- jaba(hpv_code, dat, latent = list(quadrature = "u"), bayes = TRUE)
-  fz <- suppressMessages(jaba:::freeze_adaptive(mod))
+  fz <- suppressMessages(jaba.rtmb:::freeze_adaptive(mod))
   expect_equal(fz$model$recentred$inner, "newton1")
   q <- fz$model$sr_frozen
-  rc_exact <- jaba:::recentred_ff(mod, fz$start, q, inner = "exact")
+  rc_exact <- jaba.rtmb:::recentred_ff(mod, fz$start, q, inner = "exact")
   pts <- rbind(c(-2.35, 24), c(-2.35, 30), c(-2.2, 18), c(-2.4, 34))
   one <- apply(pts, 1, fz$model$recentred$fn)
   exact <- apply(pts, 1, rc_exact$fn)

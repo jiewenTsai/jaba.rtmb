@@ -17,7 +17,7 @@ has SD $s$ and correlation $r$ with ability. The data are simulated by
 birt: 500 persons, 10 items.
 
 ``` r
-library(jaba)
+library(jaba.rtmb)
 library(birt)
 d <- sim_rtirt(N = 500, K = 10, seed = 1)
 model_syntax <- rtirt_syntax(paste0("y", 1:10), paste0("t", 1:10))

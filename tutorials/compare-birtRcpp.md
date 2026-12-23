@@ -19,7 +19,7 @@ model `"null"`. The data are simulated with birtRcpp: 500 persons, 10
 items.
 
 ``` r
-library(jaba)
+library(jaba.rtmb)
 library(birtRcpp)
 set.seed(1)
 cond <- set_cond(n_subj = 500, n_item = 10)

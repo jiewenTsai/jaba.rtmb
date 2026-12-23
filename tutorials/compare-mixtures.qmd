@@ -16,7 +16,7 @@ The GMM also shows the one combination jaba refuses: a Laplace effect inside the
 jaba models are written in jaba's embedded syntax.
 
 ```{r}
-library(jaba)
+library(jaba.rtmb)
 library(mclust)
 library(lcmm)
 timed <- function(expr) {

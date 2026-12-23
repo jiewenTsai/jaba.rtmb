@@ -114,9 +114,9 @@ test_that("the quadrature memory estimate counts grid evaluations and warns when
 
 fit_both_tapes <- function(code, dat, ...) {
   model <- jaba(code, dat, ...)
-  withr::local_options(jaba.quad_tape = "expand")
+  withr::local_options(jaba.rtmb.quad_tape = "expand")
   fit_e <- jaba_ml(model)
-  withr::local_options(jaba.quad_tape = "atomic")
+  withr::local_options(jaba.rtmb.quad_tape = "atomic")
   fit_a <- jaba_ml(model)
   list(expand = fit_e, atomic = fit_a)
 }
@@ -167,7 +167,7 @@ test_that("the atomic tape is not used under a Laplace layer", {
   })
   model <- jaba(code, list(y = y, N = n, J = 4, S = n_s, school = school),
     latent = list(sr = "theta", random = "v"), sr_adaptive = 5)
-  withr::local_options(jaba.quad_tape = "atomic")
+  withr::local_options(jaba.rtmb.quad_tape = "atomic")
   expect_warning(fit <- jaba_ml(model), "Laplace layer")
   expect_equal(fit$quad_tape, "expand")
 })
@@ -248,7 +248,7 @@ test_that("jaba_casewise() works after a fit with the atomic tape", {
     }
   })
   model <- jaba(code, list(y = y, N = n, J = 4), latent = list(sr = "theta"), sr_adaptive = 7)
-  withr::local_options(jaba.quad_tape = "atomic")
+  withr::local_options(jaba.rtmb.quad_tape = "atomic")
   fit <- jaba_ml(model)
   expect_equal(fit$quad_tape, "atomic")
   cw <- jaba_casewise(fit, q = 15)

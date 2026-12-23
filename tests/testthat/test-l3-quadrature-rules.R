@@ -18,7 +18,7 @@ test_that("the degree-7 spherical rule is exact for N(0, I) moments up to degree
   expect_error(stroud7_rule(7), "3 to 6")
 })
 
-test_that("options(jaba.inner_rule = \"stroud7\") beats the product rule with 3 points per dimension in 4 dimensions", {
+test_that("options(jaba.rtmb.inner_rule = \"stroud7\") beats the product rule with 3 points per dimension in 4 dimensions", {
   # 4 維單位：每題載在兩個相鄰因素上（已知載荷），所以每人的 4 個 theta 連成一個單位。
   # 2026-12-06 實測（對乘積 q = 7 或 9）：球面規則和乘積 q = 4 同為 7 次精確，但常數大得多：
   #   d = 3、200 人：球面 27 點 +0.22，乘積 q = 3（27 點）−0.24，q = 4（64 點）−0.033
@@ -43,7 +43,7 @@ test_that("options(jaba.inner_rule = \"stroud7\") beats the product rule with 3 
   })
   fit <- suppressMessages(jaba(m, data = dat, method = "ml"))
   ll <- function(q, rule = "product") {
-    withr::with_options(list(jaba.inner_rule = rule), {
+    withr::with_options(list(jaba.rtmb.inner_rule = rule), {
       g <- unit_grid(fit$model, fit$par, q, 1e5, "test")
       c(ll = sum(unit_post(g, fit$par)$loglik), points = g$n_t)
     })

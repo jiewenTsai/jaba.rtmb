@@ -57,8 +57,8 @@ cmp <- data.frame(
     mi_stat(imps$y_i.residual, imps$imputation, skew), mi_stat(imps$y_i.residual, imps$imputation, exkurt)))
 cmp$jaba <- round(cmp$jaba, 3)
 cmp$blimp <- round(cmp$blimp, 3)
-cmp$note <- c(rep("jaba: Laplace conditional modes (132 clusters); Blimp: imputed values, mean over 20 imputations", 4),
-  rep("jaba: rows with y, x1, x2 observed; Blimp: all rows incl. imputed", 2))
+cmp$note <- c(rep("jaba.rtmb: Laplace conditional modes (132 clusters); Blimp: imputed values, mean over 20 imputations", 4),
+  rep("jaba.rtmb: rows with y, x1, x2 observed; Blimp: all rows incl. imputed", 2))
 utils::write.csv(cmp, "tutorials/blimp/results/ex6_6.csv", row.names = FALSE)
 fit_row <- data.frame(method = "ML", neg_loglik = round(fit$nll, 4), seconds = round(fit$sec_total, 2),
   convergence = fit$convergence, max_grad = signif(fit$max_grad, 3), n_obs = nrow(d),

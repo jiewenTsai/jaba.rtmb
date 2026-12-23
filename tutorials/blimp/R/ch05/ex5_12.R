@@ -86,5 +86,5 @@ for (j in 1:6) {
   spec[[sprintf("nu_y[%d]", j)]] <- bp(paste0("y", j), "Intercept", cf)
   spec[[sprintf("lam_y[%d]", j)]] <- bp(paste0("y", j), "latenty", cf)
 }
-compare_and_write("5.12", ml, blimp, spec, note = c(mu_x = "jaba: g0 + g_d * mean(d)"))
+compare_and_write("5.12", ml, blimp, spec, note = c(mu_x = "jaba.rtmb: g0 + g_d * mean(d)"))
 write_fit(fit, "5.12", n_obs = nrow(d), n_missing = sum(is.na(cbind(d$x, Y, M))), sec = sec)

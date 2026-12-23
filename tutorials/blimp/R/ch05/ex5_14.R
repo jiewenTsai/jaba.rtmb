@@ -62,6 +62,6 @@ tab <- compare_and_write("5.14", ml, blimp, spec, write = FALSE)
 # Blimp 的 Wald 統計量（Asparouhov & Muthén, 2021，以後驗為基礎）
 tab <- rbind(tab, data.frame(parameter = c("Wald chi2: dload = 0 (df 5)", "Wald chi2: dicept = 0 (df 5)"),
   jaba = c(w_load[["stat"]], w_icept[["stat"]]), jaba_se = NA, blimp = c(4.171, 3.124), blimp_sd = NA,
-  diff_sd = NA, note = "jaba: ML Wald with observed information; Blimp: Bayesian Wald"))
+  diff_sd = NA, note = "jaba.rtmb: ML Wald with observed information; Blimp: Bayesian Wald"))
 write_compare(tab, "5.14")
 write_fit(fit, "5.14", n_obs = nrow(d), n_missing = sum(is.na(Y)), sec = sec)

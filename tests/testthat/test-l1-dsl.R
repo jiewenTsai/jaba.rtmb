@@ -492,7 +492,7 @@ test_that("min() and max() with two arguments are elementwise; pow() outside a r
 
 test_that("jaba() takes only jaba_model() models from users; BUGS code points to jabaBugs", {
   skip_if_not_installed("mirt")
-  withr::local_options(jaba.internal_bugs = FALSE)
+  withr::local_options(jaba.rtmb.internal_bugs = FALSE)
   expect_error(jaba(code_2pl, data = list(y = lsat7_y())), "jabaBugs")
   expect_error(jaba("model { y ~ dnorm(0, 1) }"), "jabaBugs")
   expect_error(jaba_ml(code_2pl, list(y = lsat7_y()), latent = "theta"), "jabaBugs")

@@ -37,10 +37,10 @@ anvl_coverage <- paste0(
   "and 30 densities including normal, bernoulli(logit/cloglog/3pl), binomial(logit), poisson(log), negbin(log), ",
   "zipois(logit), zinb, ordered_logit (GRM), partial_credit (dpcm_cols, dtppcm_cols), categorical_logit (dcatlogit_cols), ",
   "gamma, invgamma, beta, lognormal, exponential, logistic, student_t, uniform, pc_sd, pc_prec, flat, half_flat, dmnorm and ddirch. ",
-  "Not covered: control$laplace_is, options(jaba.louis_shared)")
+  "Not covered: control$laplace_is, options(jaba.rtmb.louis_shared)")
 
 anvl_stop <- function(why) {
-  stop("jaba: backend = \"anvl\" cannot be used here: ", why, ".\n", anvl_coverage, call. = FALSE)
+  stop("jaba.rtmb: backend = \"anvl\" cannot be used here: ", why, ".\n", anvl_coverage, call. = FALSE)
 }
 
 #' Install the optional anvl backend
@@ -115,7 +115,7 @@ anvl_available <- function() {
 
 anvl_require <- function() {
   av <- anvl_available()
-  if (!av$ok) stop("jaba: control = list(backend = \"anvl\") needs anvl: ", av$why, ". Run jaba_install_anvl() ",
+  if (!av$ok) stop("jaba.rtmb: control = list(backend = \"anvl\") needs anvl: ", av$why, ". Run jaba_install_anvl() ",
     "once (see ?jaba_install_anvl), or use the default backend = \"rtmb\"", call. = FALSE)
   invisible(TRUE)
 }

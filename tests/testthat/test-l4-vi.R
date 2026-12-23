@@ -75,7 +75,7 @@ test_that("two latent variables per unit use the within-unit covariance of q", {
   vd <- jaba_vi(ml, method = "draws", S = 400)
   expect_equal(vd$par, ml$par, tolerance = 1e-3)
   # atomic 磁帶（模式錄一次、每個節點呼叫一次）：結果和展開的磁帶相同
-  old <- options(jaba.vi_tape = "atomic")
+  old <- options(jaba.rtmb.vi_tape = "atomic")
   on.exit(options(old))
   va <- jaba_vi(ml, q = 3)
   expect_equal(va$vi$tape, "atomic")

@@ -1,5 +1,5 @@
 # 潛在類別：cls ~ categorical(p) |> enumerate() 精確加總；每個類別、每題一個 logit
-library(jaba)
+library(jaba.rtmb)
 set.seed(1)
 n <- 500
 lp_true <- rbind(c(-2, -2, -1, -2), c(0, 1, 0, 0), c(2, 2, 1, 2))

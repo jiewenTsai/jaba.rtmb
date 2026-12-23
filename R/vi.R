@@ -534,19 +534,19 @@ vi_memory_gb <- function(model, n_eval) {
   n_eval * n_stoch * 1500 / 2^30
 }
 
-# 展開（快、記憶體和節點數成正比）或 atomic（記憶體小、較慢）。options(jaba.vi_tape = "expand" / "atomic")
+# 展開（快、記憶體和節點數成正比）或 atomic（記憶體小、較慢）。options(jaba.rtmb.vi_tape = "expand" / "atomic")
 # 可以指定；預設 "auto"：展開的預估超過可用記憶體的一半時改用 atomic。有 marginalize 時只能展開
 vi_tape_choice <- function(model, n_eval) {
-  opt <- getOption("jaba.vi_tape", "auto")
+  opt <- getOption("jaba.rtmb.vi_tape", "auto")
   if (!is.character(opt) || length(opt) != 1 || !opt %in% c("auto", "expand", "atomic")) {
-    warning("jaba_vi: options(jaba.vi_tape) must be \"auto\", \"expand\" or \"atomic\"; using \"auto\"",
+    warning("jaba_vi: options(jaba.rtmb.vi_tape) must be \"auto\", \"expand\" or \"atomic\"; using \"auto\"",
       call. = FALSE)
     opt <- "auto"
   }
   atomic_ok <- length(model$layers$marginalize) == 0
   if (identical(opt, "atomic")) {
     if (atomic_ok) return("atomic")
-    warning("jaba_vi: options(jaba.vi_tape = \"atomic\") is not available with `marginalize`; using the expanded ",
+    warning("jaba_vi: options(jaba.rtmb.vi_tape = \"atomic\") is not available with `marginalize`; using the expanded ",
       "tape", call. = FALSE)
     return("expand")
   }
@@ -556,7 +556,7 @@ vi_tape_choice <- function(model, n_eval) {
   if (gb <= limit) return("expand")
   if (identical(opt, "auto") && atomic_ok) {
     message(sprintf(paste0("jaba_vi: the expanded tape (%d model evaluations) may need about %s GB; using the ",
-      "memory-saving tape instead (slower; options(jaba.vi_tape = \"expand\") to override)"), n_eval,
+      "memory-saving tape instead (slower; options(jaba.rtmb.vi_tape = \"expand\") to override)"), n_eval,
       format(signif(gb, 2))))
     return("atomic")
   }

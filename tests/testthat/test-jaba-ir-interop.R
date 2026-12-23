@@ -17,14 +17,14 @@ test_that("a single jaba.ir model runs identically in jaba_ml(), tmbstan, and ja
   })
 
   # 1. jaba (RTMB) ML
-  fit_ml <- jaba::jaba(m_shared, dat, method = "ml")
+  fit_ml <- jaba.rtmb::jaba(m_shared, dat, method = "ml")
   expect_s3_class(fit_ml, "jaba_fit")
   expect_equal(fit_ml$opt$convergence, 0L)
 
   # 2. jaba (RTMB) + tmbstan HMC
   if (requireNamespace("tmbstan", quietly = TRUE)) {
     fit_stan <- suppressWarnings(suppressMessages(
-      jaba::jaba(m_shared, dat, method = "stan", chains = 1L, iter = 120L, warmup = 60L, refresh = 0L, seed = 1L)
+      jaba.rtmb::jaba(m_shared, dat, method = "stan", chains = 1L, iter = 120L, warmup = 60L, refresh = 0L, seed = 1L)
     ))
     expect_s3_class(fit_stan, "jaba_bayes")
     expect_true(all(is.finite(coef(fit_stan))))
@@ -57,7 +57,7 @@ test_that("jaba.ir mixture() syntax works on jaba RTMB (jaba_ml) and matches jab
   })
   inits <- list(w = 0.6, m1 = 1.8, m2 = -0.8, s1 = 0.6, s2 = 0.6)
 
-  fit_ml <- jaba::jaba(m_mix, dat, inits = inits, method = "ml")
+  fit_ml <- jaba.rtmb::jaba(m_mix, dat, inits = inits, method = "ml")
   expect_s3_class(fit_ml, "jaba_fit")
   expect_equal(fit_ml$opt$convergence, 0L)
 
@@ -84,7 +84,7 @@ test_that("a three-component mixture() (log_mix_k) fits on jaba RTMB and matches
     s ~ half_normal(2)
     x ~ mixture(w, normal(mu[1], s), normal(mu[2], s), normal(mu[3], s), observed = TRUE)
   })
-  fit <- jaba::jaba(m3, list(x = x), inits = list(w = c(0.3, 0.4, 0.3), mu = c(-2.5, 0, 2.5), s = 0.8), method = "ml")
+  fit <- jaba.rtmb::jaba(m3, list(x = x), inits = list(w = c(0.3, 0.4, 0.3), mu = c(-2.5, 0, 2.5), s = 0.8), method = "ml")
   expect_equal(fit$opt$convergence, 0L)
   cf <- coef(fit)
   e <- exp(unname(cf[c("alr(w[1])", "alr(w[2])")]))

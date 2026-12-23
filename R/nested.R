@@ -45,7 +45,7 @@ nested_grid <- function(model, par, q, ns, max_points = 2000, lap = NULL) {
   obj <- model$obj
   latent <- ns$latent
   if (ns$k_h + ns$k_sub != sum(lengths(eng_par_list(obj, par)[latent]))) {
-    stop("jaba: latent variables with `map` are not supported by nested quadrature", call. = FALSE)
+    stop("jaba.rtmb: latent variables with `map` are not supported by nested quadrature", call. = FALSE)
   }
   if (is.null(lap)) lap <- unit_laplace(model, par)
   lap$fn(par)
@@ -68,7 +68,7 @@ nested_grid <- function(model, par, q, ns, max_points = 2000, lap = NULL) {
   d_h <- lengths(h_elem)
   d_s <- lengths(s_elem)
   if (q^max(d_h) > max_points || q^max(d_s) > max_points) {
-    stop(sprintf(paste0("jaba: nested quadrature: a unit has %d upper-level and %d lower-level latent dimensions, ",
+    stop(sprintf(paste0("jaba.rtmb: nested quadrature: a unit has %d upper-level and %d lower-level latent dimensions, ",
       "so a grid would have more than %d points"), max(d_h), max(d_s), max_points), call. = FALSE)
   }
   gh <- gh_rule(q)

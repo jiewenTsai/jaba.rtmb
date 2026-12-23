@@ -26,7 +26,7 @@ gradient from one adjoint pass.
 vary across items.
 
 ``` r
-library(jaba)
+library(jaba.rtmb)
 set.seed(2026)
 n_person <- 400
 n_item <- 10

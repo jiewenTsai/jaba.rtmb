@@ -140,7 +140,7 @@ design is also in the class of k = 1 to 3.
 \item \code{grid = "sparse"} uses a Smolyak sparse grid of level \code{k} from mvQuad,
 built from the nested Genz-Keister rule (\code{"nHe"}; Heiss and Winschel,
 2008), whose weights are far less negative than those of the
-Gauss-Hermite rule (\code{options(jaba.sparse_rule = "GHe")} restores the
+Gauss-Hermite rule (\code{options(jaba.rtmb.sparse_rule = "GHe")} restores the
 old rule). Levels 2 and 3 are in the class of k = 1, level 4 in the
 next one. For \code{d = 16}, level 3 has 513 points and level 4 has 5,057,
 instead of \code{3^16}.

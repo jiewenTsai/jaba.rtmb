@@ -132,7 +132,7 @@ ir_sim_truncate <- function(draw, n, lo, hi) {
     if (length(bad) == 0) return(x)
     x[bad] <- draw(bad)
   }
-  stop("jaba: simulate(): could not draw inside the truncation bounds", call. = FALSE)
+  stop("jaba.rtmb: simulate(): could not draw inside the truncation bounds", call. = FALSE)
 }
 
 # 順向抽一組資料。values：各變數現值（外層參數已放估計值）；outer：不抽的隨機變數（外層參數）

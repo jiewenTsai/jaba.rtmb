@@ -31,7 +31,7 @@ GoldenReporter <- R6::R6Class("GoldenReporter", inherit = testthat::Reporter, pu
 ))
 
 # jaba_build_code() 包一層（jaba() 和內部的重建都經過它）：照常建模，再在兩個點求目標函數。建模失敗（測試預期的錯誤）照常丟出
-orig_jaba <- get("jaba_build_code", envir = asNamespace("jaba"))
+orig_jaba <- get("jaba_build_code", envir = asNamespace("jaba.rtmb"))
 probe <- function(obj) {
   p0 <- obj$par
   f0 <- tryCatch(as.numeric(obj$fn(p0)), error = function(e) NA_real_)
@@ -60,10 +60,10 @@ wrapped <- function(...) {
     oracle_rel = oc$rel, oracle_skip = oc$skip)
   mod
 }
-# load_all() 把匯出的函數複製到搜尋路徑上的 package:jaba；測試從那裡呼叫，命名空間裡的內部呼叫從命名空間
+# load_all() 把匯出的函數複製到搜尋路徑上的 package:jaba.rtmb；測試從那裡呼叫，命名空間裡的內部呼叫從命名空間
 set_jaba <- function(f) {
   assignInNamespace("jaba_build_code", f, "jaba")
-  pkg_env <- as.environment("package:jaba")
+  pkg_env <- as.environment("package:jaba.rtmb")
   unlockBinding("jaba_build_code", pkg_env)
   assign("jaba_build_code", f, envir = pkg_env)
   lockBinding("jaba_build_code", pkg_env)

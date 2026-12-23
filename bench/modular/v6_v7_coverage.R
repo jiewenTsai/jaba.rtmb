@@ -60,7 +60,7 @@ Generate <- function(condition, fixed_objects) {
 
 Analyse <- function(condition, dat, fixed_objects) {
   # 已安裝的 jaba（0.6.1）還沒匯出 jaba_model()，所以用 :::
-  m <- jaba:::jaba_model({
+  m <- jaba.rtmb:::jaba_model({
     nu ~ normal(0, 10, dim = n_ind) |> cut(se = "sandwich")
     lambda ~ normal(0, 10, dim = n_ind) |> cut()
     sigma ~ half_normal(10, dim = n_ind) |> cut()
@@ -69,14 +69,14 @@ Analyse <- function(condition, dat, fixed_objects) {
     eta2 ~ normal(beta * eta1, 1, dim = n) |> laplace()
     y ~ normal(nu[ind] + lambda[ind] * (f1[ind] * eta1[person] + f2[ind] * eta2[person]), sigma[ind])
   })
-  fit <- suppressMessages(jaba::jaba(m, data = dat, method = "ml"))
+  fit <- suppressMessages(jaba.rtmb::jaba(m, data = dat, method = "ml"))
   est <- fit$par[["beta"]]
   se_of <- function(v) sqrt(diag(v))[["beta"]]
   out <- c(est = est, se_naive = se_of(fit$modular$cov_naive), se_corrected = se_of(fit$modular$cov_corrected),
     se_sandwich = se_of(vcov(fit)))
   # SimDesign 把含 NA 的結果當成失敗而重抽，所以不跑 PBMI 時不放 pb_ 欄位
   if (fixed_objects$n_boot > 0) {
-    pb <- jaba::jaba_pbmi(fit, n_boot = fixed_objects$n_boot, seed = sample.int(1e6, 1))
+    pb <- jaba.rtmb::jaba_pbmi(fit, n_boot = fixed_objects$n_boot, seed = sample.int(1e6, 1))
     row <- pb$summary[pb$summary$par == "beta", ]
     out <- c(out, pb_sd = row$boot_sd, pb_lower = row$lower, pb_upper = row$upper)
   }

@@ -20,7 +20,7 @@ jaba 把潛在變數（每人的能力、每組的隨機效果、潛在類別）
 ## 1. 第一個例子：迴歸
 
 ```r
-library(jaba)
+library(jaba.rtmb)
 
 cars <- list(mpg = mtcars$mpg, wt = mtcars$wt, hp = mtcars$hp)
 

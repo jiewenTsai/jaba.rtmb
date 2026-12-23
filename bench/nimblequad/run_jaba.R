@@ -1,6 +1,6 @@
 # jaba：建模（剖析＋產生＋錄帶）、ML、標準誤，各自計時；第二次 ML 是「暖」的時間
 source("common.R")
-suppressPackageStartupMessages(library(jaba))
+suppressPackageStartupMessages(library(jaba.rtmb))
 one <- function(label, build) {
   t0 <- elapsed()
   mod <- build()

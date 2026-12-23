@@ -19,7 +19,7 @@ The data are the four mathematics self-concept items of
 responses).
 
 ``` r
-library(jaba)
+library(jaba.rtmb)
 library(tppcm)
 data(data.Students, package = "CDM")
 sc <- data.Students[, c("sc1", "sc2", "sc3", "sc4")]

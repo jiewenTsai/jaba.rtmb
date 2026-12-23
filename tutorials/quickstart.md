@@ -19,7 +19,7 @@ A Chinese version is in [quickstart-zh.md](quickstart-zh.md).
 ## 1. First example: regression
 
 ```r
-library(jaba)
+library(jaba.rtmb)
 
 cars <- list(mpg = mtcars$mpg, wt = mtcars$wt, hp = mtcars$hp)
 

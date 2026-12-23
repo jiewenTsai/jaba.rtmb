@@ -1,4 +1,9 @@
-# jaba 0.9.3 (development)
+# jaba.rtmb 0.9.3 (development)
+
+- The package is renamed from jaba to jaba.rtmb. Load it with `library(jaba.rtmb)`. The functions and the
+  classes keep their names (`jaba()`, `jaba_fit`). Messages start with `jaba.rtmb:`, and the options are
+  `jaba.rtmb.quad_tape`, `jaba.rtmb.inner_rule`, `jaba.rtmb.sparse_rule`, `jaba.rtmb.vi_tape` and so on
+  (they were `jaba.quad_tape`, ...). The name jaba goes to the package that was called jaba.cond.
 
 - `jaba_mermaid()`, `jaba_dot()`, `jaba_plot_graph()` and `plot()` on a model draw the model graph (jaba.ir 0.6.0: DAG, moral graph, inference plan).
 - `method = "variational"` is accepted as another name for `"vi"`, and `|> variational()` for `|> vi()`.

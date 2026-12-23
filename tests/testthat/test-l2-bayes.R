@@ -17,7 +17,7 @@ test_that("pd_par Jacobian matches the numerical Jacobian of theta -> vech(W)", 
 })
 
 test_that("outer transform: inverse, derivative and log Jacobian", {
-  tr <- jaba:::outer_transform(c(-Inf, 0, -Inf, 1), c(Inf, Inf, 2, 3))
+  tr <- jaba.rtmb:::outer_transform(c(-Inf, 0, -Inf, 1), c(Inf, Inf, 2, 3))
   u <- c(0.3, -1.2, 0.5, 0.7)
   expect_equal(tr$to_u(tr$to_x(u)), u, tolerance = 1e-12)
   jac_num <- numDeriv::jacobian(tr$to_x, u)

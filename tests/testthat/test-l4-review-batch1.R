@@ -139,7 +139,7 @@ test_that("a posterior mode on a bound does not break jaba_elgm(), MH or jaba_ca
   })
   dat <- list(y = e, g = gg, N = 150, G = 30)
   fit <- jaba_ml(code, dat, latent = list(random = "u"))
-  expect_true(jaba:::at_bound(fit$par, fit$model$lower, fit$model$upper)[2])
+  expect_true(jaba.rtmb:::at_bound(fit$par, fit$model$lower, fit$model$upper)[2])
   cw <- suppressWarnings(jaba_casewise(fit))
   expect_true(all(is.finite(cw$ipc[, c(1, 3)])))
   expect_true(all(is.na(cw$ipc[, 2])))
@@ -151,7 +151,7 @@ test_that("a posterior mode on a bound does not break jaba_elgm(), MH or jaba_ca
   # 之前接受率是 0、鏈完全不動
   expect_gt(mh$accept, 0)
   expect_gt(stats::sd(mh$draws[, 2]), 0)
-  expect_equal(jaba:::mh_step(0, -Inf, function(u) 0, matrix(1), 1)$accept, TRUE)
+  expect_equal(jaba.rtmb:::mh_step(0, -Inf, function(u) 0, matrix(1), 1)$accept, TRUE)
 })
 
 test_that("a Laplace SE survives data on a tiny scale, and one adaptive point means Laplace", {

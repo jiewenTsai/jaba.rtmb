@@ -8,7 +8,7 @@ tm <- new.env()
 for (nm in stages) {
   local({
     name <- nm
-    f <- get(name, envir = asNamespace("jaba"))
+    f <- get(name, envir = asNamespace("jaba.rtmb"))
     assignInNamespace(name, function(...) {
       t0 <- tic()
       on.exit(tm[[name]] <- c(tm[[name]], tic() - t0))

@@ -120,7 +120,7 @@ default_priors <- function(code, ir, data, vars) {
   roles <- prior_roles(ir, vars)
   bad <- names(roles)[roles == "var"]
   if (length(bad) > 0) {
-    stop(sprintf("jaba: %s is a variance (`var =`) without a prior; write its prior, or use `sd =`",
+    stop(sprintf("jaba.rtmb: %s is a variance (`var =`) without a prior; write its prior, or use `sd =`",
       paste(bad, collapse = ", ")), call. = FALSE)
   }
   lines <- character()

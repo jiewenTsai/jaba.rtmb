@@ -19,7 +19,7 @@ log-likelihoods, the item parameters and the time. The jaba models are
 written in jaba’s embedded syntax.
 
 ``` r
-library(jaba)
+library(jaba.rtmb)
 library(GDINA)
 dat <- as.matrix(realdata_ECPE$dat)
 q_mat <- as.matrix(realdata_ECPE$Q)

@@ -1,7 +1,7 @@
 test_that("jaba_register adds a deterministic function and a density", {
   # 函數：二次式；分配：內建 dlogis 的另一種寫法（覆蓋後再還原）
-  old <- jaba:::.jaba_reg$fun
-  on.exit(assign("fun", old, envir = jaba:::.jaba_reg), add = TRUE)
+  old <- jaba.rtmb:::.jaba_reg$fun
+  on.exit(assign("fun", old, envir = jaba.rtmb:::.jaba_reg), add = TRUE)
   jaba_register(fun = list(sq_plus = function(x, c) x^2 + c))
   code <- quote({
     m <- sq_plus(b, 1)
@@ -14,8 +14,8 @@ test_that("jaba_register adds a deterministic function and a density", {
   expect_equal(-md$obj$fn(0.7), sum(dnorm(y, 0.7^2 + 1, 1, log = TRUE)), tolerance = 1e-10)
   expect_equal(as.vector(md$obj$gr(0.7)), numDeriv::grad(md$obj$fn, 0.7), tolerance = 1e-6)
 
-  old_d <- jaba:::.jaba_reg$dist
-  on.exit(assign("dist", old_d, envir = jaba:::.jaba_reg), add = TRUE)
+  old_d <- jaba.rtmb:::.jaba_reg$dist
+  on.exit(assign("dist", old_d, envir = jaba.rtmb:::.jaba_reg), add = TRUE)
   jaba_register(dist = list(dlogis = function(x, location, scale) {
     z <- (x - location) / scale
     -z - log(scale) - 2 * log(1 + exp(-z))

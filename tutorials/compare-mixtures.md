@@ -13,7 +13,7 @@ inside the classes. The jaba models are written in jaba’s embedded
 syntax.
 
 ``` r
-library(jaba)
+library(jaba.rtmb)
 library(mclust)
 library(lcmm)
 timed <- function(expr) {

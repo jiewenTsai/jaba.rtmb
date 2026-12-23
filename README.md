@@ -1,27 +1,46 @@
-# jaba: Just Another Bayesian Approximation
+# jaba.rtmb: Just Another Bayesian Approximation on RTMB
 
-jaba fits statistical models with RTMB. You write the model in an R-embedded syntax (`jaba_model()`). jaba translates it into its own intermediate representation (IR), generates a vectorized RTMB objective function, and hands it to RTMB's automatic differentiation and Laplace approximation.
+jaba.rtmb fits statistical models with RTMB. You write the model in an R-embedded syntax (`jaba_model()`). jaba.rtmb translates it into its own intermediate representation (IR), generates a vectorized RTMB objective function, and hands it to RTMB's automatic differentiation and Laplace approximation.
 
-It is an engine, not a new estimator. Every integration method is an existing tool. jaba does three things:
+It is an engine, not a new estimator. Every integration method is an existing tool. jaba.rtmb does three things:
 
 - It lets each unknown use its own integration method: adaptive quadrature, a fixed grid, an exact sum over classes, or Laplace.
 - It puts these layers together. Persons go in the inner layer, effects with rich information (random items, groups, raters) in a Laplace layer, and means and variances in the outer layer, fitted by ML, ELGM or MCMC.
 - It fits models in modules (`|> cut()`): a measurement module first, then the structural part with the measurement estimates fixed and the standard errors corrected.
 
-Version: 0.7.0 (development, 2026-12-07). See [NEWS.md](NEWS.md) for the changes in each version.
+Version: 0.9.3. See [NEWS.md](NEWS.md) for the changes in each version.
 
-Installation:
+## Installation
+
+R 4.4 or later. jaba.rtmb needs jaba.ir (the model language) and RTMB.
 
 ```r
-remotes::install_github("jiewenTsai/jaba")
+# install.packages("remotes")
+remotes::install_github("jiewenTsai/jaba.ir")
+remotes::install_local("jaba.rtmb")     # the folder of this package
+library(jaba.rtmb)
 ```
+
+The functions are `jaba_model()` to write a model, `jaba()` to build it, and `jaba_ml()`, `jaba_elgm()`, `jaba_mcmc()` and `jaba_vi()` to estimate it. Messages start with `jaba.rtmb:` and the options with `jaba.rtmb.` (for example `options(jaba.rtmb.quad_tape = "expand")`).
+
+## Related packages
+
+| Package | What it does |
+|---|---|
+| jaba.ir | The model language `jaba_model()`, the graph intermediate representation, the transforms and the declaration-level graph plan. Every other package reads it |
+| jaba.rtmb | This package. The RTMB engine: each unknown gets its own integration method (quadrature, grid, sum, Laplace); the outer layer is fitted by ML, ELGM or MCMC |
+| jaba.torch | The R torch engine. Writes a model as a lumos functional model: MML, MAP, Laplace, variational inference and sampling |
+| lumos | Float64 torch primitives, bijectors, quadrature and batched engines under jaba.torch |
+| jaba | Conditional updates planned from the graph: Gibbs sampling and ECM, with a C++ core |
+| jaba.code | Writes a jaba model's sampler or ECM as plain R code; the message graph and the rules can be edited |
+| libjaba | Header-only C++ core (Polya-Gamma, truncated normal, ordinal responses, elementary symmetric functions) that jaba links to |
 
 ## Quick start
 
 A 2PL on the LSAT7 data. The data are in long format, one row per response:
 
 ```r
-library(jaba)
+library(jaba.rtmb)
 y_wide <- as.matrix(mirt::expand.table(mirt::LSAT7))
 n_person <- nrow(y_wide)
 n_item <- ncol(y_wide)
@@ -83,7 +102,7 @@ Without `method`, `jaba()` returns the model, and `jaba_ml()`, `jaba_elgm()` or 
 
 Results: `print()`, `summary()` (with `scale = "original"`), `coef()`, `vcov()`, `logLik()`, `anova()`, `AIC()`, `BIC()`, `jaba_values()`, `jaba_delta()` and `jaba_wald()` (delta-method SEs and Wald tests of functions of the estimates), `jaba_fit_indices()`, `jaba_casewise()` (per-unit log-likelihoods, scores, EAPs and posterior SDs), `jaba_ipcr()`, `post_class()`, `jaba_rotate()` and `simulate()`. For Bayesian fits: `jaba_draws()`, `jaba_moment()` and the log marginal likelihood.
 
-jaba also checks its own work and says so in `print()`:
+jaba.rtmb also checks its own work and says so in `print()`:
 
 - The number of quadrature points. `jaba_ml()` computes how many joint SEs the estimate would move with more points, and refits with twice the points when the shift exceeds 0.1 SE.
 - Convergence, by the Newton decrement (distance to the optimum in joint SEs).
@@ -197,7 +216,7 @@ tppcm_random <- jaba_model({
 })
 ```
 
-Once `theta` is integrated out, every item parameter depends on every other through the persons, so the Laplace block is dense. TMB's sparse Hessian tape is then slow and large. jaba 0.7.0 has a structured Laplace layer for this case (Louis' identity for the Hessian, adjoint gradient). `control = list(laplace_engine = "auto")` picks it when the block is dense and has at least 20 elements. Its value and gradient equal TMB's to rounding. With 400 persons and 10 items, `jaba(method = "ml")` takes about 43 s (TMB: 961 s), and `jaba(method = "bayes", k = 3)` finishes with 1.6 GB of memory (TMB stopped after 11.9 GB). The tutorial [tppcm-random-items](tutorials/tppcm-random-items.md) compares the two engines.
+Once `theta` is integrated out, every item parameter depends on every other through the persons, so the Laplace block is dense. TMB's sparse Hessian tape is then slow and large. jaba.rtmb 0.7.0 has a structured Laplace layer for this case (Louis' identity for the Hessian, adjoint gradient). `control = list(laplace_engine = "auto")` picks it when the block is dense and has at least 20 elements. Its value and gradient equal TMB's to rounding. With 400 persons and 10 items, `jaba(method = "ml")` takes about 43 s (TMB: 961 s), and `jaba(method = "bayes", k = 3)` finishes with 1.6 GB of memory (TMB stopped after 11.9 GB). The tutorial [tppcm-random-items](tutorials/tppcm-random-items.md) compares the two engines.
 
 ## Modular estimation: `cut()`
 
@@ -219,7 +238,7 @@ fit_cut <- jaba(rasch_schools, data = schools, method = "ml")
 summary(fit_cut)
 ```
 
-jaba fits the measurement module first (here a Rasch model with a free SD of `theta`), moves the estimates of `b` into the data, and fits the rest. On simulated data (30 schools of 20 persons, 6 items) this takes 2.3 s. The estimates equal those of the full model when it is correctly specified (`gamma` 0.361, `tau` 0.402, `sw` 0.974). The second-step SEs without correction are too small (`sw` 0.067 against 0.071). `cut(se = )` chooses the standard errors:
+jaba.rtmb fits the measurement module first (here a Rasch model with a free SD of `theta`), moves the estimates of `b` into the data, and fits the rest. On simulated data (30 schools of 20 persons, 6 items) this takes 2.3 s. The estimates equal those of the full model when it is correctly specified (`gamma` 0.361, `tau` 0.402, `sw` 0.974). The second-step SEs without correction are too small (`sw` 0.067 against 0.071). `cut(se = )` chooses the standard errors:
 
 | `se` | Method | When |
 |---|---|---|
@@ -242,7 +261,7 @@ jaba fits the measurement module first (here a Rasch model with a free SD of `th
 
 ## Tutorials and examples
 
-[`tutorials/`](tutorials/README.md) compares jaba with tppcm/TAM, birtRcpp, birt, kits, GDINA, mclust and lcmm, and with 25 examples of the Mplus User's Guide (regression, Tobit, multinomial and zero-inflated models, path analysis, CFA, IRT, growth models, survival, LCA and LPA). Each compares the estimates, the standard errors and the time. [tppcm-random-items](tutorials/tppcm-random-items.md) is the three-layer TPPCM.
+[`tutorials/`](tutorials/README.md) compares jaba.rtmb with tppcm/TAM, birtRcpp, birt, kits, GDINA, mclust and lcmm, and with 25 examples of the Mplus User's Guide (regression, Tobit, multinomial and zero-inflated models, path analysis, CFA, IRT, growth models, survival, LCA and LPA). Each compares the estimates, the standard errors and the time. [tppcm-random-items](tutorials/tppcm-random-items.md) is the three-layer TPPCM.
 
 ## Other front ends
 
@@ -252,7 +271,7 @@ jaba fits the measurement module first (here a Rasch model with a free SD of `th
 ## Theoretical basis
 
 - ELGM: Stringer, Brown & Stafford (2023, *JCGS* 32(1), 84–98). Laplace in the inner layer, adaptive quadrature over low-dimensional hyperparameters in the outer layer.
-- Sequential reduction inside RTMB: Cahill, Thorson & Kristensen (2026, arXiv:2609.13333, preprint). jaba's grids and exact sums belong to this line. Statistical source: Ogden (2015).
+- Sequential reduction inside RTMB: Cahill, Thorson & Kristensen (2026, arXiv:2609.13333, preprint). jaba.rtmb's grids and exact sums belong to this line. Statistical source: Ogden (2015).
 - RTMB/TMB: Kristensen, Nielsen, Berg, Skaug & Bell (2016, *JSS* 70(5)), doi:10.18637/jss.v070.i05.
 - Adaptive quadrature centred at the posterior moments: Naylor & Smith (1982, *Applied Statistics* 31(3), 214), doi:10.2307/2347995, and Rabe-Hesketh, Skrondal & Pickles (2005, *Journal of Econometrics*), doi:10.1016/j.jeconom.2004.08.017. Grid accuracy: Bilodeau, Stringer & Tang (2026, *Bernoulli*), doi:10.3150/25-bej1884.
 - Two-step standard errors: Murphy & Topel (1985). Small-sample sandwich: Mancl & DeRouen (2001).
@@ -270,13 +289,13 @@ JABA_TEST_LEVEL=5 Rscript -e 'testthat::test_local(".")'
 ## Known limitations
 
 - A unit with many latent dimensions is costly: the quadrature grid has points^d nodes per unit.
-- A Laplace variable inside a block summed by `enumerate()` gives a multimodal integrand. jaba stops with an error. Use `quadrature()` for it, or integrate it analytically.
+- A Laplace variable inside a block summed by `enumerate()` gives a multimodal integrand. jaba.rtmb stops with an error. Use `quadrature()` for it, or integrate it analytically.
 - One discrete unknown per unit for `enumerate()`. Two separate ones (a class and an attribute) must be written as one `categorical()` over the combined states. A Markov chain of classes over many time points is not implemented.
 - With a Laplace layer, the outer Hessian comes from differences of the AD gradient, which is slow when there are many outer parameters.
 - WLSMV and other least-squares estimators are not likelihoods and are not in jaba.
 
 ## License
 
-jaba is free software under the GNU General Public License, version 3 or later (GPL (>= 3)); see [LICENSE.md](LICENSE.md). Copyright (C) 2026 Jie-Wen Tsai.
+jaba.rtmb is free software under the GNU General Public License, version 3 or later (GPL (>= 3)); see [LICENSE.md](LICENSE.md). Copyright (C) 2026 Jie-Wen Tsai.
 
-jaba calls, but does not include, RTMB (GPL (>= 2)) and TMB (GPL-2).
+jaba.rtmb calls, but does not include, RTMB (GPL (>= 2)) and TMB (GPL-2).

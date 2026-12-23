@@ -102,7 +102,7 @@ jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL
                  silent = TRUE, method = NULL, ...) {
   if (!inherits(code, "jaba_dsl")) {
     # 測試與黃金值用的內部入口：BUGS 碼照舊交給 jaba_build_code()，引數照原本的位置與名稱對應
-    if (isTRUE(getOption("jaba.internal_bugs"))) {
+    if (isTRUE(getOption("jaba.rtmb.internal_bugs"))) {
       cl <- sys.call()
       cl[[1]] <- jaba_build_code
       return(eval(cl, parent.frame()))
@@ -113,7 +113,7 @@ jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL
       paste0("`code` must be a model from jaba_model(). BUGS code (JAGS, WinBUGS, nimble) is read by the ",
         "jabaBugs package: https://github.com/jiewenTsai/jabaBugs")
     }
-    stop("jaba: ", what, call. = FALSE)
+    stop("jaba.rtmb: ", what, call. = FALSE)
   }
   # 內部建模函數的其他引數（fixed、latent、sr_grid ...）只給 BUGS 碼用；內嵌語法用管線選積分方式
   # 名單寫明，不從 formals() 推：bench/golden 把 jaba_build_code 換成只有 ... 的包裝
@@ -121,7 +121,7 @@ jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL
     "map", "dcat_sum_one", "sr_adaptive", "latent")
   bad <- intersect(names(list(...)), build_only)
   if (length(bad) > 0) {
-    stop(sprintf(paste0("jaba: %s %s not an argument of jaba(); in jaba_model(), choose how an unknown is ",
+    stop(sprintf(paste0("jaba.rtmb: %s %s not an argument of jaba(); in jaba_model(), choose how an unknown is ",
       "integrated with a pipe such as |> quadrature() or |> laplace(), fix values with |> fix(), and give ",
       "sizes and constants in `data`"), paste0("`", bad, "`", collapse = ", "),
       if (length(bad) == 1) "is" else "are"), call. = FALSE)
@@ -144,7 +144,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
   # method 給了就直接估計（jaba(code, dat, method = "bayes")）；貝氏方法直接建 bayes = TRUE，不必重建
   est_args <- list(...)
   if (is.null(method) && length(est_args) > 0) {
-    stop("jaba: unused arguments (", paste(names(est_args), collapse = ", "),
+    stop("jaba.rtmb: unused arguments (", paste(names(est_args), collapse = ", "),
       "); settings for the estimator need `method`, for example method = \"bayes\"", call. = FALSE)
   }
   if (!is.null(method)) {
@@ -195,7 +195,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     if (!is.null(tr$sr_grid)) sr_grid <- tr$sr_grid
     if (!is.null(tr$vi)) {
       if (!is.null(method) && method != "vi") {
-        stop("jaba: the model uses vi(), so give method = \"vi\" or leave `method` out", call. = FALSE)
+        stop("jaba.rtmb: the model uses vi(), so give method = \"vi\" or leave `method` out", call. = FALSE)
       }
       method <- "vi"
       est_args <- utils::modifyList(tr$vi, est_args)
@@ -210,7 +210,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
   # BUGS 碼裡的 cut(x)（WinBUGS／OpenBUGS）：x 的每一處使用都包了 cut() 時，同內嵌語法的 |> cut()（doc3 §4.5）
   if (is.call(code) && bugs_has_cut(code)) {
     if (length(c(fixed, random, sr, marginalize)) > 0) {
-      stop("jaba: with cut() in BUGS code, choose the integration with `latent =`", call. = FALSE)
+      stop("jaba.rtmb: with cut() in BUGS code, choose the integration with `latent =`", call. = FALSE)
     }
     return(jaba_cut(code, data, constants, inits, method, est_args, silent, build = list(latent = latent)))
   }
@@ -253,7 +253,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
       # 別名：印出來的方法名稱也可以用（laplace、sum、grid、quadrature）
       alias <- c(laplace = "random", sum = "marginalize", grid = "sr", quadrature = "sr")
       if (!is.null(names(latent)) && "quadrature" %in% names(latent) && any(c("sr", "grid") %in% names(latent))) {
-        stop("jaba: give `quadrature` (adaptive) or `sr`/`grid` (fixed grid) in `latent`, not both", call. = FALSE)
+        stop("jaba.rtmb: give `quadrature` (adaptive) or `sr`/`grid` (fixed grid) in `latent`, not both", call. = FALSE)
       }
       want_quad <- !is.null(names(latent)) && "quadrature" %in% names(latent)
       want_grid <- !is.null(names(latent)) && any(c("sr", "grid") %in% names(latent))
@@ -262,7 +262,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
         names(latent)[hit] <- alias[names(latent)[hit]]
       }
       if (is.null(names(latent)) || !all(names(latent) %in% ok)) {
-        stop(paste0("jaba: a list `latent` must be named by method: list(quadrature = ..., grid = ..., ",
+        stop(paste0("jaba.rtmb: a list `latent` must be named by method: list(quadrature = ..., grid = ..., ",
           "laplace = ..., sum = ...) (or sr = fixed grid, random = Laplace, marginalize = sum)"), call. = FALSE)
       }
       user_all <- unlist(latent, use.names = FALSE)
@@ -312,16 +312,16 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     } else {
       ""
     }
-    stop("jaba: there is nothing to estimate: name at least one variable in `fixed`.", hint, call. = FALSE)
+    stop("jaba.rtmb: there is nothing to estimate: name at least one variable in `fixed`.", hint, call. = FALSE)
   }
   if (!is.null(sr_adaptive) && !identical(sr_grid, seq(-7, 7, 0.2))) {
-    message(sprintf(paste0("jaba: `sr_grid` is not used: the sr variables are integrated by adaptive quadrature ",
+    message(sprintf(paste0("jaba.rtmb: `sr_grid` is not used: the sr variables are integrated by adaptive quadrature ",
       "(%d points per dimension). For a fixed grid use latent = list(grid = ...)"), sr_adaptive))
   }
   if (length(inits) > 0 && !is.null(names(inits))) {
     unknown_inits <- setdiff(names(inits), all.vars(code))
     if (length(unknown_inits) > 0) {
-      warning(sprintf("jaba: `inits` names %s, which %s not in the code; ignored", paste(unknown_inits, collapse = ", "),
+      warning(sprintf("jaba.rtmb: `inits` names %s, which %s not in the code; ignored", paste(unknown_inits, collapse = ", "),
         if (length(unknown_inits) == 1) "is" else "are"), call. = FALSE)
     }
   }
@@ -346,14 +346,14 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
         if (roles[[v]] %in% c("sd", "prec", "var")) prior_scale(ir, v, data)
       })
       ir <- fill_inits(ir, no_start, mult = product_factors(code, given), roles = roles, scale = scale)
-      message(sprintf("jaba: starting values for %s were taken from the priors (give `inits` to choose them)",
+      message(sprintf("jaba.rtmb: starting values for %s were taken from the priors (give `inits` to choose them)",
         paste(no_start, collapse = ", ")))
     }
   }
   if (!is.null(sr_adaptive)) {
-    if (length(sr) == 0) stop("jaba: `sr_adaptive` needs variables in `sr`", call. = FALSE)
-    if (!is.null(integrate)) stop("jaba: give `sr_adaptive` or `integrate`, not both", call. = FALSE)
-    if (length(sr_adaptive) != 1 || sr_adaptive < 1) stop("jaba: `sr_adaptive` is the number of points per dimension", call. = FALSE)
+    if (length(sr) == 0) stop("jaba.rtmb: `sr_adaptive` needs variables in `sr`", call. = FALSE)
+    if (!is.null(integrate)) stop("jaba.rtmb: give `sr_adaptive` or `integrate`, not both", call. = FALSE)
+    if (length(sr_adaptive) != 1 || sr_adaptive < 1) stop("jaba.rtmb: `sr_adaptive` is the number of points per dimension", call. = FALSE)
   }
   parsed$ir <- ir
   br <- jaba_build(code, constants = constants, data = data, inits = inits, fixed = fixed, random = random,
@@ -370,7 +370,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
       par_vars <- names(br$obj$par)
       unknown <- setdiff(names(val), par_vars)
       if (any(names(val) == "") || length(unknown) > 0) {
-        stop(sprintf("jaba: every name in `%s` must be an outer parameter (%s); unknown: %s", b,
+        stop(sprintf("jaba.rtmb: every name in `%s` must be an outer parameter (%s); unknown: %s", b,
           paste(unique(par_vars), collapse = ", "), paste(c(unknown, if (any(names(val) == "")) "\"\""),
             collapse = ", ")), call. = FALSE)
       }
@@ -378,7 +378,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
       next
     }
     if (!length(val) %in% c(1, n_par)) {
-      stop(sprintf("jaba: `%s` has length %d; give one value, %d (one per element of model$obj$par), or a vector named by variable",
+      stop(sprintf("jaba.rtmb: `%s` has length %d; give one value, %d (one per element of model$obj$par), or a vector named by variable",
         b, length(val), n_par), call. = FALSE)
     }
     bounds[[b]] <- rep_len(val, n_par)
@@ -414,7 +414,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
 match_method <- function(method) {
   ok <- c("ml", "bayes", "elgm", "mcmc", "mh", "stan", "vi", "variational")
   if (!is.character(method) || length(method) != 1 || !method %in% ok) {
-    stop("jaba: `method` must be one of \"ml\", \"bayes\", \"mcmc\", \"stan\", \"variational\" or \"vi\"", call. = FALSE)
+    stop("jaba.rtmb: `method` must be one of \"ml\", \"bayes\", \"mcmc\", \"stan\", \"variational\" or \"vi\"", call. = FALSE)
   }
   c(ml = "ml", bayes = "bayes", elgm = "bayes", mcmc = "mcmc", mh = "mcmc", stan = "stan", vi = "vi", variational = "vi")[[method]]
 }
@@ -529,7 +529,7 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
 #' @details Adaptive quadrature records every grid point in the tape. When
 #'   that would not fit in memory and the model has no Laplace layer, a
 #'   memory-saving tape (one model evaluation recorded once and called at every
-#'   point) is used instead; `options(jaba.quad_tape = "expand")` or
+#'   point) is used instead; `options(jaba.rtmb.quad_tape = "expand")` or
 #'   `"atomic"` chooses it yourself (default `"auto"`).
 #'
 #'   With adaptive quadrature and a Laplace layer, `control` also takes two
@@ -1678,10 +1678,10 @@ bugs_text_to_code <- function(text) {
   pat <- "(d[A-Za-z_.0-9]*(\\((?:[^()]++|(?2))*\\)))\\s*[TI]\\(([^,()]*),([^()]*)\\)"
   txt <- gsub(pat, "T(\\1, \\3, \\4)", txt, perl = TRUE)
   parsed <- tryCatch(parse(text = txt), error = function(e) {
-    stop("jaba: could not parse the BUGS model text: ", conditionMessage(e), call. = FALSE)
+    stop("jaba.rtmb: could not parse the BUGS model text: ", conditionMessage(e), call. = FALSE)
   })
   if (length(parsed) != 1 || !is.call(parsed[[1]]) || !identical(parsed[[1]][[1]], as.name("{"))) {
-    stop("jaba: the BUGS model text must be one block `model { ... }`", call. = FALSE)
+    stop("jaba.rtmb: the BUGS model text must be one block `model { ... }`", call. = FALSE)
   }
   parsed[[1]]
 }

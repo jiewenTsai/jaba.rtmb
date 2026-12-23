@@ -20,7 +20,7 @@ $$P(X_i = k \mid \theta) \propto \exp\Big(k\theta - \sum_{l \le k} \beta_{il}\Bi
 The data are simulated with kits: 500 children, 5 items, 7 steps in all.
 
 ``` r
-library(jaba)
+library(jaba.rtmb)
 library(kits)
 set.seed(1)
 betas <- list(i1 = -2, i2 = -1, i3 = c(-0.5, 0.5), i4 = 0, i5 = c(0.5, 1.5), i6 = 2, i7 = 3)

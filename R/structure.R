@@ -228,7 +228,7 @@ structure_groups <- function(model, latent) {
 
 # 層級：只被資料用到的潛在變數是 1；先驗被第 l 層潛在變數讀到的是 l + 1（經過決定性列也算）
 structure_level_of <- function(model, vars, latent, depth = 0) {
-  if (depth > length(latent)) stop("jaba: model_structure(): latent variables depend on each other in a cycle")
+  if (depth > length(latent)) stop("jaba.rtmb: model_structure(): latent variables depend on each other in a cycle")
   ir <- model$ir
   rows <- ir_var_rows(ir, vars)
   down <- ir_dependents(ir, rows, self = FALSE, stoch_only = TRUE)

@@ -2,7 +2,7 @@
 #   three_layer：theta SR（最內層）＋ b Laplace（中層）＋ a、mu_b、sigma_b ML（外層）
 #   all_laplace：theta 和 b 都 Laplace（nimbleQuad 對交叉模式只能這樣做）
 source("crossed_common.R")
-suppressPackageStartupMessages(library(jaba))
+suppressPackageStartupMessages(library(jaba.rtmb))
 fit_one <- function(dat, layout) {
   sr <- if (layout == "three_layer") "theta" else character()
   random <- if (layout == "three_layer") "b" else c("b", "theta")

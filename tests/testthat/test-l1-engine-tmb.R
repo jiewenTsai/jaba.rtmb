@@ -120,6 +120,6 @@ test_that("the DataEval readers of louis cannot reach the tapes", {
   getter <- le_getter(le, "x")
   expect_identical(getter(0), 1:3)
   expect_setequal(ls(environment(getter)), c("le", "nm"))
-  expect_identical(parent.env(environment(getter)), asNamespace("jaba"))
+  expect_identical(parent.env(environment(getter)), asNamespace("jaba.rtmb"))
   expect_identical(parent.env(le), emptyenv())
 })

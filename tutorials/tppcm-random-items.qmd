@@ -26,7 +26,7 @@ variables comes from per-item blocks (Louis' identity) and the gradient from one
 400 persons answer 10 items with 4 categories. Slopes and step locations vary across items.
 
 ```{r}
-library(jaba)
+library(jaba.rtmb)
 set.seed(2026)
 n_person <- 400
 n_item <- 10

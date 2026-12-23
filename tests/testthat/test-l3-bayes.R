@@ -62,19 +62,19 @@ test_that("sparse grid size bounds mvQuad's count and large product grids are re
   for (d in c(2, 5)) {
     for (lev in 2:4) {
       n_mvquad <- nrow(mvQuad::getNodes(mvQuad::createNIGrid(d, "GHe", lev, "sparse")))
-      expect_gte(jaba:::sparse_size(d, lev), n_mvquad)
-      if (d == 5) expect_equal(jaba:::sparse_size(d, lev), n_mvquad)
+      expect_gte(jaba.rtmb:::sparse_size(d, lev), n_mvquad)
+      if (d == 5) expect_equal(jaba.rtmb:::sparse_size(d, lev), n_mvquad)
       # nHe（巢狀，E55）：聯集的點數就是 mvQuad 的列數（含理論權重 0 的點）
       n_nhe <- nrow(mvQuad::getNodes(mvQuad::createNIGrid(d, "nHe", lev, "sparse")))
-      expect_gte(jaba:::sparse_size(d, lev, "nHe"), n_nhe)
+      expect_gte(jaba.rtmb:::sparse_size(d, lev, "nHe"), n_nhe)
     }
   }
   y <- conj_data()
   expect_error(jaba_elgm(make_conj(y), k = 3, max_points = 2), "max_points")
   # 預設（E5、E55）：d ≤ 3 用 k = 5 的乘積格點；稀疏格點預設 level 4，點數超過 1e4 時退回 3
   expect_match(jaba_elgm(make_conj(y))$method, "k = 5")
-  expect_lte(jaba:::sparse_size(19, 4, "nHe"), 1e4)
-  expect_gt(jaba:::sparse_size(20, 4, "nHe"), 1e4)
+  expect_lte(jaba.rtmb:::sparse_size(19, 4, "nHe"), 1e4)
+  expect_gt(jaba.rtmb:::sparse_size(20, 4, "nHe"), 1e4)
 })
 
 test_that("AGHQ is accurate on transformed scales (Poisson-gamma: log; binomial-uniform: logit)", {

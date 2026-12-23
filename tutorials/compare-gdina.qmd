@@ -20,7 +20,7 @@ GDINA and with jaba, and compares the log-likelihoods, the item parameters and t
 jaba models are written in jaba's embedded syntax.
 
 ```{r}
-library(jaba)
+library(jaba.rtmb)
 library(GDINA)
 dat <- as.matrix(realdata_ECPE$dat)
 q_mat <- as.matrix(realdata_ECPE$Q)

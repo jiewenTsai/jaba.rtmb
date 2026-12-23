@@ -668,12 +668,12 @@ rule_points <- function(d, q) {
   if (identical(inner_rule(), "stroud7") && d %in% 3:6) 2^d + 2 * d^2 + 1 else q^d
 }
 
-# 內層多維單位的規則：options(jaba.inner_rule = "product"（預設，每維 q 點的乘積）或 "stroud7"
+# 內層多維單位的規則：options(jaba.rtmb.inner_rule = "product"（預設，每維 q 點的乘積）或 "stroud7"
 # （3–6 維的單位改用 7 次球面規則，q 只用在其他維度）)
 inner_rule <- function() {
-  opt <- getOption("jaba.inner_rule", "product")
+  opt <- getOption("jaba.rtmb.inner_rule", "product")
   if (!is.character(opt) || length(opt) != 1 || !opt %in% c("product", "stroud7")) {
-    warning("jaba: options(jaba.inner_rule) must be \"product\" or \"stroud7\"; using \"product\"", call. = FALSE)
+    warning("jaba.rtmb: options(jaba.rtmb.inner_rule) must be \"product\" or \"stroud7\"; using \"product\"", call. = FALSE)
     opt <- "product"
   }
   opt
@@ -1039,19 +1039,19 @@ adaptive_obj_atomic <- function(model, par, q, lap, lp, hess, start, pos, mode, 
 }
 
 # 適應性求積錄成哪一種磁帶：展開（快、記憶體和點數成正比）或 atomic（記憶體小、較慢）。
-# options(jaba.quad_tape = "expand" / "atomic") 可以指定；預設 "auto"：展開的預估超過可用記憶體的一半，
+# options(jaba.rtmb.quad_tape = "expand" / "atomic") 可以指定；預設 "auto"：展開的預估超過可用記憶體的一半，
 # 而且模式適合 atomic（沒有 marginalize、沒有 Laplace 層）時才用 atomic
 quad_tape_choice <- function(model, q) {
-  opt <- getOption("jaba.quad_tape", "auto")
+  opt <- getOption("jaba.rtmb.quad_tape", "auto")
   if (!is.character(opt) || length(opt) != 1 || !opt %in% c("auto", "expand", "atomic", "lse")) {
-    warning("jaba_ml: options(jaba.quad_tape) must be \"auto\", \"expand\", \"atomic\" or \"lse\"; using \"auto\"",
+    warning("jaba_ml: options(jaba.rtmb.quad_tape) must be \"auto\", \"expand\", \"atomic\" or \"lse\"; using \"auto\"",
       call. = FALSE)
     opt <- "auto"
   }
   # 有 Laplace 層：預設把求積寫成明的 log-sum-exp（見 adaptive_obj_atomic(inline = TRUE)）
   lse_ok <- lse_available(model)
   if (identical(opt, "lse") && !lse_ok$ok) {
-    warning("jaba_ml: options(jaba.quad_tape = \"lse\") is not available for this model (", lse_ok$why,
+    warning("jaba_ml: options(jaba.rtmb.quad_tape = \"lse\") is not available for this model (", lse_ok$why,
       "); using \"auto\"", call. = FALSE)
     opt <- "auto"
   }
@@ -1061,7 +1061,7 @@ quad_tape_choice <- function(model, q) {
   ok <- atomic_ok(model)
   if (identical(opt, "atomic")) {
     if (!ok$ok) {
-      warning("jaba_ml: options(jaba.quad_tape = \"atomic\") is not available for this model (", ok$why,
+      warning("jaba_ml: options(jaba.rtmb.quad_tape = \"atomic\") is not available for this model (", ok$why,
         "); using the expanded tape", call. = FALSE)
       return(list(tape = "expand", gb = NA_real_))
     }
@@ -1071,7 +1071,7 @@ quad_tape_choice <- function(model, q) {
   est <- quad_memory_estimate(model, q)
   if (is.finite(est$gb) && est$gb > est$limit && ok$ok) {
     message(sprintf(paste0("jaba_ml: the expanded quadrature tape (%d points per dimension) may need about %s GB; ",
-      "using the memory-saving tape instead (slower; options(jaba.quad_tape = \"expand\") to override)"), q,
+      "using the memory-saving tape instead (slower; options(jaba.rtmb.quad_tape = \"expand\") to override)"), q,
       format(signif(est$gb, 2))))
     return(list(tape = "atomic", gb = est$gb))
   }
@@ -1151,9 +1151,9 @@ adaptive_ml <- function(model, start = NULL, control = list(), max_rounds = 10, 
   obj_keep <- NULL
   for (r in seq_len(max_rounds)) {
     m_r <- base
-    # 動差中心關掉時（options(jaba.louis_moments = FALSE)）中心要靠重建物件換到新的聯合眾數，不重用
+    # 動差中心關掉時（options(jaba.rtmb.louis_moments = FALSE)）中心要靠重建物件換到新的聯合眾數，不重用
     reuse <- r > 1 && !is.null(obj_keep) && identical(obj_keep$q_req, model$sr_adaptive) &&
-      !isFALSE(getOption("jaba.louis_moments"))
+      !isFALSE(getOption("jaba.rtmb.louis_moments"))
     m_r$obj <- if (reuse) obj_keep else adaptive_obj(model, fit$par, model$sr_adaptive)
     if (r == 1 && !is.finite(check_start_objective(m_r, fit$par, "jaba_ml", stop_on_fail = FALSE))) {
       # 起始值下各單位的眾數或曲率壞掉（求積的目標函數是 NaN）：先用 Laplace 估一次，從那裡開始求積

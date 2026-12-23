@@ -3,7 +3,7 @@
 #   模式：2pl_sr、2pl_lap、lca、lca8、glmm、crossed
 # 每組記錄：收斂碼、最大梯度、Hessian 正定、SE 是否有限、−logLik、真值處 −logLik、時間、錯誤與警告
 # 「估計值的 −logLik ≤ 真值處的 −logLik」是找到全域極值的必要條件，不成立就是卡在局部極值
-suppressPackageStartupMessages(library(jaba))
+suppressPackageStartupMessages(library(jaba.rtmb))
 args <- commandArgs(trailingOnly = TRUE)
 model_name <- args[1]
 n_rep <- if (length(args) >= 2) as.integer(args[2]) else 50

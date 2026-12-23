@@ -1,4 +1,4 @@
-Package: jaba
+Package: jaba.rtmb
 Title: Just Another Bayesian Approximation: Layered Latent Variable Models on the RTMB Engine
 Version: 0.9.3
 Authors@R: person("Jie-Wen", "Tsai", email = "tsai.jiewen@gmail.com", role = c("aut", "cre", "cph"))

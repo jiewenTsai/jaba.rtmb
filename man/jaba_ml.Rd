@@ -82,7 +82,7 @@ model's bounds. No Hessian is computed.
 Adaptive quadrature records every grid point in the tape. When
 that would not fit in memory and the model has no Laplace layer, a
 memory-saving tape (one model evaluation recorded once and called at every
-point) is used instead; \code{options(jaba.quad_tape = "expand")} or
+point) is used instead; \code{options(jaba.rtmb.quad_tape = "expand")} or
 \code{"atomic"} chooses it yourself (default \code{"auto"}).
 
 With adaptive quadrature and a Laplace layer, \code{control} also takes two
