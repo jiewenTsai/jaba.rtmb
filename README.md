@@ -10,6 +10,8 @@ It is an engine, not a new estimator. Every integration method is an existing to
 
 Version: 0.9.3. See [NEWS.md](NEWS.md) for the changes in each version.
 
+Status: under development. The interface may still change, the package is not on CRAN, and there is no paper describing it yet.
+
 ## Installation
 
 R 4.4 or later. jaba.rtmb needs jaba.ir (the model language) and RTMB.
@@ -68,7 +70,7 @@ summary(fit)   # estimates and standard errors
 
 The statements are vectorized, in the style of PyMC and Stan. There are no `for` loops, and the order of the statements does not matter.
 
-- `x ~ dist(..., dim = n)` declares a random variable. `x` is observed when it is in `data`, otherwise unknown. With `dim = n` the statement runs over `1:n`, and names of length `n` in it are indexed element by element: `b[item]` means `b[item[i]]`. `dim = c(n_item, 3)` gives a matrix, and `b[item, ]` takes its rows.
+- `x ~ dist(..., dim = n)` declares a random variable. `x` is observed when it is in `data`, and its statement then has to say `observed = TRUE`; otherwise it is unknown. With `dim = n` the statement runs over `1:n`, and names of length `n` in it are indexed element by element: `b[item]` means `b[item[i]]`. `dim = c(n_item, 3)` gives a matrix, and `b[item, ]` takes its rows.
 - `x <- expression` is deterministic.
 - `x ~ dist(...) |> method()` is an unknown that is integrated out, and the pipe says how.
 - An unknown without a pipe is an outer-layer parameter. Under ML only the range of its prior is used (`half_normal` keeps a SD positive). The Bayesian fits use the whole prior.
@@ -106,7 +108,7 @@ jaba.rtmb also checks its own work and says so in `print()`:
 
 - The number of quadrature points. `jaba_ml()` computes how many joint SEs the estimate would move with more points, and refits with twice the points when the shift exceeds 0.1 SE.
 - Convergence, by the Newton decrement (distance to the optimum in joint SEs).
-- Estimates on a bound, running off to infinity, or on a flat ridge. Their SEs are `NA` with a reason.
+- Estimates on a bound, running off to infinity, or on a flat ridge. `summary()` gives their SEs as `NA` with a reason. The ridge check is numerical (the smallest eigenvalue of the scaled Hessian below 1e-3, then a step along that direction to see whether the likelihood really is flat), so it is a safeguard and not a proof that a model is identified.
 - Wald intervals that are too narrow (`attr(, "wald_ratio")` in `summary()`).
 - For ELGM, the tails of the outer posterior, the sensitivity of the grid, and the grid against importance sampling.
 
@@ -279,7 +281,7 @@ jaba.rtmb fits the measurement module first (here a Rasch model with a free SD o
 
 ## Tests
 
-`tests/testthat` is layered: structure, derivatives (AD against numerical), integration (grids and sums against closed forms), reference values (mirt, lavaan, lme4 and others, frozen in `testdata/`), and slow engine checks that run only with `JABA_TEST_LEVEL=5`. `bench/golden/` freezes the objective values of 436 model fits.
+`tests/testthat` is layered: structure, derivatives (AD against numerical), integration (grids and sums against closed forms), reference values (mirt, lavaan, lme4 and others, frozen in `testdata/`), and slow engine checks that run only with `JABA_TEST_LEVEL=5`. `bench/golden/` freezes the objective values of 449 model fits. It is a regression snapshot (jaba.rtmb against its own earlier results), not a comparison with other software.
 
 ```sh
 Rscript -e 'testthat::test_local(".")'
@@ -293,6 +295,10 @@ JABA_TEST_LEVEL=5 Rscript -e 'testthat::test_local(".")'
 - One discrete unknown per unit for `enumerate()`. Two separate ones (a class and an attribute) must be written as one `categorical()` over the combined states. A Markov chain of classes over many time points is not implemented.
 - With a Laplace layer, the outer Hessian comes from differences of the AD gradient, which is slow when there are many outer parameters.
 - WLSMV and other least-squares estimators are not likelihoods and are not in jaba.
+- There is no REML. Mixed models are fitted by maximum likelihood, so compare with `lme4::lmer(..., REML = FALSE)`.
+- `nobs()` is the number of units when the model has a latent variable per unit (persons, subjects), as in mirt and lavaan, and `BIC()` uses it. lme4 and glmmTMB count rows, so their BIC differs for the same log-likelihood (sleepstudy: 18 subjects here, 180 rows there).
+- `summary(fit, scale = "original")` gives no z and p for standard deviations and variances: 0 is on the boundary of the parameter space, where the Wald test does not hold. Use a likelihood-ratio test with the boundary-aware reference.
+- `predict()`, `fitted()` and `residuals()` are not implemented. `jaba_casewise()` gives the contribution of each unit to the log-likelihood.
 
 ## License
 

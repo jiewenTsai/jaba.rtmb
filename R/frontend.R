@@ -31,7 +31,7 @@ split_inputs <- function(code, data, constants) {
   })
   chr <- names(data)[vapply(data, is.character, logical(1))]
   if (length(chr) > 0) {
-    stop(sprintf("jaba.rtmb: `%s` is text; BUGS needs numbers. Convert it with as.integer(factor(...))", chr[1]),
+    stop(sprintf("jaba.rtmb: `%s` is text; the model needs numbers. Convert it with as.integer(factor(...))", chr[1]),
       call. = FALSE)
   }
   lhs <- lhs_names(code)
@@ -55,7 +55,7 @@ auto_layers <- function(ir, data_names, latent, bayes, sr_points = 10, assigned 
   unknown <- unknown_vars(ir, data_names)
   bad <- setdiff(latent, names(ir$vars))
   if (length(bad) > 0) {
-    stop(sprintf("jaba.rtmb: `latent` names %s, which is not a variable of the BUGS code", paste(bad, collapse = ", ")),
+    stop(sprintf("jaba.rtmb: `latent` names %s, which is not a variable of the model", paste(bad, collapse = ", ")),
       call. = FALSE)
   }
   why <- setNames(rep("you named it in `latent`", length(latent)), latent)

@@ -13,7 +13,7 @@
 #' @export
 nobs.jaba_fit <- function(object, ...) {
   model <- object$model
-  if (is.null(model$ir)) stop("nobs: needs a model built from BUGS code", call. = FALSE)
+  if (is.null(model$ir)) stop("nobs: needs a model built from jaba_model() code", call. = FALSE)
   lay <- model$layers
   latent <- c(lay$random, lay$sr)
   if (length(c(latent, lay$marginalize)) > 0) {

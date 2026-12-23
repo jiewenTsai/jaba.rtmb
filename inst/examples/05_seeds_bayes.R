@@ -15,7 +15,7 @@ model <- jaba_model({
   alpha12 ~ normal(0, 10)
   sigma ~ half_normal(1)
   b ~ normal(0, sigma, dim = n_plate) |> laplace()
-  r ~ binomial(n, logit = alpha0 + alpha1 * x1 + alpha2 * x2 + alpha12 * x1 * x2 + b)
+  r ~ binomial(n, logit = alpha0 + alpha1 * x1 + alpha2 * x2 + alpha12 * x1 * x2 + b, observed = TRUE)
 })
 mod <- jaba(model, data = seeds, bayes = TRUE)
 mod

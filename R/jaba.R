@@ -936,7 +936,7 @@ fit_values <- function(fit, internal = FALSE) {
     stop("jaba_values: needs a jaba_fit from jaba_ml(); for jaba_elgm()/jaba_mcmc() results use $summary or coef()",
       call. = FALSE)
   }
-  if (is.null(fit$model$ir)) stop("jaba_values: needs a model built from BUGS code; use coef()", call. = FALSE)
+  if (is.null(fit$model$ir)) stop("jaba_values: needs a model built from jaba_model() code; use coef()", call. = FALSE)
   model <- fit$model
   ir <- model$ir
   # 自由參數換回模式裡的值：和目標函數同一組變換（transform.R）。
@@ -1164,7 +1164,7 @@ fit_cov <- function(object) {
   cov <- if (is.null(sdr)) matrix(NA_real_, n_par, n_par) else sdr$cov.fixed
   se <- suppressWarnings(sqrt(diag(cov)))
   bad_hessian <- !is.null(h) && !all(is.finite(h))
-  if (!bad_hessian && (length(at_b) > 0 || !all(is.finite(se)) || ill_conditioned(cov))) {
+  if (!bad_hessian && (length(at_b) > 0 || !all(is.finite(se)) || ill_conditioned(cov) || flat_scaled(h))) {
     # 邊界解（例如 LCA 某類別某題的機率是 0 或 1，logit 跑到 ±30）讓 Hessian 幾乎奇異，
     # 反矩陣整個壞掉，連其他參數的 SE 也變 NaN。找出近零特徵向量上權重大的參數，
     # 把它們當成固定在估計值，其餘參數用剩下的 Hessian 算 SE（Mplus 對邊界解的做法）
@@ -1229,9 +1229,12 @@ at_bound <- function(par, lower, upper, tol = 1e-6) {
 
 # 兩種病態：
 # (1) 條件數極大（> 1e7）：分離時 SE 不一定是 NaN，常是有限但巨大（例如 2e4）
-# (2) 縮放成相關矩陣後最小特徵值 < 1e-4：估計值幾乎完全相關，概似沿一條山脊是平的
-#     （只有 1 題時的 b 與 σ：1.5e-5；共線但可識別的迴歸 r = 0.9988：1.3e-3；大尺度共變量：0.98）
-ill_conditioned <- function(cov, tol = 1e-7, tol_ridge = 1e-4) {
+# (2) 縮放成相關矩陣後最小特徵值 < 1e-3：估計值幾乎完全相關，概似沿一條山脊是平的
+#     （只有 1 題時的 b 與 σ：1.5e-5；共線但可識別的迴歸 r = 0.9988：1.3e-3；大尺度共變量：0.98）。
+#     門檻原本是 1e-4。斜率與潛在變項的 SD 都自由的 2PL（尺度不可識別，N = 300、J = 5）落在 1.0e-4 到 1.3e-4，
+#     剛好漏掉：收斂碼 0、SE 有限、沒有警告。可識別的 2PL 是 0.09 到 0.2，所以門檻放寬到 1e-3。
+#     進了這一關之後，是山脊（SE 給 NA）還是只是共線（SE 照給、提醒），由沿著那個方向實際走一步決定
+ill_conditioned <- function(cov, tol = 1e-7, tol_ridge = 1e-3) {
   if (!all(is.finite(cov))) return(TRUE)
   ev <- base::eigen(cov, symmetric = TRUE, only.values = TRUE)$values
   if (min(ev) <= tol * max(ev)) return(TRUE)
@@ -1240,10 +1243,21 @@ ill_conditioned <- function(cov, tol = 1e-7, tol_ridge = 1e-4) {
   min(ev_cor) < tol_ridge
 }
 
+# 把 Hessian 縮放成對角線是 1 之後，最小特徵值低於 tol_ridge：有一個方向幾乎是平的。
+# boundary_se() 用的就是這個量。共變異矩陣的相關矩陣（ill_conditioned() 看的）有時還在門檻之上，
+# 所以這裡直接看 Hessian，兩邊用同一把尺
+flat_scaled <- function(h, tol_ridge = 1e-3) {
+  if (is.null(h) || !all(is.finite(h)) || nrow(h) < 2L) return(FALSE)
+  d <- diag(h)
+  if (any(d <= 0)) return(FALSE)
+  ev <- base::eigen(h / sqrt(outer(d, d)), symmetric = TRUE, only.values = TRUE)$values
+  min(ev) < tol_ridge
+}
+
 # 邊界解的 SE：數值 Hessian（對梯度做差分）→ 特徵分解 → 近零方向上權重大的參數視為固定
 # fixed_idx：停在 lower/upper 上的參數，不對它們微分（避免跨出界限），直接視為固定
 # 先看未縮放的近零特徵值（boundary：參數跑向無限遠），再看縮放後的近零特徵值（ridge：幾乎共線）
-boundary_se <- function(obj, par, fixed_idx = integer(), tol = 1e-7, tol_ridge = 1e-4, h_full = NULL) {
+boundary_se <- function(obj, par, fixed_idx = integer(), tol = 1e-7, tol_ridge = 1e-3, h_full = NULL) {
   n_par <- length(par)
   free <- setdiff(seq_len(n_par), fixed_idx)
   se <- rep(NA_real_, n_par)
@@ -1622,7 +1636,7 @@ print.jaba_fit <- function(x, ...) {
         "  if it is not meant as one)\n", sep = "")
     }
   }
-  cat("  summary() for estimates and standard errors\n")
+  cat("  summary() for estimates, standard errors and the identification checks (bounds, ridges)\n")
   invisible(x)
 }
 

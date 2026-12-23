@@ -54,7 +54,7 @@ lpa <- jaba_model({
   mu ~ normal(0, 10, dim = c(n_class, n_var))
   s ~ half_normal(10, dim = c(n_class, n_var))
   z ~ categorical(pr, dim = n) |> enumerate()
-  x ~ normal(mu[z[flower], var], s[z[flower], var])
+  x ~ normal(mu[z[flower], var], s[z[flower], var], observed = TRUE)
 })
 fit_lpa <- timed(jaba(lpa, data = lpa_dat, method = "ml", inits = list(mu = km$centers, s = s0)))
 ```
@@ -147,7 +147,7 @@ gmm_laplace <- jaba_model({
   z ~ categorical(pr, dim = n) |> enumerate()
   u0 ~ normal(0, 1, dim = n) |> laplace()
   u1 ~ normal(0, 1, dim = n) |> laplace()
-  y ~ normal(b0[z[id]] + tau0 * u0[id] + (b1[z[id]] + tau1 * u1[id]) * time, sigma)
+  y ~ normal(b0[z[id]] + tau0 * u0[id] + (b1[z[id]] + tau1 * u1[id]) * time, sigma, observed = TRUE)
 })
 inits_re <- list(b0 = c(0, 2), b1 = c(0, -0.3), tau0 = 0.7, tau1 = 0.3, sigma = 0.5)
 tryCatch(jaba(gmm_laplace, data = long_re, method = "ml", inits = inits_re),

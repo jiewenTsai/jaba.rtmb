@@ -7,11 +7,13 @@ Description: Writes models given in an embedded R syntax (jaba_model()) as
     outer parameters, Laplace-integrated random effects, effects integrated
     by adaptive quadrature or a fixed grid (sequential reduction), exactly
     summed discrete nodes, and positive-definite matrix parameters. jaba()
-    builds the model; three estimators handle the outer layer: jaba_ml()
-    (maximum likelihood, or the posterior mode), jaba_elgm() (Gaussian or
-    adaptive Gauss-Hermite quadrature, ELGM via aghq) and jaba_mcmc()
-    (random-walk Metropolis-Hastings, Gibbs for discrete parameters, or NUTS
-    via tmbstan). BUGS code is read by the separate package jabaBugs.
+    builds the model, and the outer layer is handled by jaba_ml() (maximum
+    likelihood, or the posterior mode), jaba_elgm() (Gaussian or adaptive
+    Gauss-Hermite quadrature, ELGM via aghq), jaba_mcmc() (random-walk
+    Metropolis-Hastings, Gibbs for discrete parameters, or NUTS via tmbstan),
+    jaba_vi() (a Gaussian variational approximation) or jaba_mhrm()
+    (Metropolis-Hastings Robbins-Monro). BUGS code is read by the separate
+    package jabaBugs.
 License: GPL (>= 3)
 URL: https://github.com/jiewenTsai/jaba
 BugReports: https://github.com/jiewenTsai/jaba/issues

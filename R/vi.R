@@ -284,7 +284,7 @@ vi_lbfgs <- function(obj, lower, upper, nlminb_ctrl = list()) {
 
 # 建立變分目標函數：單位、起始值（Laplace）、節點、RTMB 物件
 vi_setup <- function(model, start, method, q, S, seed, max_nodes) {
-  if (is.null(model$ir)) stop("jaba_vi: needs a model built from BUGS code", call. = FALSE)
+  if (is.null(model$ir)) stop("jaba_vi: needs a model built from jaba_model() code", call. = FALSE)
   lay <- model$layers
   latent <- c(lay$random, lay$sr)
   if (length(latent) == 0) {

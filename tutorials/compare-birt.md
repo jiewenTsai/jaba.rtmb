@@ -80,8 +80,8 @@ rt_model <- jaba_model({
   r ~ uniform(-1, 1)
   ability ~ normal(0, 1, dim = n) |> grid()
   speed ~ normal(r * sd_speed * ability, sd_speed * sqrt(1 - r^2), dim = n) |> laplace()
-  y ~ bernoulli(logit = d_y[item] + lam[item] * ability[person])
-  t ~ normal(xi[item] - speed[person], sigma[item])
+  y ~ bernoulli(logit = d_y[item] + lam[item] * ability[person], observed = TRUE)
+  t ~ normal(xi[item] - speed[person], sigma[item], observed = TRUE)
 })
 ```
 

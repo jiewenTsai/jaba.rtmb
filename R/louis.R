@@ -58,7 +58,7 @@ louis_plan <- function(model, start, lap, max_block) {
   sr <- lay$sr
   if (length(lay$random) == 0) return(fail("there is no Laplace layer"))
   if (length(lay$marginalize) > 0) return(fail("the model marginalizes a discrete variable"))
-  if (is.null(model$make_unit_f) || is.null(ir)) return(fail("it was not built from BUGS code"))
+  if (is.null(model$make_unit_f) || is.null(ir)) return(fail("it was not built from jaba_model() code"))
   map <- eng_map(lap)
   nm_other <- setdiff(names(start), sr)
   rnd <- intersect(nm_other, lay$random)

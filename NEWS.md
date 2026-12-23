@@ -1,5 +1,16 @@
 # jaba.rtmb 0.9.3 (development)
 
+- A model that is not identified is now caught more often. The ridge check of `summary()` and `vcov()` runs when the
+  smallest eigenvalue of the scaled Hessian is below 1e-3 (it was 1e-4, on the correlation matrix of the estimates).
+  A 2PL with free slopes and a free standard deviation of the latent variable (N = 300, J = 5) gave 1e-8 to 8e-4
+  over 15 seeds and used to pass with convergence 0, finite SEs and no warning in most of them; all 15 are now
+  reported, with `NA` for the SEs on the ridge. Identified 2PL fits give 0.05 to 0.2 and are not affected.
+- `summary(fit, scale = "original")` no longer gives z and p for the variances on the diagonal of a covariance
+  matrix (`Sigma[1, 1]`): 0 is on the boundary, where the Wald test does not hold. Covariances keep them.
+- Messages name `jaba_model()` code and the jaba.rtmb package where they said "BUGS code" and "jaba".
+- The tutorials and `inst/examples` run again: observed statements have `observed = TRUE`, and the G-DINA tutorial
+  uses `plogis()`.
+
 - The package is renamed from jaba to jaba.rtmb. Load it with `library(jaba.rtmb)`. The functions and the
   classes keep their names (`jaba()`, `jaba_fit`). Messages start with `jaba.rtmb:`, and the options are
   `jaba.rtmb.quad_tape`, `jaba.rtmb.inner_rule`, `jaba.rtmb.sparse_rule`, `jaba.rtmb.vi_tape` and so on

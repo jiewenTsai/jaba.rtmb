@@ -7,7 +7,7 @@ model <- jaba_model({
   a ~ lognormal(0, 1, dim = n_item)
   b ~ normal(0, 2, dim = n_item)
   theta ~ normal(0, 1, dim = n_person) |> quadrature()
-  y ~ bernoulli(logit = a[item] * (theta[person] - b[item]))
+  y ~ bernoulli(logit = a[item] * (theta[person] - b[item]), observed = TRUE)
 })
 mod <- jaba(model, data = dat)
 mod

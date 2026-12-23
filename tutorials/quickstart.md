@@ -28,7 +28,7 @@ reg <- jaba_model({
   b1 ~ normal(0, 100)
   b2 ~ normal(0, 100)
   sigma ~ half_normal(100)
-  mpg ~ normal(b0 + b1 * wt + b2 * hp, sigma)
+  mpg ~ normal(b0 + b1 * wt + b2 * hp, sigma, observed = TRUE)
 })
 
 fit <- jaba(reg, data = cars, method = "ml")
@@ -46,7 +46,7 @@ jaba ML fit: -logLik 74.326169, convergence 0, max |gradient| 6.3e-07, 0.00 s
 
 Four rules:
 
-1. `mpg` is in `data`, so it is observed. `b0`, `b1`, `b2` and `sigma` are not, so they are unknowns. Each unknown needs its own `~` line. A name that is neither in `data` nor declared stops with "`b0` is used before it is defined".
+1. `mpg` is in `data`, so it is observed, and its line says so with `observed = TRUE` (the model stops without it, so that a misspelled name in `data` cannot turn an observed variable into an unknown one without notice). `b0`, `b1`, `b2` and `sigma` are not in `data`, so they are unknowns. Each unknown needs its own `~` line. A name that is neither in `data` nor declared stops with "`b0` is used before it is defined".
 2. One list for everything: data, covariates and sizes such as `n_subj`. A vector of the same length as `mpg` is used row by row.
 3. No starting values are needed. If a fit fails, give some: `jaba(reg, data = cars, method = "ml", inits = list(b0 = 20))`.
 4. `normal(mu, sigma)` takes the standard deviation, as in PyMC and Stan (not the precision of BUGS).
@@ -77,7 +77,7 @@ sleep_model <- jaba_model({
   tau1 ~ half_normal(100)
   u0 ~ normal(0, tau0, dim = n_subj) |> quadrature()
   u1 ~ normal(0, tau1, dim = n_subj) |> quadrature()
-  rt ~ normal(b0 + u0[subj] + (b1 + u1[subj]) * days, sigma)
+  rt ~ normal(b0 + u0[subj] + (b1 + u1[subj]) * days, sigma, observed = TRUE)
 })
 
 fit <- jaba(sleep_model, data = sleep, method = "ml")
@@ -106,7 +106,7 @@ ticks_model <- jaba_model({
   b ~ normal(0, 10, dim = 3)
   tau ~ half_normal(10)
   u ~ normal(0, tau, dim = n_brood) |> quadrature()
-  ticks ~ poisson(log = b[year] + u[brood])
+  ticks ~ poisson(log = b[year] + u[brood], observed = TRUE)
 })
 
 fit <- jaba(ticks_model, data = ticks, method = "ml")
@@ -117,7 +117,7 @@ For an intercept plus contrasts (as in `TICKS ~ YEAR`), fix the first level at 0
 ```r
   b0 ~ normal(0, 10)
   d ~ normal(0, 10, dim = 3) |> fix(c(0, NA, NA))
-  ticks ~ poisson(log = b0 + d[year] + u[brood])
+  ticks ~ poisson(log = b0 + d[year] + u[brood], observed = TRUE)
 ```
 
 glmer's default (`nAGQ = 1`) is the Laplace approximation. jaba uses 10 quadrature points per group, which is more accurate, so the log-likelihoods can differ by a few tenths (−1014.89 here, glmer −1015.29). The estimates equal `glmer(..., nAGQ = 10)` (tau 1.2754 in both). glmer's log-likelihood with `nAGQ > 1` omits a constant (it prints −549.39), so do not compare with it.
@@ -143,7 +143,7 @@ rasch <- jaba_model({
   b ~ normal(0, 2, dim = n_item)
   s_theta ~ half_normal(2)
   theta ~ normal(0, s_theta, dim = n_person) |> quadrature()
-  y ~ bernoulli(logit = theta[person] - b[item])
+  y ~ bernoulli(logit = theta[person] - b[item], observed = TRUE)
 })
 fit <- jaba(rasch, data = lsat7, method = "ml")
 ```
@@ -157,7 +157,7 @@ twopl <- jaba_model({
   log_a ~ normal(0, 1, dim = n_item)
   b ~ normal(0, 2, dim = n_item)
   theta ~ normal(0, 1, dim = n_person) |> quadrature()
-  y ~ bernoulli(logit = exp(log_a[item]) * (theta[person] - b[item]))
+  y ~ bernoulli(logit = exp(log_a[item]) * (theta[person] - b[item]), observed = TRUE)
 })
 fit <- jaba(twopl, data = lsat7, method = "ml")
 ```
@@ -173,7 +173,7 @@ lca <- jaba_model({
   pi ~ dirichlet(c(1, 1))                        # class proportions, summing to 1
   p ~ uniform(0, 1, dim = c(2, n_item))          # probability that class k answers item j correctly
   z ~ categorical(pi, dim = n_person) |> enumerate()
-  y ~ bernoulli(p = p[z[person], item])
+  y ~ bernoulli(p = p[z[person], item], observed = TRUE)
 })
 fit <- jaba(lca, data = lsat7, method = "ml", inits = list(p = matrix(c(0.3, 0.7), 2, n_item)))
 post_class(fit)   # each person's class probabilities (1000 x 2)
@@ -218,7 +218,7 @@ sleep_ri <- jaba_model({
   sigma ~ half_normal(100)
   tau ~ half_normal(100)
   u ~ normal(0, tau, dim = n_subj) |> quadrature()
-  rt ~ normal(b0 + u[subj] + b1 * days, sigma)
+  rt ~ normal(b0 + u[subj] + b1 * days, sigma, observed = TRUE)
 })
 fit_b <- jaba(sleep_ri, data = sleep, method = "bayes")
 fit_b

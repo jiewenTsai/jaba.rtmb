@@ -63,7 +63,7 @@
 #' @export
 jaba_casewise <- function(fit, q = NULL, max_points = 2000) {
   if (!inherits(fit, "jaba_fit")) stop("jaba_casewise: needs a jaba_fit from jaba_ml()", call. = FALSE)
-  if (is.null(fit$model$ir)) stop("jaba_casewise: needs a model built from BUGS code", call. = FALSE)
+  if (is.null(fit$model$ir)) stop("jaba_casewise: needs a model built from jaba_model() code", call. = FALSE)
   model <- fit$model
   # 預設用配適的點數：逐單位的項才會加回配適的對數概似，score 在估計值的和才是 0（2026-12-06 稽核）
   if (is.null(q)) q <- if (is.numeric(model$sr_adaptive)) model$sr_adaptive else 7
@@ -458,7 +458,7 @@ weighted_tape <- function(g, par, w) {
 # H 是加權擬概似的 Hessian（固定格點下的 AD），s_b 是單位 b 的 score
 weighted_ml <- function(model, weights, start = NULL, control = list(), q = NULL, max_rounds = 10, tol = 1e-6) {
   t0 <- proc.time()[["elapsed"]]
-  if (is.null(model$ir)) stop("jaba_ml: `weights` needs a model built from BUGS code", call. = FALSE)
+  if (is.null(model$ir)) stop("jaba_ml: `weights` needs a model built from jaba_model() code", call. = FALSE)
   if (!is.null(model$laplace_obj)) model$obj <- model$laplace_obj
   if (is.null(q)) q <- if (is.null(model$sr_adaptive)) 7 else model$sr_adaptive
   if (q < 2) {
@@ -1083,7 +1083,7 @@ lse_available <- function(model) {
   lay <- model$layers
   if (length(lay$marginalize) > 0) return(list(ok = FALSE, why = "it has `marginalize` variables"))
   if (isTRUE(model$bayes)) return(list(ok = FALSE, why = "it was built with bayes = TRUE"))
-  if (is.null(model$make_unit_f)) return(list(ok = FALSE, why = "it was not built from BUGS code"))
+  if (is.null(model$make_unit_f)) return(list(ok = FALSE, why = "it was not built from jaba_model() code"))
   if (any(lay$sr %in% names(eng_map(model$obj)))) return(list(ok = FALSE, why = "an `sr` variable has a `map`"))
   list(ok = TRUE, why = "")
 }
@@ -1092,7 +1092,7 @@ atomic_ok <- function(model) {
   lay <- model$layers
   if (length(lay$marginalize) > 0) return(list(ok = FALSE, why = "it has `marginalize` variables"))
   if (isTRUE(model$bayes)) return(list(ok = FALSE, why = "it was built with bayes = TRUE"))
-  if (is.null(model$make_unit_f)) return(list(ok = FALSE, why = "it was not built from BUGS code"))
+  if (is.null(model$make_unit_f)) return(list(ok = FALSE, why = "it was not built from jaba_model() code"))
   if (any(lay$sr %in% names(eng_map(model$obj)))) return(list(ok = FALSE, why = "an `sr` variable has a `map`"))
   # 有 Laplace 層時不用：TMB 把 atomic 當成稠密的，內層 Newton 每一步都要穿過整個模式。
   # 實測（2 維 dordlogit、300 人、30 校的 Laplace）每次 fn + gr 41.9 秒（展開 0.85 秒），記憶體也沒有比較少

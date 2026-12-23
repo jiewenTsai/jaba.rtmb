@@ -20,5 +20,5 @@ test_that("a hand-written RTMB 2PL gives the BUGS result through jaba's estimato
   expect_equal(sm$par[1], "log(a[1])")
   expect_true(all(is.finite(sm$se)))
   expect_error(jaba_elgm(mod), "no priors")
-  expect_error(jaba_casewise(fit), "BUGS code")
+  expect_error(jaba_casewise(fit), "jaba_model() code", fixed = TRUE)
 })

@@ -85,8 +85,8 @@ pcm <- jaba_model({
   b2 ~ normal(0, 3, dim = c(J2, 2))
   sigma ~ half_normal(10)
   z ~ normal(0, 1, dim = n) |> grid()
-  y1 ~ bernoulli(logit = sigma * z[p1] - b1[m1])
-  y2 ~ partial_credit(sigma * z[p2], b2[m2, ])
+  y1 ~ bernoulli(logit = sigma * z[p1] - b1[m1], observed = TRUE)
+  y2 ~ partial_credit(sigma * z[p2], b2[m2, ], observed = TRUE)
 })
 ```
 
@@ -205,8 +205,8 @@ pcm_2 <- jaba_model({
   mu2 ~ normal(0, 5)
   sigma ~ half_normal(10, dim = 2)
   z ~ normal(0, 1, dim = n) |> grid()
-  y1 ~ bernoulli(logit = mu2 * g2[p1] + sigma[grp[p1]] * z[p1] - b1[m1])
-  y2 ~ partial_credit(mu2 * g2[p2] + sigma[grp[p2]] * z[p2], b2[m2, ])
+  y1 ~ bernoulli(logit = mu2 * g2[p1] + sigma[grp[p1]] * z[p1] - b1[m1], observed = TRUE)
+  y2 ~ partial_credit(mu2 * g2[p2] + sigma[grp[p2]] * z[p2], b2[m2, ], observed = TRUE)
 })
 fit_2 <- timed(jaba(pcm_2, data = dat_2, method = "ml", inits = list(mu2 = 0, sigma = c(1, 1))))
 s_2 <- summary(fit_2$value)

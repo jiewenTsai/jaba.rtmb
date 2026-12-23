@@ -51,7 +51,7 @@ jaba_latent <- function(fit, q = 7, max_draws = 200, cores = 1L, max_points = 20
       call. = FALSE)
   }
   model <- fit$model
-  if (is.null(model$ir)) stop("jaba_latent: needs a model built from BUGS code or the DSL", call. = FALSE)
+  if (is.null(model$ir)) stop("jaba_latent: needs a model built from jaba_model() code", call. = FALSE)
   if (!is.null(fit$models)) stop("jaba_latent: Gibbs results (discrete outer parameters) are not supported", call. = FALSE)
   if (length(c(model$layers$random, model$layers$sr)) == 0) {
     stop("jaba_latent: the model has no continuous latent variable (`random` or `sr`); for marginalized ",

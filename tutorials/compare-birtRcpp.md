@@ -84,8 +84,8 @@ rt_model <- jaba_model({
   v_speed ~ gamma(1, 1)
   theta ~ normal(0, 1, dim = n) |> grid()
   speed ~ normal(c_speed * theta, sqrt(v_speed), dim = n) |> laplace()
-  y ~ bernoulli(logit = a[item] * (theta[person] - b[item]))
-  log_t ~ normal(lambda[item] - speed[person], sqrt(sigma2[item]))
+  y ~ bernoulli(logit = a[item] * (theta[person] - b[item]), observed = TRUE)
+  log_t ~ normal(lambda[item] - speed[person], sqrt(sigma2[item]), observed = TRUE)
 })
 ```
 

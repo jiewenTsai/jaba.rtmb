@@ -211,7 +211,7 @@ ir_simulate_once <- function(ir, values, outer) {
 ir_simulate <- function(fit, nsim) {
   model <- fit$model
   ir <- model$ir
-  if (is.null(ir)) stop("simulate(): needs a model built from BUGS code or the embedded syntax", call. = FALSE)
+  if (is.null(ir)) stop("simulate(): needs a model built from jaba_model() code", call. = FALSE)
   values <- ir$values
   est <- fit_values(fit, internal = TRUE)
   for (v in names(est)) values[[v]] <- est[[v]]
