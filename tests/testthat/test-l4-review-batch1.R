@@ -116,7 +116,13 @@ test_that("a mixture stuck at the one-class saddle warns, and n_starts finds the
     }
   })
   dat <- list(y = y, N = n, J = 6, alpha = c(1, 1))
-  expect_warning(fit <- jaba_ml(code, dat), "classes are not separated")
+  # 從一類的解出發（兩類都是各題的答對率）：梯度是 0，最佳化停在原地，要有警告。
+  # 以前這裡用預設起始值（全部 0.5）。那個起點在對稱的路徑上，離不離得開要看浮點誤差：
+  # 現在的版本離得開（-logLik 1772.6931，和 n_starts = 5 相同），所以不能再拿它當「會卡住」的例子
+  p_one <- colMeans(y)
+  expect_warning(fit <- jaba_ml(code, dat, inits = list(p = rbind(p_one, p_one), pr = c(0.5, 0.5))),
+    "classes are not separated")
+  expect_equal(fit$nll, 2057.2560, tolerance = 1e-6)
   expect_message(fit5 <- jaba_ml(code, dat, n_starts = 5), "reached from")
   expect_equal(fit5$nll, 1772.6931, tolerance = 1e-6)
   expect_equal(nrow(fit5$starts), 5)

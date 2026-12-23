@@ -295,6 +295,8 @@ JABA_TEST_LEVEL=5 Rscript -e 'testthat::test_local(".")'
 - One discrete unknown per unit for `enumerate()`. Two separate ones (a class and an attribute) must be written as one `categorical()` over the combined states. A Markov chain of classes over many time points is not implemented.
 - With a Laplace layer, the outer Hessian comes from differences of the AD gradient, which is slow when there are many outer parameters.
 - WLSMV and other least-squares estimators are not likelihoods and are not in jaba.
+- `asymmetric_laplace()` (quantile regression) has a kinked objective. The smooth optimizer stops near the minimum and reports convergence code 1. In the test case the check loss is within 5.4e-06 (relative) of `quantreg::rq()`, and the coefficients differ by up to 0.0065. Use `quantreg` when the exact solution matters.
+- A mixture started from equal classes can stop at the one-class solution. `jaba_ml()` warns when every unit has the same class probabilities; `n_starts` or `inits` that differ between classes avoid it.
 - There is no REML. Mixed models are fitted by maximum likelihood, so compare with `lme4::lmer(..., REML = FALSE)`.
 - `nobs()` is the number of units when the model has a latent variable per unit (persons, subjects), as in mirt and lavaan, and `BIC()` uses it. lme4 and glmmTMB count rows, so their BIC differs for the same log-likelihood (sleepstudy: 18 subjects here, 180 rows there).
 - `summary(fit, scale = "original")` gives no z and p for standard deviations and variances: 0 is on the boundary of the parameter space, where the Wald test does not hold. Use a likelihood-ratio test with the boundary-aware reference.

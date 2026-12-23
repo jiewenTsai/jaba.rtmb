@@ -5,6 +5,10 @@
   A 2PL with free slopes and a free standard deviation of the latent variable (N = 300, J = 5) gave 1e-8 to 8e-4
   over 15 seeds and used to pass with convergence 0, finite SEs and no warning in most of them; all 15 are now
   reported, with `NA` for the SEs on the ridge. Identified 2PL fits give 0.05 to 0.2 and are not affected.
+- Two tests that had been failing now test what holds. The quantile-regression test compares the check loss with
+  `quantreg::rq()` (the coefficients agree to 1e-2, not 1e-3: the objective is kinked). The mixture test starts at
+  the one-class solution to get the saddle warning; the default starting values no longer stop there in that
+  example. Both limits are in the README.
 - `jaba()` says so when an observed variable has `NA`: one line with the count. Those rows are left out of the
   likelihood, as before; there used to be no message.
 - `summary(fit, scale = "original")` no longer gives z and p for the variances on the diagonal of a covariance
