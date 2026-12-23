@@ -1,3 +1,10 @@
+# jaba 0.9.3 (development)
+
+- `jaba_mermaid()`, `jaba_dot()`, `jaba_plot_graph()` and `plot()` on a model draw the model graph (jaba.ir 0.6.0: DAG, moral graph, inference plan).
+- `method = "variational"` is accepted as another name for `"vi"`, and `|> variational()` for `|> vi()`.
+- The structure report of a model (class `jaba_structure`) also has the nested tree, the predictors, the B matrix of
+  a linear Gaussian block and the number of shared subexpressions. These are reported, not yet used by the engine.
+
 # jaba 0.9.2
 
 - Requires jaba.ir 0.3.1, which finds jaba's distribution registry and density and function tables again (registered
