@@ -410,13 +410,13 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
   run_method(model, method, est_args)
 }
 
-# jaba(method = ) 的名稱：ml、bayes（= elgm）、mcmc（= MH）、stan（= NUTS）、vi（變分近似）
+# jaba(method = ) 的名稱：ml、bayes（= elgm）、mcmc（= MH）、stan（= NUTS）、vi / variational（變分近似）
 match_method <- function(method) {
-  ok <- c("ml", "bayes", "elgm", "mcmc", "mh", "stan", "vi")
+  ok <- c("ml", "bayes", "elgm", "mcmc", "mh", "stan", "vi", "variational")
   if (!is.character(method) || length(method) != 1 || !method %in% ok) {
-    stop("jaba: `method` must be one of \"ml\", \"bayes\", \"mcmc\", \"stan\" or \"vi\"", call. = FALSE)
+    stop("jaba: `method` must be one of \"ml\", \"bayes\", \"mcmc\", \"stan\", \"variational\" or \"vi\"", call. = FALSE)
   }
-  c(ml = "ml", bayes = "bayes", elgm = "bayes", mcmc = "mcmc", mh = "mcmc", stan = "stan", vi = "vi")[[method]]
+  c(ml = "ml", bayes = "bayes", elgm = "bayes", mcmc = "mcmc", mh = "mcmc", stan = "stan", vi = "vi", variational = "vi")[[method]]
 }
 
 run_method <- function(model, method, args) {
