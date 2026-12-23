@@ -75,3 +75,25 @@ test_that("variances on the original scale get no Wald z or p, covariances do", 
   expect_true(all(is.finite(c(row("Sigma[1, 1]")$est, row("Sigma[1, 1]")$se, row("Sigma[1, 1]")$lower))))
   expect_true(is.finite(row("beta1")$p))
 })
+
+test_that("NA in an observed variable is announced and the rows are left out", {
+  set.seed(1)
+  n <- 200
+  x <- stats::rnorm(n)
+  y <- 1 + 2 * x + stats::rnorm(n)
+  y_na <- y
+  y_na[1:20] <- NA
+  m <- jaba.ir::jaba_model({
+    b0 ~ flat()
+    b1 ~ flat()
+    s ~ half_normal(5)
+    y ~ normal(b0 + b1 * x[i], s, observed = TRUE)
+  })
+  expect_no_message(jaba(m, list(y = y, x = x, i = seq_len(n))), message = "are NA")
+  expect_message(mod <- jaba(m, list(y = y_na, x = x, i = seq_len(n))), "20 of the 200 values of `y` are NA")
+  fit <- suppressMessages(jaba_ml(mod))
+  expect_equal(stats::nobs(fit), 180)
+  ref <- stats::lm(y_na ~ x)
+  expect_equal(unname(stats::coef(fit)[c("b0", "b1")]), unname(stats::coef(ref)), tolerance = 1e-4)
+  expect_equal(as.numeric(stats::logLik(fit)), as.numeric(stats::logLik(ref)), tolerance = 1e-5)
+})

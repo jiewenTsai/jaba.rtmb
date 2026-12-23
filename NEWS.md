@@ -5,6 +5,8 @@
   A 2PL with free slopes and a free standard deviation of the latent variable (N = 300, J = 5) gave 1e-8 to 8e-4
   over 15 seeds and used to pass with convergence 0, finite SEs and no warning in most of them; all 15 are now
   reported, with `NA` for the SEs on the ridge. Identified 2PL fits give 0.05 to 0.2 and are not affected.
+- `jaba()` says so when an observed variable has `NA`: one line with the count. Those rows are left out of the
+  likelihood, as before; there used to be no message.
 - `summary(fit, scale = "original")` no longer gives z and p for the variances on the diagonal of a covariance
   matrix (`Sigma[1, 1]`): 0 is on the boundary, where the Wald test does not hold. Covariances keep them.
 - Messages name `jaba_model()` code and the jaba.rtmb package where they said "BUGS code" and "jaba".

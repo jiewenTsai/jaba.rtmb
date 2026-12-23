@@ -514,7 +514,23 @@ parse_model <- function(code, constants, data, inits) {
       paste(absent, collapse = ", "), absent[1]), call. = FALSE)
   }
   ir <- ir_compile(code, c(constants, data), inits)
+  note_missing_observed(ir)
   list(ir = ir, sec = proc.time()[["elapsed"]] - t0)
+}
+
+# 有宣告的資料變數裡有 NA：那些列不進概似。以前沒有任何訊息，使用者看不出 nobs 變少了
+note_missing_observed <- function(ir) {
+  if (is.null(ir$observed) || is.null(ir$def)) return(invisible())
+  for (v in names(ir$def)) {
+    if (!isTRUE(ir$vars[[v]]$data)) next
+    declared <- !is.na(ir$def[[v]])
+    n_na <- sum(declared & !ir$observed[[v]])
+    if (n_na > 0) {
+      message(sprintf("jaba.rtmb: %d of the %d values of `%s` are NA; they are left out of the likelihood", n_na,
+        sum(declared), v))
+    }
+  }
+  invisible()
 }
 
 # for 迴圈範圍裡用到的名稱（例如 1:N 的 N）
