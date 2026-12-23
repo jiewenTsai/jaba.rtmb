@@ -157,6 +157,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     sr_grid = sr_grid, integrate = integrate, map = map, silent = silent, dcat_sum_one = dcat_sum_one,
     sr_adaptive = sr_adaptive, latent = latent)
   source_info <- list(type = "bugs")
+  dsl_tr <- NULL
   # |> cut()：模組化估計，內部分兩步（cut.R；讀書筆記 doc3 §4）
   if (inherits(code, "jaba_dsl") && dsl_has_cut(code)) {
     return(jaba_cut(code, data, constants, inits, method, est_args, silent))
@@ -164,6 +165,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
   # R 內嵌語法（dsl.R）：先翻成 BUGS；integrate() 指定的積分方式當作 latent
   if (inherits(code, "jaba_dsl")) {
     tr <- dsl_translate(code, c(constants, data))
+    dsl_tr <- tr
     # 只用到資料的式子（例如 rep(1, K)）算好的常數
     constants <- c(constants, tr$constants)
     # censor()：設限值換成 NA 的資料與設限代碼
@@ -185,7 +187,11 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     }
     map <- utils::modifyList(tr$map, map)
     # 管線給的設定：quadrature(points =)、grid(nodes =)、vi()
-    if (is.null(sr_adaptive)) sr_adaptive <- tr$sr_adaptive
+    if (is.null(sr_adaptive)) {
+      sa <- tr$sr_adaptive
+      if (!is.null(sa) && (length(sa) > 1L || anyNA(sa))) sa <- if (all(is.na(sa))) NULL else max(sa, na.rm = TRUE)
+      sr_adaptive <- sa
+    }
     if (!is.null(tr$sr_grid)) sr_grid <- tr$sr_grid
     if (!is.null(tr$vi)) {
       if (!is.null(method) && method != "vi") {
@@ -286,9 +292,11 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     if (is.null(sr_adaptive) && is.null(integrate)) sr_adaptive <- auto$sr_adaptive
     auto$priors <- priors_added
     given <- c(names(data), names(constants))
-    roles <- prior_roles(code, fixed)
+    roles <- prior_roles(ir, fixed)
     scale <- lapply(setNames(fixed, fixed), \(v) if (roles[[v]] %in% c("sd", "prec", "var")) prior_scale(ir, v, data))
-    ir <- fill_inits(ir, fixed, mult = product_factors(code, given), roles = roles, scale = scale)
+    ir <- fill_inits(ir, fixed, mult = product_factors(code, given), roles = roles, scale = scale,
+      fix = if (!is.null(dsl_tr)) dsl_tr$fix %||% list() else list(),
+      ordered = if (!is.null(dsl_tr)) dsl_tr$ordered %||% list() else list())
     warn_many_fixed(ir, fixed)
   }
   if (length(fixed) == 0) {
@@ -333,7 +341,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     }, logical(1))]
     if (length(no_start) > 0) {
       given <- c(names(data), names(constants))
-      roles <- prior_roles(code, no_start)
+      roles <- prior_roles(ir, no_start)
       scale <- lapply(setNames(no_start, no_start), \(v) {
         if (roles[[v]] %in% c("sd", "prec", "var")) prior_scale(ir, v, data)
       })
@@ -375,12 +383,25 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     }
     bounds[[b]] <- rep_len(val, n_par)
   }
+  eff_rules <- if (!is.null(dsl_tr)) (dsl_tr$rules %||% list()) else list()
+  for (v in setdiff(sr, names(eff_rules))) eff_rules[[v]] <- list(rule = "quadrature")
+  for (v in setdiff(random, names(eff_rules))) eff_rules[[v]] <- list(rule = "laplace")
+  for (v in setdiff(marginalize, names(eff_rules))) eff_rules[[v]] <- list(rule = "enumerate")
+  gp <- tryCatch(
+    jaba.ir::ir_graph_plan(br$ir,
+      rules = eff_rules,
+      fix = if (!is.null(dsl_tr)) dsl_tr$fix %||% list() else list(),
+      ordered = if (!is.null(dsl_tr)) dsl_tr$ordered %||% list() else list(),
+      prior = if (bayes) "map" else "ml"),
+    error = \(e) NULL
+  )
   model <- structure(list(obj = br$obj, ir = br$ir, f = br$f, make_unit_f = br$make_unit_f, code = code, code_text = br$code_text,
     layers = list(fixed = fixed, random = random, sr = sr, marginalize = marginalize, pd_par = pd_par,
       simplex_par = br$simplex_par,
       log_par = log_par),
     bayes = bayes, input = input, sr_adaptive = sr_adaptive, auto = auto,
     lower = bounds$lower, upper = bounds$upper, idx = br$idx, source = source_info,
+    graph_plan = gp,
     anvl_cache = new.env(parent = emptyenv()),
     timing = c(parse = br$sec_parse, generate = br$sec_gen, tape = br$sec_tape),
     size = c(nodes = br$n_nodes, vectorized = br$n_vec, row_loops = br$n_row)),

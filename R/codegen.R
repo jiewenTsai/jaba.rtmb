@@ -19,49 +19,8 @@ expr_vectorizable <- function(e) {
 # .lse(X[p, i, 1:4]) → .lse_n(X[p, i, 1], ..., X[p, i, 4])，prod(pow(a[i, 1:K], Q[j, 1:K])) → 逐項相乘，
 # inprod(a[1:K], b[1:K]) → 逐項乘積的和。展開後就能向量化（每項是一個 cbind 索引）。
 # 引數裡的範圍都要能在常數環境 env 算出（例如 1:4、1:K），而且長度相同；含迴圈索引（1:K[i]）的不展開
-expand_ranges <- function(e, env) {
-  if (!is.call(e)) return(e)
-  for (i in seq_along(e)[-1]) {
-    if (!is.null(e[[i]]) && !identical(e[[i]], quote(expr = ))) e[[i]] <- expand_ranges(e[[i]], env)
-  }
-  fn <- as.character(e[[1]])[1]
-  if (fn == "inprod" && length(e) == 3) {
-    e <- call("sum", call("*", e[[2]], e[[3]]))
-    fn <- "sum"
-  }
-  if (!fn %in% c("sum", "prod", ".lse") || length(e) != 2) return(e)
-  arg <- e[[2]]
-  ranges <- list()
-  multi_range <- FALSE
-  is_range <- function(x) is.call(x) && identical(x[[1]], as.name(":"))
-  collect <- function(x) {
-    if (!is.call(x)) return(invisible())
-    if (is_range(x)) {
-      ranges[[length(ranges) + 1]] <<- x
-      return(invisible())
-    }
-    # 同一個索引裡有兩個範圍（W[1:2, 1:2]）是外積，不是逐項配對：不展開，交給逐列迴圈
-    if (identical(x[[1]], as.name("[")) && sum(vapply(as.list(x)[-(1:2)], is_range, logical(1))) > 1) {
-      multi_range <<- TRUE
-    }
-    for (a in call_args(x)) collect(a)
-  }
-  collect(arg)
-  if (length(ranges) == 0 || multi_range) return(e)
-  # 不同的範圍式子（a[1:K] * b[1:J]）也不展開
-  if (length(unique(vapply(ranges, \(r) paste(deparse(r), collapse = ""), character(1)))) > 1) return(e)
-  vals <- lapply(ranges, \(r) tryCatch(eval(r, env), error = function(err) NULL))
-  ok <- all(vapply(vals, \(v) is.numeric(v) && length(v) > 0 && length(v) <= 200, logical(1)))
-  if (!ok || !all(vapply(vals, \(v) identical(as.numeric(v), as.numeric(vals[[1]])), logical(1)))) return(e)
-  replace_range <- function(x, v) {
-    if (!is.call(x)) return(x)
-    if (identical(x[[1]], as.name(":"))) return(as.integer(v))
-    as.call(c(list(x[[1]]), lapply(as.list(x)[-1], replace_range, v = v)))
-  }
-  terms <- lapply(vals[[1]], \(v) replace_range(arg, v))
-  if (fn == ".lse") return(as.call(c(list(as.name(".lse_n")), terms)))
-  op <- if (fn == "sum") "+" else "*"
-  Reduce(\(acc, t) call(op, acc, t), terms[-1], terms[[1]])
+expand_ranges <- function(e, env = emptyenv()) {
+  jaba.ir::ir_expand_ranges(e, env)
 }
 vectorize_expr <- function(e, sub) {
   if (is.name(e)) {

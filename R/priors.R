@@ -25,6 +25,7 @@ declared_names <- function(code) {
 
 # 未知數出現在分配的哪個位置：sd、精準度、變異數、機率、類別比例，或其他（係數）
 prior_roles <- function(code, vars) {
+  if (is.list(code) && !is.null(code$decls)) return(jaba.ir::ir_prior_roles(code, vars))
   roles <- setNames(rep("coef", length(vars)), vars)
   positional <- list(dnorm = c("mean", "tau"), dlnorm = c("meanlog", "taulog"), dt = c("mu", "tau", "df"),
     dlogis = c("location", "tau"), dbern = "prob", dbin = c("prob", "size"), dcat = "prob",
@@ -87,15 +88,7 @@ prior_roles <- function(code, vars) {
 # 先驗用 link = 3：P(SD > 1) = 0.01 在 logit 尺度上太強（150 群的 logistic 模式實測，tau 的後驗中位數
 # 1.73，ML 1.93，half-normal(0, 5) 1.99）。起始值仍用 1
 prior_scale <- function(ir, v, data, link = 1) {
-  if (is.null(ir$vars[[v]])) return(link)
-  deps <- ir_data_dependents(ir, v)
-  if (length(deps) == 0) return(link)
-  dists <- unique(ir_row_dist(ir, deps))
-  if (!all(dists %in% c("dnorm", "dt"))) return(link)
-  dvars <- unique(vapply(ir$decls[unique(ir$row_decl[deps])], `[[`, character(1), "target"))
-  vals <- unlist(lapply(data[intersect(dvars, names(data))], as.numeric))
-  s <- stats::sd(vals, na.rm = TRUE)
-  if (is.finite(s) && s > 0) signif(s, 3) else link
+  jaba.ir::ir_prior_scale(ir, v, data, link = link)
 }
 
 # 沒有先驗的未知數（不在資料、常數、迴圈裡，也沒有宣告）
@@ -124,7 +117,7 @@ indexed_names <- function(code) {
 
 # 補上的先驗：BUGS 文字（向量用迴圈）、要加的常數、給使用者看的說明
 default_priors <- function(code, ir, data, vars) {
-  roles <- prior_roles(code, vars)
+  roles <- prior_roles(ir, vars)
   bad <- names(roles)[roles == "var"]
   if (length(bad) > 0) {
     stop(sprintf("jaba: %s is a variance (`var =`) without a prior; write its prior, or use `sd =`",

@@ -19,7 +19,7 @@ Encoding: UTF-8
 Depends:
     R (>= 4.4.0)
 Imports:
-    jaba.ir (>= 0.3.1),
+    jaba.ir (>= 0.6.0),
     RTMB,
     TMB,
     Matrix,

@@ -681,51 +681,8 @@ inner_rule <- function() {
 
 # 單位標記：潛在節點經由確定性節點與資料連起來的群組（union-find）。
 # 從潛在節點沿邊往下傳；資料或外層參數這類隨機節點不往下傳（它們的值是常數）
-unit_labels <- function(ir, latent, marginalize, idx) {
-  n_g <- ir_n_rows(ir)
-  # 每個潛在變數估計的元素（依參數向量的順序）所在的列；沒有隨機宣告的元素是 NA
-  elem_gid <- integer(0)
-  elem_name <- character(0)
-  for (v in latent) {
-    el <- idx[[v]]
-    g <- ir$def[[v]][el] %||% rep(NA_integer_, length(el))
-    g[!is.na(g) & !ir$row_stoch[g]] <- NA_integer_
-    elem_gid <- c(elem_gid, g)
-    elem_name <- c(elem_name, ir_elem_names(ir, v, el))
-  }
-  z_gid <- if (length(marginalize) > 0) ir_var_rows(ir, marginalize) else integer(0)
-  seeds <- unique(c(elem_gid[!is.na(elem_gid)], z_gid))
-  # 標記會傳到的列：潛在列往下，經過決定性列；資料或外層參數這類隨機列收到標記但不往下傳
-  labeled <- logical(n_g)
-  labeled[ir_dependents(ir, seeds)] <- TRUE
-  passes <- labeled & (!ir$row_stoch | seq_len(n_g) %in% seeds)
-  e <- ir$edges[passes[ir$edges$from], , drop = FALSE]
-  # union-find：沿這些邊連起來的列是同一個單位
-  parent <- seq_len(n_g)
-  find <- function(x) {
-    while (parent[x] != x) x <- parent[x]
-    x
-  }
-  for (j in seq_len(nrow(e))) {
-    ra <- find(e$from[j])
-    rb <- find(e$to[j])
-    if (ra != rb) parent[rb] <- ra
-  }
-  root <- rep(NA_real_, n_g)
-  lab_rows <- which(labeled)
-  root[lab_rows] <- vapply(lab_rows, \(g) as.numeric(find(g)), numeric(1))
-  # 單位編號依潛在元素出現的順序（每人一個 theta 時，單位 i 就是第 i 人）
-  unit_root <- unique(root[c(elem_gid, z_gid)])
-  unit_gid <- match(root, unit_root)
-  z_names <- if (length(marginalize) > 0) {
-    unlist(lapply(z_gid, \(g) ir_row_name(ir, g)))
-  } else {
-    character(0)
-  }
-  seed_name <- c(elem_name, z_names)
-  seed_gid <- c(elem_gid, z_gid)
-  list(unit_gid = unit_gid, n_unit = length(unit_root), elem_unit = unit_gid[elem_gid], elem_name = elem_name,
-    elem_gid = elem_gid, unit_nodes = seed_name, unit_of_node = unit_gid[seed_gid], node_gid = seed_gid)
+unit_labels <- function(ir, latent, marginalize = character(), idx = NULL) {
+  jaba.ir::ir_unit_labels(ir, latent, marginalize, idx)
 }
 
 # 由外層參數 th（可以是 AD）與潛在值 u 組出目標函數的參數清單；有 map 時照因子水準展開

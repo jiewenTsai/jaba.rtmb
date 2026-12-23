@@ -802,7 +802,7 @@ censor_lines <- function(ir, lv, cenv, mz, vars_est, unit_gid = NULL, unit_dim =
 
 
 # 支撐為正的分配（預設下界、sr 格點的支撐檢查）
-positive_dists <- c("dgamma", "dexp", "dlnorm", "dinvgamma", "dweib", "dchisq", "dpar", "dhalfflat", "dpc_sd", "dpc_prec")
+positive_dists <- jaba.ir::ir_positive_dists
 
 # sr 變數 v 的格點：一個向量給所有 sr 變數共用，或以變數名稱命名的清單（缺了就說明）
 sr_grid_of <- function(sr_grid, v) {

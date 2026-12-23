@@ -40,34 +40,14 @@ split_inputs <- function(code, data, constants) {
   list(data = data[setdiff(names(data), move)], constants = constants)
 }
 
-# 有先驗、影響資料、但不是（全部）觀測到的變數。順序照計算順序（拓撲順序）裡第一次出現
-unknown_vars <- function(ir, data_names) {
-  # 參數順序照宣告在程式裡的位置（同 Stan、PyMC）；jaba 補上的先驗接在程式最後，所以排在最後
-  rows <- which(ir$row_stoch & !ir$row_obs)
-  rows <- rows[order(ir$row_decl[rows], rows)]
-  target_of <- vapply(ir$decls, `[[`, character(1), "target")
-  vars <- unique(target_of[ir$row_decl[rows]])
-  # downstream：經過其他未知量也算（例如 tau → u → y），超參數才不會漏掉
-  affects <- vapply(vars, \(v) length(ir_data_dependents(ir, v)) > 0, logical(1))
-  vars <- vars[affects]
-  # 部分觀測的變數：只有缺失元素被其他資料依賴時（缺失的共變量、中介變項）才是潛在的。
-  # 沒有下游的缺失結果（y[i] 是 NA，沒有別的節點用到它）直接略過，它的密度積分為 1
-  partly <- intersect(vars, data_names)
-  leaf_only <- vapply(partly, \(v) {
-    miss <- ir_latent_rows(ir, v)
-    if (length(miss) == 0) return(FALSE)
-    below <- ir_dependents(ir, miss, through_stoch = TRUE, self = FALSE)
-    # 設限（dinterval）的節點不算：缺失值由 censor_lines() 換成區間機率
-    if (length(below) > 0) below <- below[!ir$row_stoch[below] | ir_row_dist(ir, below) != "dinterval"]
-    !any(ir$row_obs[below])
-  }, logical(1))
-  setdiff(vars, partly[leaf_only])
+unknown_vars <- function(ir, data_names = names(ir$inputs)) {
+  jaba.ir::ir_unknown_vars(ir, data_names)
 }
 
 # 變數 v 沒有觀測的隨機列用到的分配
 latent_dists <- function(ir, v) unique(ir_row_dist(ir, ir_latent_rows(ir, v)))
 
-discrete_latent_dists <- c("dcat", "dbern")
+discrete_latent_dists <- jaba.ir::ir_discrete_dists
 
 # 自動分層。回傳 fixed、random、sr、marginalize、log_par、pd_par、sr_adaptive 與說明用的 auto
 # assigned：使用者自己指定了積分方式的變數（latent = list(...) 或管線），不對它們發「改用 Laplace」的提醒
@@ -111,8 +91,14 @@ auto_layers <- function(ir, data_names, latent, bayes, sr_points = 10, assigned 
   sr_adaptive <- NULL
   if (length(cont) > 0) {
     idx <- lapply(setNames(cont, cont), \(v) ir_est_elems(ir, v))
+    ul_memo <- new.env(parent = emptyenv())
+    ul_of <- function(vars) {
+      key <- paste(vars, collapse = "\r")
+      if (is.null(ul_memo[[key]])) ul_memo[[key]] <- jaba.ir::ir_unit_labels(ir, vars, marginalize, idx[vars])
+      ul_memo[[key]]
+    }
     unit_dim <- function(vars) {
-      ul <- unit_labels(ir, vars, marginalize, idx[vars])
+      ul <- ul_of(vars)
       max(tabulate(ul$elem_unit))
     }
     # 分層規則（RTMB 心計引擎的規則）：每單位資訊少的（每人的 theta）用求積，資訊多的（題目、學校、評分者）
@@ -131,10 +117,10 @@ auto_layers <- function(ir, data_names, latent, bayes, sr_points = 10, assigned 
     # 潛在變數，被拆成兩種方法，求積的重新置中會失敗（Blimp 6.12：梯度 1e11、-logLik 錯）。
     # 這時把 s 也交給 Laplace，重複到沒有變動
     per_unit <- function(vars, s) {
-      ul <- unit_labels(ir, vars, marginalize, idx[vars])
+      ul <- ul_of(vars)
       max(tabulate(ul$elem_unit[seq_along(idx[[s]])]))
     }
-    n_unit_of <- function(vars) unit_labels(ir, vars, marginalize, idx[vars])$n_unit
+    n_unit_of <- function(vars) ul_of(vars)$n_unit
     repeat {
       moved <- character()
       for (v in random) {
@@ -180,29 +166,8 @@ default_quad_points <- function(d) {
   if (length(ok) > 0) ok[1] else 4
 }
 
-# 在乘積裡當一個因子的變數（例如 a[j] * (theta[p] - b[j])）：起始值 0 會讓整項和梯度都是 0（2PL 卡在 a = 0）。
-# 只算另一個因子也含未知量的乘積：乘上資料的係數（beta * dose）照樣從 0 開始，從 1 開始會讓大尺度的共變量溢位
 product_factors <- function(code, given = character()) {
-  out <- character()
-  factor_name <- function(a) {
-    if (is.call(a) && identical(a[[1]], as.name("("))) a <- a[[2]]
-    if (is.name(a)) return(as.character(a))
-    if (is.call(a) && identical(a[[1]], as.name("[")) && is.name(a[[2]])) return(as.character(a[[2]]))
-    NA_character_
-  }
-  walk <- function(e) {
-    if (!is.call(e)) return(invisible())
-    if (identical(e[[1]], as.name("*")) && length(e) == 3) {
-      unknown_in <- function(x) length(setdiff(all.vars(x), c(given, loop_idx))) > 0
-      if (unknown_in(e[[3]])) out <<- c(out, factor_name(e[[2]]))
-      if (unknown_in(e[[2]])) out <<- c(out, factor_name(e[[3]]))
-      out <<- stats::na.omit(out)
-    }
-    for (a in call_args(e)) walk(a)
-  }
-  loop_idx <- loop_index_names(code)
-  walk(code)
-  unique(out)
+  jaba.ir::ir_product_factors(code, given)
 }
 
 # for 迴圈的索引變數（i、j、k）
@@ -217,71 +182,10 @@ loop_index_names <- function(code) {
   unique(out)
 }
 
-# fixed 變數缺起始值的元素：依先驗挑一個在支撐內的值；乘積因子（mult）中心在 0 的改從 1 開始。
-# 標準差與精準度（roles，見 prior_roles()）從資料的尺度 U 開始（scale）：先驗的中點或 1 常離資料很遠
-# （dunif(0, 100) 的 50、資料 SD 是 100 時的 1），起點的目標函數就溢位或卡住
-# 回傳補好值的 IR（ir$values）
-fill_inits <- function(ir, fixed, mult = character(), roles = character(), scale = list()) {
-  for (v in fixed) {
-    role <- if (v %in% names(roles)) roles[[v]] else "coef"
-    u <- if (is.null(scale[[v]])) 1 else scale[[v]]
-    was_na <- is.na(ir$values[[v]])
-    for (g in ir_latent_rows(ir, v)) {
-      el <- ir_row_elems(ir, g)
-      cur <- ir$values[[v]][el]
-      if (!anyNA(cur)) next
-      dist <- ir_row_dist(ir, g)
-      n <- length(cur)
-      if (dist %in% c("dwish", "dinvwish")) cur <- matrix(cur, round(sqrt(n)))
-      param <- function(name) ir_row_param(ir, g, name)
-      lo <- param("min")
-      hi <- param("max")
-      val <- switch(dist,
-        dunif = {
-          if (!is.finite(lo) || !is.finite(hi)) {
-            0.5
-          } else if (lo >= 0 && hi > 10 * u) {
-            # 正的、範圍很寬（例如 SD 的 dunif(0, 100)）：從資料尺度開始
-            min(max(u, lo + 0.01 * (hi - lo)), hi)
-          } else {
-            (lo + hi) / 2
-          }
-        },
-        dbeta = 0.5,
-        ddirch = rep(1 / n, n),
-        dwish = ,
-        dinvwish = diag(nrow(as.matrix(cur))),
-        dnorm = ,
-        dt = ,
-        dlogis = {
-          mu <- param(if (dist == "dnorm") "mean" else if (dist == "dt") "mu" else "location")
-          if (!is.finite(mu)) mu <- 0
-          if (mu == 0 && v %in% mult) 1 else mu
-        },
-        if (dist %in% positive_dists) 1 else 0)
-      # 標準差、精準度、變異數：在支撐內時改從資料尺度開始
-      start_scale <- switch(role, sd = u, prec = 1 / u^2, var = u^2, NA_real_)
-      in_support <- is.finite(start_scale) && start_scale > 0 &&
-        (dist != "dunif" || (is.finite(lo) && is.finite(hi) && start_scale > lo && start_scale < hi))
-      if (in_support && length(val) == 1 && dist %in% c(positive_dists, "dunif", "dt", "dnorm", "dlogis")) {
-        val <- start_scale
-      }
-      if (is.matrix(cur) && !is.matrix(val)) val <- matrix(val, nrow(cur), ncol(cur))
-      if (length(val) == 1 && n > 1 && !is.matrix(cur)) val <- rep(val, n)
-      cur[is.na(cur)] <- if (is.matrix(val)) val[is.na(cur)] else rep_len(val, n)[is.na(cur)]
-      ir$values[[v]][el] <- as.vector(cur)
-    }
-    # 切點（序位、部分給分）：全部從 0 開始時相鄰類別的機率是 0，改成每列由小到大排開
-    if (role == "cut" && any(was_na)) {
-      vals <- ir$values[[v]]
-      k <- if (is.matrix(vals)) ncol(vals) else length(vals)
-      spread <- if (k == 1) 0 else seq(-1, 1, length.out = k)
-      start <- if (is.matrix(vals)) matrix(spread, nrow(vals), k, byrow = TRUE) else spread
-      vals[was_na] <- start[was_na]
-      ir$values[[v]] <- vals
-    }
-  }
-  ir
+fill_inits <- function(ir, fixed = NULL, mult = character(), roles = character(), scale = list(),
+                       fix = list(), ordered = list(), user_init_vars = character()) {
+  jaba.ir::ir_fill_inits(ir, vars = fixed, mult = mult, roles = roles, scale = scale,
+    fix = fix, ordered = ordered, user_init_vars = user_init_vars)
 }
 
 # 估計了很多元素、看起來像每人一個的變數，卻沒有放進 latent：提醒（會變成逐人估計，有偏誤）
