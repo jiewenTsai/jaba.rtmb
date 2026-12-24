@@ -50,8 +50,9 @@
 jaba_fit_indices <- function(fit, n = NULL, y = NULL, x = NULL, sigma_hat = NULL,
                              scaling = NULL, robust = FALSE, cluster = NULL,
                              weights = NULL, q = NULL) {
-  ll <- as.numeric(logLik(fit))
-  k <- length(fit$par)
+  ll <- logLik(fit)
+  k <- attr(ll, "df")
+  ll <- as.numeric(ll)
   if (!is.null(y) && isTRUE(fit$model$bayes)) {
     stop("jaba_fit_indices: the chi-square compares maximized likelihoods, and this fit has priors; use ",
       "method = \"ml\", or leave out `y` for AIC and BIC", call. = FALSE)

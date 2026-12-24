@@ -400,6 +400,8 @@ jaba_mhrm <- function(model, start = NULL, n_burn = 80L, n_stage2 = 60L, n_iter 
     m_col <- apply(lw_mat, 2L, max)
     ll_units <- m_col + log(colMeans(exp(sweep(lw_mat, 2L, m_col, "-"))))
     mll <- sum(ll_units) + ll_other
+    # 目標含外層先驗時扣掉：logLik、AIC、BIC 都不含先驗
+    if (isTRUE(model$bayes)) mll <- mll - outer_log_prior(model, par_hat, "jaba_mhrm")
   }
   elapsed <- proc.time()[["elapsed"]] - t0
 

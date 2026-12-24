@@ -4,8 +4,17 @@
 #'
 #' The number of independent units of the likelihood: the smallest groups of
 #' latent variables that the data connect (persons in an IRT model, clusters
-#' in a random-intercept model; [jaba_casewise()]`$units` lists them). Without
-#' latent variables it is the number of observed data nodes. `BIC()` uses it.
+#' in a random-intercept model; [jaba_casewise()]`$units` lists them), counting
+#' only units with data. Observed rows that depend on no latent variable count
+#' one each, so without latent variables it is the number of observed data
+#' nodes (a model with two outcomes per person has two nodes per person).
+#'
+#' When a shared effect connects all data into one unit (random items, crossed
+#' effects), each latent variable is taken alone and the largest number of
+#' units is used: persons, in an IRT model with random items and more persons
+#' than items. When that is 1 too (a ridge prior on regression weights), it is
+#' the number of observed data nodes. `BIC()` uses this number; give `n` to
+#' [jaba_fit_indices()] to use another one.
 #'
 #' @param object A `jaba_fit`.
 #' @param ... Unused.
@@ -14,13 +23,28 @@
 nobs.jaba_fit <- function(object, ...) {
   model <- object$model
   if (is.null(model$ir)) stop("nobs: needs a model built from jaba_model() code", call. = FALSE)
+  ir <- model$ir
   lay <- model$layers
-  latent <- c(lay$random, lay$sr)
-  if (length(c(latent, lay$marginalize)) > 0) {
-    ul <- unit_labels(model$ir, latent, lay$marginalize, model$idx)
-    return(as.integer(ul$n_unit))
+  # 設限用的 dinterval 列只是 y 的另一種寫法，不是另一筆資料：y 是 NA 的那些列才算
+  dint <- vapply(ir$decls, \(d) identical(d$dist, "dinterval"), logical(1))
+  data_row <- ir$row_obs
+  if (any(dint)) {
+    rows_d <- which(ir$row_obs & dint[ir$row_decl])
+    has_y <- vapply(rows_d, \(g) any(ir$row_obs[ir_stoch_parents(ir, g)]), logical(1))
+    data_row[rows_d[has_y]] <- FALSE
   }
-  as.integer(sum(model$ir$row_obs))
+  n_rows <- sum(data_row)
+  latent <- c(lay$random, lay$sr)
+  if (length(c(latent, lay$marginalize)) == 0) return(as.integer(n_rows))
+  count <- function(latent, marginalize) {
+    gid <- unit_labels(ir, latent, marginalize, model$idx)$unit_gid[data_row]
+    c(units = length(unique(gid[!is.na(gid)])), alone = sum(is.na(gid)))
+  }
+  n <- count(latent, lay$marginalize)
+  if (sum(n) > 1 || n_rows <= 1) return(as.integer(sum(n)))
+  one <- c(lapply(latent, \(v) count(v, character())), lapply(lay$marginalize, \(v) count(character(), v)))
+  best <- max(vapply(one, `[[`, numeric(1), "units"))
+  as.integer(if (best > 1) best else n_rows)
 }
 
 #' Likelihood-ratio tests of nested fits

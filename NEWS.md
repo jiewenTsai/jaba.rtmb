@@ -6,6 +6,14 @@
 - `jaba(method = "map")` gives the posterior mode of the outer parameters, with the latent variables integrated out.
 - `logLik()`, `AIC()` and `BIC()` work for fits with priors: `method = "map"`, `"bayes"` and `jaba_mcmc()` results. The
   value is the log-likelihood at the posterior mode without the priors (`?"jaba-logLik"`). They used to stop.
+- `nobs()`, which `BIC()` uses, counts only units with data, adds the observed rows that depend on no latent variable,
+  and counts a censored row once. When a shared effect connects all data (random items), it is the number of persons.
+  It was 1, so BIC had no penalty.
+- For outcomes on a large raw scale (parameters above 1000), the optimizer rescales the parameters and runs again. It
+  could stop before the mode and report convergence.
+- `jaba(method = "map")` leaves the one-class saddle of a mixture model with random starting points, as
+  `method = "ml"` does.
+- `jaba_mhrm()` reports the log-likelihood, AIC and BIC without the priors. `jaba_blrt()` stops for fits with priors.
 - The `shash()` distribution works with RTMB 3.0, which no longer exports the density that it used.
 - `blavaan2bugs()` says that it needs the runjags package. Without runjags, blavaan writes no JAGS code.
 - `jaba_mcmc()` warns about short chains only when they are short: about 100 effective draws per chain or fewer, and it

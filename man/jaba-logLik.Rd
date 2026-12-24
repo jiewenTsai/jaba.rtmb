@@ -31,10 +31,16 @@ the mode is found first, by a fit started at the posterior means, so
 \code{"bayes"} and \code{"map"} give the same AIC. The mode does not maximize the
 likelihood, so AIC and BIC are a little larger than after
 \code{method = "ml"}, and with strong priors the number of parameters
-overstates how flexible the model is. The model is built again to
+overstates how flexible the model is. Every outer parameter counts, also
+hyperparameters that reach the data only through others: write a hierarchy
+of effects with \verb{|> laplace()}, so that the effects are integrated out and
+only the hyperparameters count. The two agree when both find the same mode;
+a mixture model has several. The model is built again to
 separate the priors, which takes about as long as \code{jaba()}.
 
 A \code{\link[=jaba_vi]{jaba_vi()}} fit has a lower bound (\code{fit$elbo}), not a log-likelihood.
+A \code{cut()} posterior and a result with discrete parameters (\verb{gibbs = }) have
+no single likelihood, and stop.
 }
 \examples{
 set.seed(1)
