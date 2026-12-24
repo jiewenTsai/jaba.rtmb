@@ -71,7 +71,7 @@ test_that("functions for posterior results refuse a jaba_ml fit with a hint", {
   fit <- jaba_ml(glmm_code, dat)
   expect_error(jaba_draws(fit), "pass it to jaba_elgm")
   expect_error(jaba_moment(fit, identity), "pass it to jaba_elgm")
-  expect_error(fitted(fit), "not implemented")
+  expect_true(all(fitted(fit) > 0 & fitted(fit) < 1))
 })
 
 test_that("explicit layers take starting values from the priors and loop sizes from data", {

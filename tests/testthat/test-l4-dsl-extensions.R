@@ -48,17 +48,35 @@ test_that("asymmetric_laplace() gives the rq quantile regression", {
   })
   fit <- jaba(ald, data = list(y = y, x = x), method = "ml")
   ref <- quantreg::rq(y ~ x, tau = 0.9)
-  # 檢查損失有折點，最低點附近很平：比的是損失的值，不是係數到小數第三位。
-  # 這組資料 jaba 的損失是 86.78527946，rq（線性規劃的精確解）是 86.78481305，相對差 5.4e-06，
-  # 係數差 0.0065 與 0.0034。以前要求係數差在 1e-3 以內，一直不過
-  rho <- function(b) {
-    r <- y - b[1] - b[2] * x
-    sum(r * (0.9 - (r < 0)))
+  expect_equal(fit$convergence, 0)
+  expect_equal(unname(coef(fit)[c("b0", "b1")]), unname(coef(ref)), tolerance = 1e-8)
+  # 折點上沒有曲率：不能拿 Hessian 當 SE（有先驗時會安靜地給出先驗的 SD）
+  expect_warning(sm <- summary(fit), "piecewise linear")
+  expect_true(all(is.na(sm$se)))
+  fit_map <- jaba(ald, data = list(y = y, x = x), method = "ml", bayes = TRUE)
+  expect_warning(v <- summary(fit_map), "piecewise linear")
+  expect_true(all(is.na(v$se)))
+})
+
+test_that("quantile regression with several predictors and unscaled data reaches the quantreg solution", {
+  skip_if_not_installed("quantreg")
+  qr <- jaba_model({
+    b0 ~ normal(0, 1000)
+    b ~ normal(0, 1000, dim = P)
+    s ~ half_normal(500)
+    y ~ asymmetric_laplace(b0 + X %*% b, s, tau, observed = TRUE)
+  })
+  check <- function(X, y, tau) {
+    fit <- jaba(qr, data = list(y = y, X = X, P = ncol(X), tau = tau), method = "ml")
+    ref <- suppressWarnings(quantreg::rq(y ~ X, tau = tau))
+    expect_equal(fit$convergence, 0)
+    expect_equal(unname(fit$par[names(fit$par) %in% c("b0", "b")]), unname(coef(ref)), tolerance = 1e-7)
   }
-  est <- unname(coef(fit)[c("b0", "b1")])
-  expect_gte(rho(est), rho(coef(ref)) - 1e-10)
-  expect_lt(rho(est) / rho(coef(ref)) - 1, 1e-4)
-  expect_equal(est, unname(coef(ref)), tolerance = 1e-2)
+  sl <- datasets::stackloss
+  for (tau in c(0.25, 0.5, 0.75)) check(as.matrix(sl[, 1:3]), sl$stack.loss, tau)
+  env <- new.env()
+  utils::data("engel", package = "quantreg", envir = env)
+  for (tau in c(0.1, 0.9)) check(as.matrix(env$engel$income), env$engel$foodexp, tau)
 })
 
 test_that("shash() matches a direct optim of the SHASH density", {

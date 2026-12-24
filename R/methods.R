@@ -147,18 +147,6 @@ vcov.jaba_bayes <- function(object, ...) {
   v
 }
 
-not_implemented <- function(what) {
-  stop(sprintf(paste0("%s is not implemented for jaba fits. Fitted values of the latent variables: ",
-    "jaba_casewise(fit)$eap; class probabilities: post_class(fit); functions of the estimates: jaba_delta()"),
-    what), call. = FALSE)
-}
-
-#' @export
-fitted.jaba_fit <- function(object, ...) not_implemented("fitted()")
-
-#' @export
-residuals.jaba_fit <- function(object, ...) not_implemented("residuals()")
-
 #' Simulate data from a fitted model
 #'
 #' Draws new data sets from the model at the estimate. Outer parameters stay

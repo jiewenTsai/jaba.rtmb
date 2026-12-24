@@ -116,9 +116,7 @@ test_that("a mixture stuck at the one-class saddle warns, and n_starts finds the
     }
   })
   dat <- list(y = y, N = n, J = 6, alpha = c(1, 1))
-  # 從一類的解出發（兩類都是各題的答對率）：梯度是 0，最佳化停在原地，要有警告。
-  # 以前這裡用預設起始值（全部 0.5）。那個起點在對稱的路徑上，離不離得開要看浮點誤差：
-  # 現在的版本離得開（-logLik 1772.6931，和 n_starts = 5 相同），所以不能再拿它當「會卡住」的例子
+  # 自己給的起始值照用：從一類的解出發（兩類都是各題的答對率），梯度是 0，停在原地，要有警告
   p_one <- colMeans(y)
   expect_warning(fit <- jaba_ml(code, dat, inits = list(p = rbind(p_one, p_one), pr = c(0.5, 0.5))),
     "classes are not separated")
@@ -129,6 +127,16 @@ test_that("a mixture stuck at the one-class saddle warns, and n_starts finds the
   z <- rep(NA, n)
   z[1:3] <- 0
   expect_error(jaba_ml(code, c(dat, list(z = z))), "class numbers 1 to 2; found 0")
+  # 預設起始值每一類都一樣。以前離不離得開鞍點看浮點誤差（這組資料離得開，下面這組離不開）；
+  # 現在停在一類的解時自動換起點
+  expect_equal(suppressMessages(jaba_ml(code, dat))$nll, 1772.6931, tolerance = 1e-6)
+  set.seed(1)
+  cls <- rbinom(300, 1, 0.5) + 1
+  y <- matrix(rbinom(1800, 1, rbind(rep(0.8, 6), rep(0.25, 6))[cls, ]), 300, 6)
+  dat <- list(y = y, N = 300, J = 6, alpha = c(1, 1))
+  expect_message(fit_d <- jaba_ml(code, dat), "trying 4 random starting points")
+  expect_equal(fit_d$nll, 1121.1371, tolerance = 1e-6)
+  expect_equal(nrow(fit_d$starts), 5)
 })
 
 test_that("a posterior mode on a bound does not break jaba_elgm(), MH or jaba_casewise()", {

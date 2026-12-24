@@ -102,7 +102,7 @@ Links that overflow in double precision (`logit`, `probit`, `exp`, softmax) are 
 
 Without `method`, `jaba()` returns the model, and `jaba_ml()`, `jaba_elgm()` or `jaba_mcmc()` fits it. `inits =` gives starting values, `control =` engine settings.
 
-Results: `print()`, `summary()` (with `scale = "original"`), `coef()`, `vcov()`, `logLik()`, `anova()`, `AIC()`, `BIC()`, `jaba_values()`, `jaba_delta()` and `jaba_wald()` (delta-method SEs and Wald tests of functions of the estimates), `jaba_fit_indices()`, `jaba_casewise()` (per-unit log-likelihoods, scores, EAPs and posterior SDs), `jaba_ipcr()`, `post_class()`, `jaba_rotate()` and `simulate()`. For Bayesian fits: `jaba_draws()`, `jaba_moment()` and the log marginal likelihood.
+Results: `print()`, `summary()` (with `scale = "original"`), `coef()`, `vcov()`, `logLik()`, `anova()`, `AIC()`, `BIC()`, `jaba_values()`, `jaba_delta()` and `jaba_wald()` (delta-method SEs and Wald tests of functions of the estimates), `jaba_fit_indices()`, `jaba_casewise()` (per-unit log-likelihoods, scores, EAPs and posterior SDs), `jaba_ipcr()`, `post_class()`, `jaba_rotate()`, `fitted()`, `residuals()`, `predict()` and `simulate()`. For Bayesian fits: `jaba_draws()`, `jaba_moment()` and the log marginal likelihood.
 
 jaba.rtmb also checks its own work and says so in `print()`:
 
@@ -295,12 +295,12 @@ JABA_TEST_LEVEL=5 Rscript -e 'testthat::test_local(".")'
 - One discrete unknown per unit for `enumerate()`. Two separate ones (a class and an attribute) must be written as one `categorical()` over the combined states. A Markov chain of classes over many time points is not implemented.
 - With a Laplace layer, the outer Hessian comes from differences of the AD gradient, which is slow when there are many outer parameters.
 - WLSMV and other least-squares estimators are not likelihoods and are not in jaba.
-- `asymmetric_laplace()` (quantile regression) has a kinked objective. The smooth optimizer stops near the minimum and reports convergence code 1. In the test case the check loss is within 5.4e-06 (relative) of `quantreg::rq()`, and the coefficients differ by up to 0.0065. Use `quantreg` when the exact solution matters.
-- A mixture started from equal classes can stop at the one-class solution. `jaba_ml()` warns when every unit has the same class probabilities; `n_starts` or `inits` that differ between classes avoid it.
+- `asymmetric_laplace()` (quantile regression) and `double_exponential()` likelihoods have a kink at every observation. The estimates are exact (they match `quantreg::rq()` to 1e-7 in the tests), but there are no standard errors: the Hessian misses the kinks, so `summary()` gives `NA`. Use a bootstrap. With a Laplace layer (random effects integrated by Laplace) the nonsmooth method is not used, because that layer needs second derivatives; do not rely on such a fit.
+- The default starting values of a mixture are the same for every class. When the fit stops at the one-class solution, `jaba_ml()` tries four random starting points and says so. It does not detect other local maxima, for example two of three classes that coincide. Use a larger `n_starts` for a final analysis.
+- `fitted()` and `predict()` give the mean of `y` at one point of the latent variables (conditional modes, posterior means, or the population mean), not an average over their distribution. They cover `jaba_fit` objects (ML and MAP), not `jaba_elgm()` and `jaba_mcmc()` results, and stop for `loglik()` outcomes and registered densities. `predict()` gives no standard errors.
 - There is no REML. Mixed models are fitted by maximum likelihood, so compare with `lme4::lmer(..., REML = FALSE)`.
 - `nobs()` is the number of units when the model has a latent variable per unit (persons, subjects), as in mirt and lavaan, and `BIC()` uses it. lme4 and glmmTMB count rows, so their BIC differs for the same log-likelihood (sleepstudy: 18 subjects here, 180 rows there).
 - `summary(fit, scale = "original")` gives no z and p for standard deviations and variances: 0 is on the boundary of the parameter space, where the Wald test does not hold. Use a likelihood-ratio test with the boundary-aware reference.
-- `predict()`, `fitted()` and `residuals()` are not implemented. `jaba_casewise()` gives the contribution of each unit to the log-likelihood.
 
 ## License
 

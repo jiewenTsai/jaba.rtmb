@@ -51,9 +51,13 @@ model with the zeros trick.}
 \item{n_starts}{Number of starting points. The first is \code{start} (or the
 model's starting values); the others perturb it at random (a fixed seed,
 so the result is reproducible). The fit with the smallest -logLik is
-returned, with all runs in \verb{$starts}. Mixtures need this: the default
-starting values give every class the same parameters, a saddle point
-where the optimizer stops at the one-class solution.}
+returned, with all runs in \verb{$starts}. The default starting values of a
+mixture give every class the same parameters, often a saddle point where
+the optimizer stops at the one-class solution. When that happens and you
+gave neither \code{start} nor \code{inits}, four perturbed starts are tried
+(with a message) as if \code{n_starts = 5}. Starting values you give are used as they
+are, with a warning when the classes stay identical. A larger \code{n_starts}
+is still advisable: mixtures often have several local maxima.}
 }
 \value{
 An object of class \code{jaba_fit}, a list with, among others: \code{par}
@@ -62,7 +66,10 @@ An object of class \code{jaba_fit}, a list with, among others: \code{par}
 convergence, or when it did not but the estimate is within 0.001 joint
 standard errors of the optimum by the Newton decrement
 \eqn{\sqrt{g^\top H^{-1} g}}{sqrt(g' H^-1 g)}, after up to three Newton
-steps; then \code{opt$newton_decrement} and \code{opt$message_nlminb} record it)
+steps; then \code{opt$newton_decrement} and \code{opt$message_nlminb} record it;
+with a Laplace or asymmetric Laplace likelihood, which has kinks, a
+quasi-Newton method for nonsmooth functions (Lewis & Overton, 2013) takes
+over from \code{nlminb()}, and 0 means that no nearby point is lower)
 and \code{opt$message}, \code{max_grad} (largest absolute gradient,
 parameters at a bound left out), \code{n_nan_eval} (non-finite evaluations
 that the optimizer stepped back from), and for adaptive quadrature
@@ -116,6 +123,10 @@ message. Each number of quadrature points is compiled once per model
 (a few seconds to a minute), so it pays off for large models.
 }
 \references{
+Lewis, A. S., & Overton, M. L. (2013). Nonsmooth optimization via
+quasi-Newton methods. \emph{Mathematical Programming}, 141, 135-163.
+\doi{10.1007/s10107-012-0514-2}
+
 Louis, T. A. (1982). Finding the observed information matrix when using the
 EM algorithm. \emph{Journal of the Royal Statistical Society: Series B}, 44,
 226--233. \doi{10.1111/j.2517-6161.1982.tb01203.x}

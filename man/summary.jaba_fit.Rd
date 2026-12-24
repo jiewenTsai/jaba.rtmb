@@ -54,4 +54,8 @@ above 1e7), usually because an estimate sits at a boundary (a probability of
 discrimination), the parameters that load on the near-null directions get
 \code{NA} standard errors, the others are computed with those held fixed, and a
 warning names them.
+
+With a Laplace or asymmetric Laplace likelihood (\code{double_exponential()},
+\code{asymmetric_laplace()}) all standard errors are \code{NA}, with a warning: the
+likelihood has a kink at every observation, and the Hessian misses it.
 }

@@ -5,10 +5,20 @@
   A 2PL with free slopes and a free standard deviation of the latent variable (N = 300, J = 5) gave 1e-8 to 8e-4
   over 15 seeds and used to pass with convergence 0, finite SEs and no warning in most of them; all 15 are now
   reported, with `NA` for the SEs on the ridge. Identified 2PL fits give 0.05 to 0.2 and are not affected.
-- Two tests that had been failing now test what holds. The quantile-regression test compares the check loss with
-  `quantreg::rq()` (the coefficients agree to 1e-2, not 1e-3: the objective is kinked). The mixture test starts at
-  the one-class solution to get the saddle warning; the default starting values no longer stop there in that
-  example. Both limits are in the README.
+- Quantile regression (`asymmetric_laplace()`) and Laplace errors (`double_exponential()`) reach the exact solution.
+  `nlminb()` stopped near the minimum with "false convergence" because the objective has kinks; a BFGS method for
+  nonsmooth functions now takes over. Against `quantreg::rq()` on ten fits (engel, stackloss, simulated data with six
+  predictors) the largest relative difference in a coefficient is 7.7e-11. It was 0.0065 in the old test case.
+- Those models have no standard errors any more. The Hessian misses the kinks; with priors in the objective it
+  silently returned the prior SD. `summary()` and `vcov()` give `NA`, and `summary()` says why.
+- A mixture that stops at the one-class solution from the default starting values is refitted from four random
+  starting points, with a message. In 16 simulated data sets, 13 stopped there before (-logLik 38 to 320 too high);
+  all 16 now reach the best of eight starts. Starting values given by the user are kept, with the old warning.
+- `fitted()`, `residuals()` and `predict()` work on ML and MAP fits (they stopped with "not implemented"). The value is
+  the mean of each observed variable at the estimates, with the latent variables at their conditional modes or posterior
+  means, or at the mean of their distribution (`latent = "population"`). `predict()` takes `newdata` and
+  `type = "prob"` for categories; `residuals()` has `"response"` and `"pearson"`. The tests compare them with `lm()`,
+  `lme4::glmer()` and `MASS::polr()`.
 - `jaba()` says so when an observed variable has `NA`: one line with the count. Those rows are left out of the
   likelihood, as before; there used to be no message.
 - `summary(fit, scale = "original")` no longer gives z and p for the variances on the diagonal of a covariance
