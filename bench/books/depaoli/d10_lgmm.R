@@ -1,9 +1,9 @@
 # Depaoli (2021) §10.5：兩類潛在成長混合模式（LGMM），jaba 版
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 suppressMessages(library(tidyverse))
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "depaoli/d10_lgmm")
-out_csv <- "/home/jw/.claude/jobs/0338e0c6/tmp/books/depaoli/d10_lgmm.csv"
+out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/depaoli/d10_lgmm.csv"
 
 # 資料：和 model.R 的 simulate_lgmm() 一樣（Table 10.1 的值，seed 20261130）
 time_code <- c(0, 5, 9, 15)

@@ -3,7 +3,7 @@
 # 路徑由環境變數 BLIMP_EXAMPLES 指定。資料沒有授權條款，不放進 jaba 的 repo
 
 blimp_dir <- function() {
-  path <- Sys.getenv("BLIMP_EXAMPLES", "/home/jw/.claude/jobs/0338e0c6/tmp/blimp_src/blimp-examples")
+  path <- Sys.getenv("BLIMP_EXAMPLES", "~/.claude/jobs/0338e0c6/tmp/blimp_src/blimp-examples")
   if (!dir.exists(path)) stop("set BLIMP_EXAMPLES to a clone of github.com/blimp-stats/blimp-examples")
   path
 }

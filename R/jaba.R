@@ -719,10 +719,11 @@ multi_start_ml <- function(model, start, control, check_grid, weights, n_starts,
   conv <- vapply(fits, \(f) if (is.null(f)) NA_integer_ else as.integer(f$convergence), integer(1))
   fit$starts <- data.frame(start = seq_along(starts), nll = nll, convergence = conv)
   n_best <- sum(abs(nll - min(nll, na.rm = TRUE)) < 1e-4, na.rm = TRUE)
-  message(sprintf("jaba_ml: the smallest -logLik %.4f was reached from %d of %d starts%s", min(nll, na.rm = TRUE),
+  what <- if (isTRUE(model$bayes)) "-log posterior" else "-logLik"
+  message(sprintf("jaba_ml: the smallest %s %.4f was reached from %d of %d starts%s", what, min(nll, na.rm = TRUE),
     n_best, n_starts, if (sum(is.na(nll)) > 0) sprintf(" (%d failed)", sum(is.na(nll))) else ""))
   if (n_best == 1 && n_starts > 2) {
-    warning("jaba_ml: only one start reached the smallest -logLik; try more `n_starts`", call. = FALSE)
+    warning("jaba_ml: only one start reached the smallest ", what, "; try more `n_starts`", call. = FALSE)
   }
   warn_identical_classes(fit)
   fit
@@ -792,7 +793,8 @@ outer_nlminb <- function(par, fn, gr, lower, upper, control = list(), refine = T
   # 參數的尺度差很多時（例如 y 以萬為單位，sigma 約 1e4），nlminb 常停在 singular / false convergence，
   # 梯度的絕對值又小到看起來像收斂。用 Hessian 對角線（梯度的差分）給 nlminb 的 scale，從停下的地方再跑一次。
   # 只看第一輪：看精修那一輪的話幾乎每個模式都會觸發，差分要 2p 次梯度（IMPS MGRM 161 個參數多 8 秒，結果不變）
-  if (grepl("singular|false", msg_first) && length(par) <= 200) {
+  # 參數本身很大（以千計以上）時，nlminb 也會在還沒到眾數的地方回報收斂，所以一樣重跑
+  if ((grepl("singular|false", msg_first) || any(abs(opt$par) > 1e3)) && length(par) <= 200) {
     hd <- vapply(seq_along(opt$par), \(j) {
       h <- 1e-5 * max(1, abs(opt$par[j]))
       xp <- opt$par
@@ -840,7 +842,7 @@ same_class_groups <- function(pc, tol = 1e-4) {
 
 identical_classes <- function(fit) {
   none <- list(all = FALSE, groups = list())
-  if (length(fit$model$layers$marginalize) == 0 || isTRUE(fit$model$bayes)) return(none)
+  if (length(fit$model$layers$marginalize) == 0) return(none)
   usable <- \(pc) is.matrix(pc) && nrow(pc) > 1 && ncol(pc) > 1 && all(is.finite(pc))
   pc <- tryCatch(post_class(fit), error = function(e) NULL)
   if (!usable(pc)) return(none)
@@ -1108,9 +1110,71 @@ derived_vars <- function(ir, model) {
   cand[ok]
 }
 
+# 外層參數的對數先驗在 par 的值。先驗只含外層參數，不影響內層的積分，所以在同一種積分下，有先驗與沒有先驗的
+# 目標函數相減就是先驗，和內層用哪一種積分無關（配適本身用適應性求積時也成立）
+outer_log_prior <- function(model, par, caller) {
+  if (is.null(model$input)) {
+    stop(caller, ": this model was not built from jaba_model() code, so its priors cannot be separated from the ",
+      "likelihood; fit it without priors", call. = FALSE)
+  }
+  nll <- function(bayes) {
+    m <- suppressWarnings(suppressMessages(do.call(jaba_build_code, c(model$input, list(bayes = bayes)), quote = TRUE)))
+    if (!identical(names(m$obj$par), names(model$obj$par))) {
+      stop(caller, ": the model without the priors has other parameters, so its likelihood is not comparable",
+        call. = FALSE)
+    }
+    as.numeric(m$obj$fn(as.numeric(par)))
+  }
+  out <- nll(FALSE) - nll(TRUE)
+  if (!is.finite(out)) stop(caller, ": the priors are not finite at the estimate", call. = FALSE)
+  out
+}
+
+#' Log-likelihood, AIC and BIC
+#'
+#' The marginal log-likelihood at the estimates, with the latent variables
+#' integrated out as in the fit. `AIC()` and `BIC()` use it, the number of
+#' outer parameters and the number of units ([nobs()]).
+#'
+#' With priors the value is the log-likelihood at the posterior mode, without
+#' the priors of the outer parameters. For `jaba(method = "map")` that is the
+#' estimate itself. For a `jaba_bayes` result ([jaba_elgm()], [jaba_mcmc()])
+#' the mode is found first, by a fit started at the posterior means, so
+#' `"bayes"` and `"map"` give the same AIC. The mode does not maximize the
+#' likelihood, so AIC and BIC are a little larger than after
+#' `method = "ml"`, and with strong priors the number of parameters
+#' overstates how flexible the model is. Every outer parameter counts, also
+#' hyperparameters that reach the data only through others: write a hierarchy
+#' of effects with `|> laplace()`, so that the effects are integrated out and
+#' only the hyperparameters count. The two agree when both find the same mode;
+#' a mixture model has several. The model is built again to
+#' separate the priors, which takes about as long as `jaba()`.
+#'
+#' A [jaba_vi()] fit has a lower bound (`fit$elbo`), not a log-likelihood.
+#' A `cut()` posterior and a result with discrete parameters (`gibbs = `) have
+#' no single likelihood, and stop.
+#'
+#' @param object A `jaba_fit` or `jaba_bayes`.
+#' @param ... Not used.
+#' @return An object of class `logLik` with attributes `df` and `nobs`.
+#' @examples
+#' set.seed(1)
+#' g <- rep(1:20, each = 5)
+#' d <- list(y = 1 + rnorm(20)[g] + rnorm(100), g = g, G = 20)
+#' m <- jaba_model({
+#'   mu ~ normal(0, 2)
+#'   tau ~ half_normal(1)
+#'   sigma ~ half_normal(1)
+#'   u ~ normal(0, tau, dim = G) |> laplace()
+#'   y ~ normal(mu + u[g], sigma, observed = TRUE)
+#' })
+#' fit <- jaba(m, d, method = "map")
+#' logLik(fit)
+#' AIC(fit)
+#' BIC(fit)
+#' @name jaba-logLik
 #' @export
 logLik.jaba_fit <- function(object, ...) {
-  if (isTRUE(object$model$bayes)) stop("logLik: the model was built with bayes = TRUE; its objective is not a likelihood")
   if (inherits(object, "jaba_vi")) {
     stop("logLik: a jaba_vi() fit maximizes the ELBO, a lower bound on the log-likelihood (fit$elbo); ",
       "use jaba_ml() for logLik, AIC and likelihood-ratio tests", call. = FALSE)
@@ -1120,7 +1184,48 @@ logLik.jaba_fit <- function(object, ...) {
       call. = FALSE)
   }
   n_obs <- tryCatch(nobs(object), error = function(e) NA_integer_)
-  structure(-object$nll, df = length(object$par), nobs = n_obs, class = "logLik")
+  val <- -object$nll
+  if (isTRUE(object$model$bayes)) val <- val - outer_log_prior(object$model, object$par, "logLik")
+  structure(val, df = length(object$par), nobs = n_obs, class = "logLik")
+}
+
+#' @rdname jaba-logLik
+#' @export
+logLik.jaba_bayes <- function(object, ...) {
+  stop_no_single_lik(object, "logLik")
+  model <- object$model
+  if (is.null(model$input)) {
+    stop("logLik: this model was not built from jaba_model() code, so its priors cannot be separated from the ",
+      "likelihood", call. = FALSE)
+  }
+  # 後驗摘要裡的模型可能把求積格點固定住了：照原本的設定重建，再從後驗平均出發找眾數
+  fit <- suppressMessages({
+    m <- do.call(jaba_build_code, c(model$input, list(bayes = TRUE)), quote = TRUE)
+    jaba_ml(m, start = as.numeric(object$summary$mean))
+  })
+  if (fit$convergence != 0) {
+    warning("logLik: the search for the posterior mode did not converge (code ", fit$convergence, ")", call. = FALSE)
+  }
+  logLik(fit)
+}
+
+#' @export
+nobs.jaba_bayes <- function(object, ...) {
+  stop_no_single_lik(object, "nobs")
+  nobs.jaba_fit(object)
+}
+
+# 沒有單一概似的貝氏結果：cut() 的後驗分兩階段，離散參數（gibbs =）的每個值各有一個模型
+stop_no_single_lik <- function(object, caller) {
+  if (inherits(object, "jaba_cut_bayes")) {
+    stop(caller, ": a cut() posterior has no single likelihood; compare the models of each stage", call. = FALSE)
+  }
+  if (length(object$models) > 0) {
+    stop(caller, ": with discrete parameters (`gibbs = `) every value has its own likelihood, and AIC and BIC do not ",
+      "hold for a discrete parameter; fix it as data and compare the fits, or compare its posterior probabilities",
+      call. = FALSE)
+  }
+  invisible()
 }
 
 #' Estimates of the outer parameters

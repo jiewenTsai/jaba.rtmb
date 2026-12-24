@@ -17,6 +17,16 @@ An integer.
 \description{
 The number of independent units of the likelihood: the smallest groups of
 latent variables that the data connect (persons in an IRT model, clusters
-in a random-intercept model; \code{\link[=jaba_casewise]{jaba_casewise()}}\verb{$units} lists them). Without
-latent variables it is the number of observed data nodes. \code{BIC()} uses it.
+in a random-intercept model; \code{\link[=jaba_casewise]{jaba_casewise()}}\verb{$units} lists them), counting
+only units with data. Observed rows that depend on no latent variable count
+one each, so without latent variables it is the number of observed data
+nodes (a model with two outcomes per person has two nodes per person).
+}
+\details{
+When a shared effect connects all data into one unit (random items, crossed
+effects), each latent variable is taken alone and the largest number of
+units is used: persons, in an IRT model with random items and more persons
+than items. When that is 1 too (a ridge prior on regression weights), it is
+the number of observed data nodes. \code{BIC()} uses this number; give \code{n} to
+\code{\link[=jaba_fit_indices]{jaba_fit_indices()}} to use another one.
 }

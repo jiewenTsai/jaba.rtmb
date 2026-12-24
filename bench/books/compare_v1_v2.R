@@ -1,6 +1,6 @@
 # 修正前（v1）與修正後的比較：每個例子的「對 RTMB ML 的最大差」與 -logLik 列的差
 suppressMessages(library(tidyverse))
-root <- "/home/jw/.claude/jobs/0338e0c6/tmp/books"
+root <- "~/.claude/jobs/0338e0c6/tmp/books"
 files <- list.files(root, pattern = "\\.csv$", recursive = TRUE)
 files <- files[!startsWith(files, "v1/") & !grepl("_sr|_q15|summary", files)]
 summarise_csv <- function(path) {

@@ -17,7 +17,9 @@
 #' assumes that the jaba model describes exactly these columns of `y`.
 #' SRMR is not computed (jaba does not form the model-implied moments).
 #'
-#' @param fit A `jaba_fit` from a model built with `bayes = FALSE`.
+#' @param fit A `jaba_fit`. With priors (`method = "map"`) only `logLik`, `npar`,
+#'   `AIC`, `BIC` and `aBIC` are given, at the posterior mode; `y` needs a fit
+#'   without priors.
 #' @param n Number of independent units for BIC and RMSEA. Defaults to
 #'   `nrow(y)` when `y` is given; otherwise it must be given for BIC.
 #' @param y Optional numeric matrix (or data frame) of the continuous
@@ -48,8 +50,13 @@
 jaba_fit_indices <- function(fit, n = NULL, y = NULL, x = NULL, sigma_hat = NULL,
                              scaling = NULL, robust = FALSE, cluster = NULL,
                              weights = NULL, q = NULL) {
-  ll <- as.numeric(logLik(fit))
-  k <- length(fit$par)
+  ll <- logLik(fit)
+  k <- attr(ll, "df")
+  ll <- as.numeric(ll)
+  if (!is.null(y) && isTRUE(fit$model$bayes)) {
+    stop("jaba_fit_indices: the chi-square compares maximized likelihoods, and this fit has priors; use ",
+      "method = \"ml\", or leave out `y` for AIC and BIC", call. = FALSE)
+  }
   if (!is.null(y) && all_discrete_data(fit$model)) {
     stop(paste0("jaba_fit_indices: the chi-square, CFI, TLI and RMSEA compare with a saturated multivariate normal ",
       "model, so they need continuous (normal) outcomes; this model's data are discrete. Leave out `y` for AIC and BIC"),

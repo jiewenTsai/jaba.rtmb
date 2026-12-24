@@ -1,9 +1,9 @@
 # Wang, Ryan & Faraway §5：Ohio 兒童喘鳴，二元反應加每名兒童的 iid 隨機截距
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 suppressMessages(library(dplyr))
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "inla_book/i05_ohio")
-out_csv <- "/home/jw/.claude/jobs/0338e0c6/tmp/books/inla_book/i05_ohio.csv"
+out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/inla_book/i05_ohio.csv"
 
 raw <- faraway::ohio
 dat <- list(y = raw$resp, age = raw$age, smoke = raw$smoke, child = raw$id + 1, N = nrow(raw),

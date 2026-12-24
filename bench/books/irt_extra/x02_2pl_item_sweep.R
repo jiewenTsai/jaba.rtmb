@@ -1,11 +1,11 @@
 # 2PL 題數掃描，用 jaba 重寫
 # RTMB 版：P(y_ij = 1) = logit⁻¹(a_j (θ_i − b_j))，θ_i ~ N(0, 1)；θ 用 SR（h = 0.1）對全 Laplace
 # 這裡：LSAT7 對 RTMB LE-MML 與 mirt；再重跑三組模擬資料（同 seed），比 −ll
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 library(tidyverse)
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "irt_extra/x02_2pl_item_sweep")
-out_dir <- "/home/jw/.claude/jobs/0338e0c6/tmp/books/irt_extra"
+out_dir <- "~/.claude/jobs/0338e0c6/tmp/books/irt_extra"
 
 # BUGS 模式（quickstart 的 2PL）
 code <- quote({

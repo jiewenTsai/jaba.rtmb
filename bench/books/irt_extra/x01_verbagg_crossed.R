@@ -1,11 +1,11 @@
 # VerbAgg：人 × 題交叉的 Rasch（LLTM + 隨機題目殘差 + 性別 DIF），用 jaba 重寫
 # RTMB 版：logit P = x_i'β + γ g_p + σ_θ z_p − b_i + δ_i g_p
 #   z_p（SR）、b_i、δ_i（Laplace）；外層 β（5）、γ、log σ_θ、log σ_b、log σ_DIF
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 library(tidyverse)
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "irt_extra/x01_verbagg_crossed")
-out_dir <- "/home/jw/.claude/jobs/0338e0c6/tmp/books/irt_extra"
+out_dir <- "~/.claude/jobs/0338e0c6/tmp/books/irt_extra"
 
 # 資料：和 load_verbagg() 一樣
 raw <- lme4::VerbAgg

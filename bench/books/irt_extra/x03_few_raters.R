@@ -1,11 +1,11 @@
 # 評分者人數少的多面向序位模式（sirt::data.ratings1），用 jaba 重寫
 # RTMB 版：logit Pr(Y ≤ k) = c_k − φ，φ = σ_θ z_p − β_i − σ_rater v_r
 #   z_p（SR）、v_r（Laplace）；外層 c1、log dc（2）、β（4）、log σ_θ、log σ_rater
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 library(tidyverse)
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "irt_extra/x03_few_raters")
-out_dir <- "/home/jw/.claude/jobs/0338e0c6/tmp/books/irt_extra"
+out_dir <- "~/.claude/jobs/0338e0c6/tmp/books/irt_extra"
 
 build_dat <- function(long) {
   person <- as.integer(factor(long$person))

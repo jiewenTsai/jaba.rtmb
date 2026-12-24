@@ -124,8 +124,9 @@ jaba_lca_summary <- function(fit) {
   }, numeric(1))
   occ <- (avepp / pmax(1 - avepp, 1e-12)) / pmax(post_prop / pmax(1 - post_prop, 1e-12), 1e-12)
   entropy <- 1 - (-sum(P * log(pmax(P, 1e-300)))) / (n * log(K))
-  ll <- as.numeric(logLik(fit))
-  k_par <- length(fit$par)
+  ll <- logLik(fit)
+  k_par <- attr(ll, "df")
+  ll <- as.numeric(ll)
   ic <- c(
     logLik = ll,
     npar = k_par,
@@ -188,6 +189,10 @@ print.jaba_lca_summary <- function(x, ...) {
 jaba_blrt <- function(fit_k0, fit_k1, refit_k0, refit_k1, B = 50L, seed = 1L, cores = 1L) {
   if (!inherits(fit_k0, "jaba_fit") || !inherits(fit_k1, "jaba_fit")) {
     stop("jaba_blrt: `fit_k0` and `fit_k1` must be jaba_fit objects", call. = FALSE)
+  }
+  if (isTRUE(fit_k0$model$bayes) || isTRUE(fit_k1$model$bayes)) {
+    stop("jaba_blrt: a fit with priors does not maximize the likelihood, so the test does not apply; compare AIC() or ",
+      "BIC(), or fit with method = \"ml\"", call. = FALSE)
   }
   B <- as.integer(B)
   cores <- max(1L, as.integer(cores))
