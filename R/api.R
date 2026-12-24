@@ -261,6 +261,21 @@ refreeze_adaptive <- function(model, par) {
 #'   aghq object (`$quad`), the log evidence (`$log_ml`) and the checks
 #'   (`$checks`). Use `jaba_draws()` and `jaba_moment()` on it, and
 #'   [jaba_latent()] for the posterior of the latent variables.
+#' @examples
+#' # A random-intercept model: 20 groups of 6 observations
+#' set.seed(1)
+#' g <- rep(1:20, each = 6)
+#' d <- list(y = 1 + rnorm(20)[g] + rnorm(120), g = g, G = 20)
+#' m <- jaba_model({
+#'   mu ~ normal(0, 10)
+#'   tau ~ half_normal(2)
+#'   sigma ~ half_normal(2)
+#'   u ~ normal(0, tau, dim = G) |> laplace()
+#'   y ~ normal(mu + u[g], sigma, observed = TRUE)
+#' })
+#' fit <- jaba_elgm(m, d)
+#' fit
+#' jaba_latent(fit, max_draws = 50)[1:3, ]    # posterior of the group effects
 #' @export
 jaba_elgm <- function(model, data = NULL, ..., k = NULL, grid = c("product", "sparse"), start = NULL,
                       control = list(), max_points = 1e5, quantiles = c("skew", "marginal", "sir"),
@@ -422,6 +437,22 @@ orig_scale_summary <- function(x) {
 #'   scale of `model$obj$par`) and a summary with effective sample sizes. For
 #'   `"gibbs"` also the posterior frequencies of the discrete values
 #'   (`$discrete`); for `"stan"` the stanfit (`$stanfit`).
+#' @examples
+#' # A random-intercept model: 20 groups of 6 observations
+#' set.seed(1)
+#' g <- rep(1:20, each = 6)
+#' d <- list(y = 1 + rnorm(20)[g] + rnorm(120), g = g, G = 20)
+#' m <- jaba_model({
+#'   mu ~ normal(0, 10)
+#'   tau ~ half_normal(2)
+#'   sigma ~ half_normal(2)
+#'   u ~ normal(0, tau, dim = G) |> laplace()
+#'   y ~ normal(mu + u[g], sigma, observed = TRUE)
+#' })
+#' \donttest{
+#' fit <- jaba_mcmc(m, d, iter = 8000, warmup = 1000, chains = 2, seed = 1)
+#' fit
+#' }
 #' @export
 jaba_mcmc <- function(model, data = NULL, ..., method = c("mh", "stan", "gibbs"), iter = NULL, warmup = NULL,
                       thin = 1, seed = 1, gibbs = NULL, chains = 4, laplace = FALSE, start = NULL, control = list(),

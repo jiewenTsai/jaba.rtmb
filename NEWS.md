@@ -7,6 +7,7 @@
 - `jaba_ml()` also finds mixtures where only some classes have the same parameters (two of three, say). It then tries
   random starting points, or warns when the starting values are yours. Classes that the model cannot tell apart by
   design, as with some Q matrices of a DINA model, are not reported.
+- `?jaba`, `?jaba_ml`, `?jaba_elgm` and `?jaba_mcmc` have examples.
 - `jaba_elgm(control = list(backend = "anvl", laplace_is = 400))` works. RTMB computes the correction, anvl the rest.
 - `?jaba_elgm` says that the interval of a standard deviation near zero is too narrow, with the coverage found by
   simulation-based calibration (`bench/sbc`). The same study found no miscalibration in `jaba_mcmc(method = "mh")`.

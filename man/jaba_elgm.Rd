@@ -183,3 +183,19 @@ The summary is on the scale of \code{model$obj$par}: \code{log_par} variables ap
 as \code{log(v)}; \verb{$summary_orig} (also printed) gives them on the original
 scale, with the posterior mean and SD of \code{v} itself. \verb{$log_ml} is the log evidence log p(y), priors included.
 }
+\examples{
+# A random-intercept model: 20 groups of 6 observations
+set.seed(1)
+g <- rep(1:20, each = 6)
+d <- list(y = 1 + rnorm(20)[g] + rnorm(120), g = g, G = 20)
+m <- jaba_model({
+  mu ~ normal(0, 10)
+  tau ~ half_normal(2)
+  sigma ~ half_normal(2)
+  u ~ normal(0, tau, dim = G) |> laplace()
+  y ~ normal(mu + u[g], sigma, observed = TRUE)
+})
+fit <- jaba_elgm(m, d)
+fit
+jaba_latent(fit, max_draws = 50)[1:3, ]    # posterior of the group effects
+}

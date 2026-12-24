@@ -97,6 +97,22 @@ jaba_register <- function(dist = list(), fun = list()) {
 #'   or `jaba_bayes`).
 #' @rawNamespace import(jaba.ir, except = c(jaba))
 #' @export jaba_model
+#' @examples
+#' # A random-intercept model: 20 groups of 6 observations
+#' set.seed(1)
+#' g <- rep(1:20, each = 6)
+#' d <- list(y = 1 + rnorm(20)[g] + rnorm(120), g = g, G = 20)
+#' m <- jaba_model({
+#'   mu ~ normal(0, 10)
+#'   tau ~ half_normal(2)
+#'   sigma ~ half_normal(2)
+#'   u ~ normal(0, tau, dim = G) |> laplace()
+#'   y ~ normal(mu + u[g], sigma, observed = TRUE)
+#' })
+#' model <- jaba(m, data = d)
+#' model                               # which method integrates which variable
+#' fit <- jaba(m, data = d, method = "ml")
+#' summary(fit)
 #' @export
 jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL, bayes = FALSE,
                  silent = TRUE, method = NULL, ...) {
@@ -599,6 +615,21 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
 #' Hamiltonian Monte Carlo using an adjoint-differentiated Laplace
 #' approximation: Bayesian inference for latent Gaussian models and beyond.
 #' arXiv:2004.12550.
+#' @examples
+#' # A random-intercept model: 20 groups of 6 observations
+#' set.seed(1)
+#' g <- rep(1:20, each = 6)
+#' d <- list(y = 1 + rnorm(20)[g] + rnorm(120), g = g, G = 20)
+#' m <- jaba_model({
+#'   mu ~ normal(0, 10)
+#'   tau ~ half_normal(2)
+#'   sigma ~ half_normal(2)
+#'   u ~ normal(0, tau, dim = G) |> laplace()
+#'   y ~ normal(mu + u[g], sigma, observed = TRUE)
+#' })
+#' fit <- jaba_ml(m, d)
+#' summary(fit)
+#' logLik(fit)
 #' @export
 jaba_ml <- function(model, data = NULL, ..., start = NULL, control = list(), check_grid = NULL, weights = NULL,
                     n_starts = 1) {

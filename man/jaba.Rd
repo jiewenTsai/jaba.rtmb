@@ -100,3 +100,20 @@ values.
 \code{jaba()} does not read BUGS code (JAGS, WinBUGS, nimble). The jabaBugs
 package does: \url{https://github.com/jiewenTsai/jabaBugs}.
 }
+\examples{
+# A random-intercept model: 20 groups of 6 observations
+set.seed(1)
+g <- rep(1:20, each = 6)
+d <- list(y = 1 + rnorm(20)[g] + rnorm(120), g = g, G = 20)
+m <- jaba_model({
+  mu ~ normal(0, 10)
+  tau ~ half_normal(2)
+  sigma ~ half_normal(2)
+  u ~ normal(0, tau, dim = G) |> laplace()
+  y ~ normal(mu + u[g], sigma, observed = TRUE)
+})
+model <- jaba(m, data = d)
+model                               # which method integrates which variable
+fit <- jaba(m, data = d, method = "ml")
+summary(fit)
+}
