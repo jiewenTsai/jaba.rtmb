@@ -9,14 +9,18 @@
 # 平台的判準：連續兩次加倍，Δ 的變化都小於 5% 或小於該次的抽樣雜訊兩倍（取大者）。
 # doc2 原本只寫 5%，但 Δ_w 本身的相對雜訊約 1 / sqrt(2 (n − 1))，組數 20 時是 16%：
 # 固定 5% 幾乎永遠過不了，雜訊項讓判準在組數少時也有意義。
-# 掃不到平台（鏈比自相關長度短）時用最大的 w，plateau = FALSE：這時報出的 MCSE 偏小。
+# 掃不到平台時（plateau = FALSE）Δ 還在升。w 遠大於自相關長度時 Δ²_w ≈ Δ²_∞ (1 − c / w)，所以用最後兩點外插：
+# Δ²_∞ ≈ 2 Δ²_w − Δ²_{w/2}（Vats & Flegal, 2022, lugsail 的形式）。
+# 鏈夠不夠長另外看 short = 2 τ_int / w_最大：組長要比自相關長度大得多，外插才對。AR(1) 模擬（4 條鏈，
+# 每條 1000 到 10000 個）：short < 0.4 時 MCSE 平均是真值的 0.94 倍以上，每條鏈的有效樣本少於約 60 時幾乎都超過 0.4。
+# 沒到平台不代表不能用：τ_int = 4.5、每條 1000 個時 89% 掃不到平台，MCSE 卻只小 3%。警告只看 short。
 
-# 一條鏈、一個參數：回傳 list(mcse, w, tau, plateau)
+# 一條鏈、一個參數：回傳 list(mcse, w, tau, plateau, short)
 binning_one <- function(x, min_batches = 20, rel_tol = 0.05) {
   x <- x[is.finite(x)]
   n_x <- length(x)
   if (n_x < 2 * min_batches || stats::var(x) == 0) {
-    return(list(mcse = NA_real_, w = NA_integer_, tau = NA_real_, plateau = FALSE))
+    return(list(mcse = NA_real_, w = NA_integer_, tau = NA_real_, plateau = FALSE, short = NA_real_))
   }
   ws <- 2^(0:floor(log2(n_x / min_batches)))
   delta <- vapply(ws, \(w) {
@@ -37,8 +41,9 @@ binning_one <- function(x, min_batches = 20, rel_tol = 0.05) {
   plateau <- !is.na(pick)
   if (!plateau) pick <- length(ws)
   # 平台上取三個 Δ 的最大值（保守）
-  m <- if (plateau) max(delta[(pick - 2):pick]) else delta[pick]
-  list(mcse = m, w = as.integer(ws[pick]), tau = (m / delta[1])^2 / 2, plateau = plateau)
+  m <- if (plateau) max(delta[(pick - 2):pick]) else sqrt(max(delta[pick]^2, 2 * delta[pick]^2 - delta[pick - 1]^2))
+  tau <- (m / delta[1])^2 / 2
+  list(mcse = m, w = as.integer(ws[pick]), tau = tau, plateau = plateau, short = 2 * tau / ws[length(ws)])
 }
 
 # 刪一組 jackknife 的標準誤：非線性的量（分位數、SD）不能直接分箱（doc1 §6.3(3)、G 筆記附錄 D）。
@@ -74,7 +79,8 @@ mcse_table <- function(draws, chain = NULL) {
       mcse_q975 = jackknife_se(x, batch, \(v) stats::quantile(v, 0.975, names = FALSE)),
       tau = mean(vapply(per, `[[`, numeric(1), "tau")),
       batch = w,
-      plateau = all(vapply(per, `[[`, logical(1), "plateau")))
+      plateau = all(vapply(per, `[[`, logical(1), "plateau")),
+      short = mean(vapply(per, `[[`, numeric(1), "short")))
   })
   out <- do.call(rbind, rows)
   out <- cbind(par = colnames(draws), out)
@@ -104,13 +110,16 @@ lp_check <- function(lp, chain = NULL, lp_mode = NA_real_, d = NA_integer_) {
   list(z = unname(z), gap = lp_mode - mean(lp[is.finite(lp)]), gap_ref = d / 2)
 }
 
-# jaba_mcmc() 結束時的提醒（E22、E23）：掃不到平台（MCSE 偏小），或熱化不夠（|z| > 3）
+# jaba_mcmc() 結束時的提醒（E22、E23）：鏈比自相關長度短（MCSE 偏小），或熱化不夠（|z| > 3）
 mcmc_warnings <- function(out) {
   mt <- attr(out$summary, "mcse")
-  if (!is.null(mt) && any(!mt$plateau)) {
-    warning(sprintf(paste0("jaba_mcmc: the batch-means error did not level off for %s, so the chains are shorter ",
-      "than the autocorrelation and the MCSE is too small; run more iterations (iter =)"),
-      paste(mt$par[!mt$plateau], collapse = ", ")), call. = FALSE)
+  short <- if (is.null(mt)) FALSE else mt$short > 0.4
+  if (any(short, na.rm = TRUE)) {
+    bad <- which(short)
+    n_chain <- if (is.null(out$chain)) nrow(out$draws) else min(table(out$chain))
+    warning(sprintf(paste0("jaba_mcmc: the chains are short for their autocorrelation in %s (about %d effective draws ",
+      "per chain; at least 100 are advisable), so the MCSE may be too small; run more iterations (iter =)"),
+      paste(mt$par[bad], collapse = ", "), round(min(n_chain / (2 * mt$tau[bad])))), call. = FALSE)
   }
   z <- out$lp_check$z
   if (any(abs(z) > 3, na.rm = TRUE)) {

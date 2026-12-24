@@ -53,10 +53,11 @@ model's starting values); the others perturb it at random (a fixed seed,
 so the result is reproducible). The fit with the smallest -logLik is
 returned, with all runs in \verb{$starts}. The default starting values of a
 mixture give every class the same parameters, often a saddle point where
-the optimizer stops at the one-class solution. When that happens and you
+the optimizer stops at the one-class solution, or at one where some of the
+classes coincide. When that happens and you
 gave neither \code{start} nor \code{inits}, four perturbed starts are tried
 (with a message) as if \code{n_starts = 5}. Starting values you give are used as they
-are, with a warning when the classes stay identical. A larger \code{n_starts}
+are, with a warning when classes stay identical. A larger \code{n_starts}
 is still advisable: mixtures often have several local maxima.}
 }
 \value{

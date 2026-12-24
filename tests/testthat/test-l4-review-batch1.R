@@ -197,3 +197,54 @@ test_that("a Laplace SE survives data on a tiny scale, and one adaptive point me
   f_lap <- jaba_ml(code_b, dat_b, latent = list(random = "u"))
   expect_equal(f1$nll, f_lap$nll, tolerance = 1e-8)
 })
+
+test_that("classes that coincide are found, except when the model cannot tell them apart by design", {
+  mix <- quote({
+    for (i in 1:N) {
+      z[i] ~ dcat(pr[1:C])
+      for (j in 1:J) {
+        y[i, j] ~ dbern(p[z[i], j])
+      }
+    }
+    pr[1:C] ~ ddirch(alpha[1:C])
+    for (k in 1:C) {
+      for (j in 1:J) {
+        p[k, j] ~ dunif(0, 1)
+      }
+    }
+  })
+  set.seed(1)
+  p_true <- rbind(rep(0.15, 6), rep(c(0.85, 0.2), each = 3), rep(0.85, 6))
+  y <- matrix(rbinom(2400, 1, p_true[sample(3, 400, TRUE), ]), 400, 6)
+  dat <- \(n_class) list(y = y, N = 400, J = 6, C = n_class, alpha = rep(1, n_class))
+  two <- suppressMessages(jaba_ml(mix, dat(2), n_starts = 5))
+  est <- coef(two)
+  p2 <- matrix(est[grep("^p\\[", names(est))], 2, 6)
+  p2[] <- pmin(pmax(p2, 1e-3), 1 - 1e-3)
+  w <- colMeans(post_class(two))
+  # the two-class solution with one class split in two equal ones: the gradient is 0 there
+  expect_warning(split <- jaba_ml(mix, dat(3), inits = list(p = p2[c(1, 1, 2), ], pr = c(w[1] / 2, w[1] / 2, w[2]))),
+    "classes 1 and 2 have the same parameters")
+  expect_equal(split$nll, two$nll, tolerance = 1e-6)
+  expect_no_warning(three <- suppressMessages(jaba_ml(mix, dat(3))))
+  expect_lt(three$nll, split$nll - 10)
+
+  # items that need the first attribute only: profiles that differ in the second one are equal by design
+  e_mat <- matrix(rep(c(0, 1, 0, 1), 6), 4, 6)
+  y <- matrix(rbinom(2400, 1, 0.2 + 0.6 * e_mat[sample(4, 400, TRUE), ]), 400, 6)
+  dina <- quote({
+    for (i in 1:N) {
+      z[i] ~ dcat(pr[1:4])
+      for (j in 1:J) {
+        y[i, j] ~ dbern(g[j] + s[j] * e_mat[z[i], j])
+      }
+    }
+    pr[1:4] ~ ddirch(alpha[1:4])
+    for (j in 1:J) {
+      g[j] ~ dunif(0, 0.5)
+      s[j] ~ dunif(0, 0.5)
+    }
+  })
+  fit <- suppressWarnings(jaba_ml(dina, list(y = y, N = 400, J = 6, e_mat = e_mat, alpha = rep(1, 4))))
+  expect_length(jaba.rtmb:::identical_classes(fit)$groups, 0)
+})

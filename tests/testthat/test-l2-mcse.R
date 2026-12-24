@@ -24,6 +24,27 @@ test_that("binning finds tau_int of an AR(1) chain and of an iid chain", {
   # 鏈比自相關長度短：掃不到平台
   short <- binning_one(ar1_chain(400, 0.995))
   expect_false(short$plateau)
+  expect_gt(short$short, 0.4)
+})
+
+test_that("the short-chain warning follows the effective draws, not the plateau", {
+  warned <- function(rho, n) {
+    draws <- cbind(a = c(replicate(4, ar1_chain(n, rho))))
+    mt <- mcse_table(draws, rep(1:4, each = n))
+    w <- capture_warnings(mcmc_warnings(list(draws = draws, chain = rep(1:4, each = n),
+      summary = structure(list(), mcse = mt), lp_check = list(z = 0))))
+    c(warn = length(w) > 0, plateau = mt$plateau, ratio = mt$mcse / sqrt((1 + rho) / (1 - rho) / (4 * n)))
+  }
+  set.seed(14)
+  # 111 effective draws per chain: hardly ever a plateau, but the MCSE is within a few percent and nothing is said
+  ok <- replicate(40, warned(0.8, 1000))
+  expect_lt(mean(ok["plateau", ]), 0.5)
+  expect_equal(sum(ok["warn", ]), 0)
+  expect_lt(abs(mean(ok["ratio", ]) - 1), 0.06)
+  # 5 effective draws per chain: the MCSE is far too small and every run says so
+  bad <- replicate(40, warned(0.99, 1000))
+  expect_equal(mean(bad["warn", ]), 1)
+  expect_lt(mean(bad["ratio", ]), 0.6)
 })
 
 test_that("mcse_table() pools chains and gives jackknife SEs for SD and quantiles", {
