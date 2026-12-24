@@ -61,9 +61,16 @@ twopl <- jaba_model({
   y ~ bernoulli(logit = exp(log_a[item]) * (theta[person] - b[item]), observed = TRUE)
 })
 
-fit <- jaba(twopl, data = lsat7, method = "ml")
-fit            # -logLik 2658.806 (mirt: 2658.805), theta by adaptive quadrature with 10 points
-summary(fit)   # estimates and standard errors
+fit <- jaba(twopl, data = lsat7, method = "bayes")
+fit            # posterior means, SDs and quantiles of log_a and b; theta by adaptive quadrature with 10 points
+```
+
+`method = "map"` gives the mode of the same posterior, in under a second. `method = "ml"` gives maximum likelihood without the priors:
+
+```r
+fit_ml <- jaba(twopl, data = lsat7, method = "ml")
+fit_ml            # -logLik 2658.806 (mirt: 2658.805)
+summary(fit_ml)   # estimates and standard errors
 ```
 
 ## Writing a model
@@ -81,7 +88,7 @@ The statements are vectorized, in the style of PyMC and Stan. There are no `for`
 | `\|> grid(nodes = )` | A fixed grid, summed directly (sequential reduction) |
 | `\|> laplace()` | Laplace approximation |
 | `\|> enumerate()` | Exact sum over the values of a discrete unknown (latent classes, attribute profiles) |
-| `\|> vi(q = )` | Gaussian variational approximation |
+| `\|> variational(q = )` or `\|> vi(q = )` | Gaussian variational approximation |
 | `\|> cut(se = )` | Estimated from the measurement module only, then fixed (see below) |
 | `\|> fix(values)` | Some elements fixed at given values (`NA` leaves an element free) |
 
@@ -95,12 +102,13 @@ Links that overflow in double precision (`logit`, `probit`, `exp`, softmax) are 
 
 | `method` | Outer layer |
 |---|---|
+| `"bayes"` | The posterior by ELGM: adaptive Gauss–Hermite quadrature over the outer parameters (`jaba_elgm()`, `k = ` points per dimension, sparse grids for many parameters) |
+| `"mcmc"`, `"stan"` | The posterior by Metropolis–Hastings or by NUTS through tmbstan (`jaba_mcmc()`) |
+| `"map"` | The mode of the posterior (empirical Bayes), on the scale that `coef()` shows |
 | `"ml"` | Maximum likelihood (`jaba_ml()`) |
-| `"bayes"` | ELGM: adaptive Gauss–Hermite quadrature over the outer parameters (`jaba_elgm()`, `k = ` points per dimension, sparse grids for many parameters) |
-| `"mcmc"`, `"stan"` | Metropolis–Hastings or NUTS through tmbstan (`jaba_mcmc()`) |
-| `"vi"` | Gaussian variational approximation (`jaba_vi()`) |
+| `"vi"` or `"variational"` | Gaussian variational approximation of the latent variables, maximum likelihood for the outer parameters (`jaba_vi()`) |
 
-Without `method`, `jaba()` returns the model, and `jaba_ml()`, `jaba_elgm()` or `jaba_mcmc()` fits it. `inits =` gives starting values, `control =` engine settings.
+Without `method`, `jaba()` returns the Bayesian model, and `jaba_elgm()`, `jaba_mcmc()` or `jaba_ml()` fits it. `jaba_ml()` leaves the priors out. `inits =` gives starting values, `control =` engine settings.
 
 Results: `print()`, `summary()` (with `scale = "original"`), `coef()`, `vcov()`, `logLik()`, `anova()`, `AIC()`, `BIC()`, `jaba_values()`, `jaba_delta()` and `jaba_wald()` (delta-method SEs and Wald tests of functions of the estimates), `jaba_fit_indices()`, `jaba_casewise()` (per-unit log-likelihoods, scores, EAPs and posterior SDs), `jaba_ipcr()`, `post_class()`, `jaba_rotate()`, `fitted()`, `residuals()`, `predict()` and `simulate()`. For Bayesian fits: `jaba_draws()`, `jaba_moment()` and the log marginal likelihood.
 

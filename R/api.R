@@ -11,7 +11,7 @@ model_or_build <- function(model, data, args, caller, bayes = FALSE) {
     return(model)
   }
   if (is.null(data)) data <- list()
-  if (bayes) args$bayes <- TRUE
+  if (bayes) args$bayes <- TRUE else if (is.null(args$bayes)) args$bayes <- FALSE
   do.call(jaba, c(list(code = model, data = data), args), quote = TRUE)
 }
 
@@ -39,7 +39,10 @@ check_outer_start <- function(model, start, caller) {
 # 需要先驗的估計器：模式不是 bayes = TRUE 時，用同樣的設定重建
 as_bayes <- function(model, caller) {
   if (!inherits(model, "jaba_model")) stop(caller, ": `model` must come from jaba()", call. = FALSE)
-  if (isTRUE(model$bayes)) return(model)
+  if (isTRUE(model$bayes)) {
+    model$bayes_default <- NULL
+    return(model)
+  }
   if (identical(model$source$type, "rtmb")) {
     stop(caller, ": this jaba_rtmb() model has no priors; give a function that adds them and bayes = TRUE",
       call. = FALSE)
@@ -51,6 +54,15 @@ as_bayes <- function(model, caller) {
   message(caller, ": rebuilding the model with bayes = TRUE (adds the priors of `fixed`); to avoid this, ",
     "build it once with jaba(..., bayes = TRUE)")
   do.call(jaba_build_code, c(model$input, list(bayes = TRUE)), quote = TRUE)
+}
+
+# 最大概似的估計器：先驗是 jaba() 預設加的時候，用同樣的設定重建成沒有先驗的。使用者自己寫 bayes = TRUE 時
+# 照他的意思，給的是後驗眾數
+as_ml <- function(model, caller) {
+  if (!inherits(model, "jaba_model") || !isTRUE(model$bayes_default)) return(model)
+  message(caller, ": rebuilding the model without the priors of the outer parameters; to avoid this, ",
+    "build it once with jaba(..., bayes = FALSE)")
+  do.call(jaba_build_code, c(model$input, list(bayes = FALSE)), quote = TRUE)
 }
 
 # 貝氏外層的目標函數：sr_adaptive 的模式先找後驗眾數（逐輪更新求積中心），model$obj 是格點固定在眾數的

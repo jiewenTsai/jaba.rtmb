@@ -1,5 +1,9 @@
 # jaba.rtmb 0.9.3 (development)
 
+- `jaba()` builds a Bayesian model by default (`bayes = TRUE`; it was `FALSE`). `method = "ml"`, `jaba_ml()` and `jaba_vi()`
+  give the same results as before: they build the model without the priors of the outer parameters. Only code that
+  uses the objective of `jaba(model, data)` directly has to say `bayes = FALSE` for the likelihood.
+- `jaba(method = "map")` gives the posterior mode of the outer parameters, with the latent variables integrated out.
 - The `shash()` distribution works with RTMB 3.0, which no longer exports the density that it used.
 - `blavaan2bugs()` says that it needs the runjags package. Without runjags, blavaan writes no JAGS code.
 - `jaba_mcmc()` warns about short chains only when they are short: about 100 effective draws per chain or fewer, and it

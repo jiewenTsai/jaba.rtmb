@@ -297,7 +297,7 @@ test_that("anvl translator accepts simplex and pd transforms plus dmnorm/ddirch 
     u ~ normal(mu + w[1], sd_u, dim = N) |> laplace()
     y ~ poisson(log = u, observed = TRUE)
   })
-  bm <- jaba(m_simp, data = list(N = N, y = y))
+  bm <- jaba(m_simp, data = list(N = N, y = y), bayes = FALSE)
   prep <- anvl_schur_prepare(bm)
   expect_equal(prep$fixed_tr[["w"]], "simplex")
   expect_equal(prep$fixed_val_len[["w"]], 2L)
