@@ -27,9 +27,10 @@ jaba_register <- function(dist = list(), fun = list()) {
 #' Build a jaba model
 #'
 #' The first step of every analysis: `jaba()` builds the layered objective
-#' from a model written with [jaba_model()], and one of three estimators uses
-#' it: `jaba_ml()` (maximize the outer layer), `jaba_elgm()` (integrate the
-#' outer layer by quadrature) or `jaba_mcmc()` (sample the outer layer).
+#' from a model written with [jaba_model()], and an estimator uses it:
+#' `jaba_elgm()` (integrate the outer layer by quadrature), `jaba_mcmc()`
+#' (sample the outer layer) or `jaba_ml()` (maximize the outer layer). The
+#' model is Bayesian unless you ask for maximum likelihood.
 #'
 #' jaba reads the model into its own description, writes a vectorized RTMB
 #' objective, and tapes it with `RTMB::MakeADFun()`. Each unknown is placed in
@@ -75,20 +76,27 @@ jaba_register <- function(dist = list(), fun = list()) {
 #'   the others. `NULL` derives them from the prior support (positive priors
 #'   get a lower bound of 1e-8, a beta prior gets (1e-8, 1 - 1e-8), a uniform
 #'   prior gets its range). Under ML these bounds constrain the estimate.
-#' @param bayes If `TRUE`, the priors of the outer parameters and the
-#'   Jacobians of their transformations are added to the objective, so
+#' @param bayes If `TRUE` (default), the priors of the outer parameters and the
+#'   Jacobians of their transformations are part of the objective, so
 #'   `-obj$fn` is the log posterior (up to a constant) of the outer
-#'   parameters, with the latent variables integrated out. `jaba_elgm()` and
-#'   `jaba_mcmc()` need it and rebuild the model with `bayes = TRUE` when it
-#'   is `FALSE`. With `FALSE` (default) the objective is the negative log
-#'   likelihood.
+#'   parameters, with the latent variables integrated out. With `FALSE` the
+#'   objective is the negative log likelihood. `method = "ml"` and
+#'   `method = "vi"` set it to `FALSE`. [jaba_ml()] and [jaba_vi()] rebuild a
+#'   model that has its priors by default; when you write `bayes = TRUE`
+#'   yourself, they keep the priors and return the posterior mode.
 #' @param silent Passed to `MakeADFun()`.
 #' @param method Optional. Estimate right away instead of returning the
-#'   model: `"ml"` runs [jaba_ml()], `"bayes"` runs [jaba_elgm()], `"mcmc"` runs
-#'   [jaba_mcmc()] with Metropolis–Hastings, `"stan"` runs it with NUTS
-#'   (tmbstan) and `"vi"` runs [jaba_vi()]. With `"bayes"`, `"mcmc"` and
-#'   `"stan"` the model is built with `bayes = TRUE`. So
-#'   `jaba(model, dat, method = "bayes")` is one step.
+#'   model:
+#'   * `"bayes"` runs [jaba_elgm()], which integrates over the posterior of the
+#'     outer parameters;
+#'   * `"mcmc"` runs [jaba_mcmc()] with Metropolis-Hastings and `"stan"` with
+#'     NUTS (tmbstan);
+#'   * `"map"` gives the mode of that posterior, with the latent variables
+#'     integrated out (empirical Bayes). It is the mode on the scale that
+#'     `coef()` shows: a parameter reported as `log(x)` has its mode on the
+#'     log scale;
+#'   * `"ml"` runs [jaba_ml()];
+#'   * `"vi"` or `"variational"` runs [jaba_vi()].
 #' @param ... With `method`: settings for that estimator, such as `k` for
 #'   `"bayes"`, `iter` and `chains` for `"mcmc"`, or `q` for `"vi"`. For
 #'   `"vi"`, `vi_method = "draws"` selects fixed draws (the `method` argument
@@ -111,11 +119,15 @@ jaba_register <- function(dist = list(), fun = list()) {
 #' })
 #' model <- jaba(m, data = d)
 #' model                               # which method integrates which variable
-#' fit <- jaba(m, data = d, method = "ml")
+#' fit <- jaba(m, data = d, method = "map")   # the posterior mode, fast
 #' summary(fit)
+#' \donttest{
+#' jaba(m, data = d, method = "bayes")       # the posterior by quadrature
+#' }
 #' @export
-jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL, bayes = FALSE,
+jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL, bayes = TRUE,
                  silent = TRUE, method = NULL, ...) {
+  bayes_given <- !missing(bayes)
   if (!inherits(code, "jaba_dsl")) {
     # 測試與黃金值用的內部入口：BUGS 碼照舊交給 jaba_build_code()，引數照原本的位置與名稱對應
     if (isTRUE(getOption("jaba.rtmb.internal_bugs"))) {
@@ -142,8 +154,24 @@ jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL
       "sizes and constants in `data`"), paste0("`", bad, "`", collapse = ", "),
       if (length(bad) == 1) "is" else "are"), call. = FALSE)
   }
-  jaba_build_code(code, data = data, inits = inits, lower = lower, upper = upper, bayes = bayes,
+  # 預設是貝氏。"ml" 與 "vi" 對外層做最大概似，使用者自己寫 bayes = TRUE 時才加先驗（後驗眾數）
+  # 管線有 |> vi() 時 jaba_build_code() 自己選 "vi"
+  if (!bayes_given) {
+    way <- if (has_call(code$expr, c("vi", "variational"))) "vi" else if (!is.null(method)) match_method(method) else "none"
+    bayes <- !way %in% c("ml", "vi")
+  }
+  out <- jaba_build_code(code, data = data, inits = inits, lower = lower, upper = upper, bayes = bayes,
     silent = silent, method = method, ...)
+  # 記下先驗是預設加的：jaba_ml()、jaba_vi() 拿到這種模式時改建成沒有先驗的（as_ml()）
+  if (!bayes_given && inherits(out, "jaba_model")) out$bayes_default <- TRUE
+  out
+}
+
+# 式子裡有沒有呼叫這些函數（同名的變數不算）
+has_call <- function(e, fns) {
+  if (!is.call(e)) return(FALSE)
+  if (is.name(e[[1]]) && as.character(e[[1]]) %in% fns) return(TRUE)
+  any(vapply(as.list(e), \(z) !missing(z) && has_call(z, fns), logical(1)))
 }
 
 # 內部建模函數：jaba() 的完整引數。內嵌語法翻成標準形式的式子後也走這裡；BUGS 碼（quote({ ... })、
@@ -165,7 +193,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
   }
   if (!is.null(method)) {
     method <- match_method(method)
-    if (method %in% c("bayes", "mcmc", "stan")) bayes <- TRUE
+    if (method %in% c("map", "bayes", "mcmc", "stan")) bayes <- TRUE
   }
   # 原始輸入留著：jaba_elgm()、jaba_mcmc() 需要 bayes = TRUE 時，照同樣的設定重建
   input <- list(code = code, data = data, constants = constants, inits = inits, fixed = fixed, random = random,
@@ -426,13 +454,13 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
   run_method(model, method, est_args)
 }
 
-# jaba(method = ) 的名稱：ml、bayes（= elgm）、mcmc（= MH）、stan（= NUTS）、vi / variational（變分近似）
+# jaba(method = ) 的名稱：map（外層的後驗眾數）、ml、bayes（= elgm）、mcmc（= MH）、stan（= NUTS）、vi / variational（變分近似）
 match_method <- function(method) {
-  ok <- c("ml", "bayes", "elgm", "mcmc", "mh", "stan", "vi", "variational")
+  ok <- c("bayes", "map", "ml", "elgm", "mcmc", "mh", "stan", "vi", "variational")
   if (!is.character(method) || length(method) != 1 || !method %in% ok) {
-    stop("jaba.rtmb: `method` must be one of \"ml\", \"bayes\", \"mcmc\", \"stan\", \"variational\" or \"vi\"", call. = FALSE)
+    stop("jaba.rtmb: `method` must be one of \"bayes\", \"map\", \"ml\", \"mcmc\", \"stan\", \"variational\" or \"vi\"", call. = FALSE)
   }
-  c(ml = "ml", bayes = "bayes", elgm = "bayes", mcmc = "mcmc", mh = "mcmc", stan = "stan", vi = "vi", variational = "vi")[[method]]
+  c(ml = "ml", map = "map", bayes = "bayes", elgm = "bayes", mcmc = "mcmc", mh = "mcmc", stan = "stan", vi = "vi", variational = "vi")[[method]]
 }
 
 run_method <- function(model, method, args) {
@@ -443,6 +471,7 @@ run_method <- function(model, method, args) {
   }
   fn <- switch(method,
     ml = jaba_ml,
+    map = jaba_ml,
     bayes = jaba_elgm,
     mcmc = function(model, ...) jaba_mcmc(model, method = "mh", ...),
     stan = function(model, ...) jaba_mcmc(model, method = "stan", ...),
@@ -633,7 +662,7 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
 #' @export
 jaba_ml <- function(model, data = NULL, ..., start = NULL, control = list(), check_grid = NULL, weights = NULL,
                     n_starts = 1) {
-  model <- model_or_build(model, data, list(...), "jaba_ml")
+  model <- as_ml(model_or_build(model, data, list(...), "jaba_ml"), "jaba_ml")
   if (!is.null(start)) {
     n_par <- length(model$obj$par)
     if (!is.numeric(start) || length(start) != n_par) {

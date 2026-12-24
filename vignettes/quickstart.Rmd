@@ -16,6 +16,8 @@ has_mirt <- requireNamespace("mirt", quietly = TRUE)
 
 Write the model with `jaba_model({ ... })`, then fit it with one call to `jaba()`. The latent variables (abilities, random effects, latent classes) are integrated out of the likelihood. They are not sampled.
 
+jaba.rtmb is Bayesian by default: `jaba(model, data)` builds the posterior, and `method = "bayes"` computes it (section 4). Sections 1 to 3 use `method = "ml"`, because maximum likelihood can be checked against `lm()`, lme4 and mirt.
+
 The statements are vectorized, in the style of PyMC and Stan. There are no `for` loops, and the order of the statements does not matter. The data are in long format, one row per observation.
 
 Every chunk in this vignette runs when the package is checked. The examples in sections 2 to 4 use data from lme4 and mirt.
@@ -331,6 +333,7 @@ ML gives each parameter one best value and an SE. Bayesian fitting gives each pa
 | `"bayes"` (`jaba_elgm()`) | Quadrature: points placed around the posterior mode, no sampling |
 | `"mcmc"` (`jaba_mcmc()`) | Sampling: 4 chains of random-walk Metropolis over the parameters |
 | `"stan"` | NUTS through tmbstan |
+| `"map"` | The mode of the posterior only: fast, for a first look |
 
 ELGM is the name of the method (extended latent Gaussian model, Stringer et al. 2023). The output title reads `ELGM, AGHQ (k = 3)`, AGHQ being how the points are placed. The latent variables stay integrated out. Settings of the estimator follow `method`, for example `jaba(model, data = dat, method = "mcmc", iter = 20000)`.
 
@@ -360,13 +363,13 @@ fit_s <- jaba(sleep_ri, data = sleep, method = "stan")   # needs tmbstan
 
 ### One model, several fits
 
-Every `jaba(model, data = , method = )` builds the model again. Without `method`, `jaba()` builds it once and does not fit:
+Every `jaba(model, data = , method = )` builds the model again. Without `method`, `jaba()` builds the Bayesian model once and does not fit:
 
 ```{r several, eval = has_lme4}
 mod <- jaba(sleep_ri, data = sleep)
 mod
-fit_ml <- jaba_ml(mod)
-fit_b2 <- jaba_elgm(mod)   # rebuilds once with the priors added, and says so
+fit_b2 <- jaba_elgm(mod)
+fit_ml <- jaba_ml(mod)   # rebuilds once without the priors, and says so
 ```
 
 ## 5. Choosing the integration method

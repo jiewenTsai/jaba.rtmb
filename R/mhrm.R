@@ -55,6 +55,7 @@ jaba_mhrm <- function(model, start = NULL, n_burn = 80L, n_stage2 = 60L, n_iter 
   if (!inherits(model, "jaba_model")) {
     stop("jaba_mhrm: needs a jaba_model from jaba()", call. = FALSE)
   }
+  model <- as_ml(model, "jaba_mhrm")
   lay <- model$layers
   latent <- c(lay$random, lay$sr)
   if (length(latent) == 0L) {

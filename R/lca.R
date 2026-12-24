@@ -26,6 +26,7 @@ jaba_lca <- function(model, starts = c(20L, 4L), init_iter = 20L, start = NULL,
   if (!inherits(model, "jaba_model")) {
     stop("jaba_lca: needs a jaba_model from jaba()", call. = FALSE)
   }
+  model <- as_ml(model, "jaba_lca")
   starts <- as.integer(starts)
   if (length(starts) == 1L) starts <- c(starts, max(2L, min(4L, starts)))
   if (length(starts) != 2L || any(is.na(starts)) || starts[1L] < 1L || starts[2L] < 1L) {

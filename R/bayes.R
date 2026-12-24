@@ -216,7 +216,8 @@ jaba_aghq <- function(model, k = 3, grid = c("product", "sparse"), start = NULL,
       stop(sprintf("jaba_elgm: the sparse grid of level %d in %d dimensions has up to %.0f points, more than max_points",
         k, d, n_sparse))
     }
-    basegrid <- mvQuad::createNIGrid(d, rule, k, "sparse")
+    # data.table 每次合併都印一則和使用者無關的訊息
+    basegrid <- suppressMessages(mvQuad::createNIGrid(d, rule, k, "sparse"))
   } else if (k^d > max_points) {
     stop(sprintf("jaba_elgm: k^d = %d^%d grid points is more than max_points; use grid = \"sparse\" or a smaller k (k = 1 is the Gaussian at the mode)",
       k, d))

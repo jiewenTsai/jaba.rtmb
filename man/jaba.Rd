@@ -10,7 +10,7 @@ jaba(
   inits = list(),
   lower = NULL,
   upper = NULL,
-  bayes = FALSE,
+  bayes = TRUE,
   silent = TRUE,
   method = NULL,
   ...
@@ -33,22 +33,31 @@ the others. \code{NULL} derives them from the prior support (positive priors
 get a lower bound of 1e-8, a beta prior gets (1e-8, 1 - 1e-8), a uniform
 prior gets its range). Under ML these bounds constrain the estimate.}
 
-\item{bayes}{If \code{TRUE}, the priors of the outer parameters and the
-Jacobians of their transformations are added to the objective, so
+\item{bayes}{If \code{TRUE} (default), the priors of the outer parameters and the
+Jacobians of their transformations are part of the objective, so
 \code{-obj$fn} is the log posterior (up to a constant) of the outer
-parameters, with the latent variables integrated out. \code{jaba_elgm()} and
-\code{jaba_mcmc()} need it and rebuild the model with \code{bayes = TRUE} when it
-is \code{FALSE}. With \code{FALSE} (default) the objective is the negative log
-likelihood.}
+parameters, with the latent variables integrated out. With \code{FALSE} the
+objective is the negative log likelihood. \code{method = "ml"} and
+\code{method = "vi"} set it to \code{FALSE}. \code{\link[=jaba_ml]{jaba_ml()}} and \code{\link[=jaba_vi]{jaba_vi()}} rebuild a
+model that has its priors by default; when you write \code{bayes = TRUE}
+yourself, they keep the priors and return the posterior mode.}
 
 \item{silent}{Passed to \code{MakeADFun()}.}
 
 \item{method}{Optional. Estimate right away instead of returning the
-model: \code{"ml"} runs \code{\link[=jaba_ml]{jaba_ml()}}, \code{"bayes"} runs \code{\link[=jaba_elgm]{jaba_elgm()}}, \code{"mcmc"} runs
-\code{\link[=jaba_mcmc]{jaba_mcmc()}} with Metropolis–Hastings, \code{"stan"} runs it with NUTS
-(tmbstan) and \code{"vi"} runs \code{\link[=jaba_vi]{jaba_vi()}}. With \code{"bayes"}, \code{"mcmc"} and
-\code{"stan"} the model is built with \code{bayes = TRUE}. So
-\code{jaba(model, dat, method = "bayes")} is one step.}
+model:
+\itemize{
+\item \code{"bayes"} runs \code{\link[=jaba_elgm]{jaba_elgm()}}, which integrates over the posterior of the
+outer parameters;
+\item \code{"mcmc"} runs \code{\link[=jaba_mcmc]{jaba_mcmc()}} with Metropolis-Hastings and \code{"stan"} with
+NUTS (tmbstan);
+\item \code{"map"} gives the mode of that posterior, with the latent variables
+integrated out (empirical Bayes). It is the mode on the scale that
+\code{coef()} shows: a parameter reported as \code{log(x)} has its mode on the
+log scale;
+\item \code{"ml"} runs \code{\link[=jaba_ml]{jaba_ml()}};
+\item \code{"vi"} or \code{"variational"} runs \code{\link[=jaba_vi]{jaba_vi()}}.
+}}
 
 \item{...}{With \code{method}: settings for that estimator, such as \code{k} for
 \code{"bayes"}, \code{iter} and \code{chains} for \code{"mcmc"}, or \code{q} for \code{"vi"}. For
@@ -61,9 +70,10 @@ or \code{jaba_bayes}).
 }
 \description{
 The first step of every analysis: \code{jaba()} builds the layered objective
-from a model written with \code{\link[=jaba_model]{jaba_model()}}, and one of three estimators uses
-it: \code{jaba_ml()} (maximize the outer layer), \code{jaba_elgm()} (integrate the
-outer layer by quadrature) or \code{jaba_mcmc()} (sample the outer layer).
+from a model written with \code{\link[=jaba_model]{jaba_model()}}, and an estimator uses it:
+\code{jaba_elgm()} (integrate the outer layer by quadrature), \code{jaba_mcmc()}
+(sample the outer layer) or \code{jaba_ml()} (maximize the outer layer). The
+model is Bayesian unless you ask for maximum likelihood.
 }
 \details{
 jaba reads the model into its own description, writes a vectorized RTMB
@@ -114,6 +124,9 @@ m <- jaba_model({
 })
 model <- jaba(m, data = d)
 model                               # which method integrates which variable
-fit <- jaba(m, data = d, method = "ml")
+fit <- jaba(m, data = d, method = "map")   # the posterior mode, fast
 summary(fit)
+\donttest{
+jaba(m, data = d, method = "bayes")       # the posterior by quadrature
+}
 }
