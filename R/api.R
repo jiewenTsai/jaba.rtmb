@@ -252,7 +252,8 @@ refreeze_adaptive <- function(model, par) {
 #' 2d + 1 values is added to the log posterior at every grid point. The
 #' constant is left out of `$log_ml`, because it varies more between seeds
 #' than the slope does. It needs the structured Laplace layer
-#' (`laplace_engine = "louis"`). `$checks$laplace_is` reports the slope,
+#' (`laplace_engine = "louis"` or `backend = "anvl"`, where RTMB
+#' computes the correction). `$checks$laplace_is` reports the slope,
 #' the curvature, how far the correction moves the mode (in posterior SDs)
 #' and the smallest effective sample size per draw.
 #'

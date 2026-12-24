@@ -31,7 +31,7 @@ anvl_tppcm <- function(n_person = 60, n_item = 4, seed = 7, sigma_prior = "half_
       log_a ~ normal(mu_a, sigma_a, dim = c(n_item, 3)) |> laplace()
       b ~ normal(mu_b, sigma_b, dim = c(n_item, 3)) |> laplace()
       theta ~ normal(0, 1, dim = n_person) |> quadrature(points = 6)
-      y ~ partial_credit(theta[person], b[item, ], disc = exp(log_a[item, ]))
+      y ~ partial_credit(theta[person], b[item, ], disc = exp(log_a[item, ]), observed = TRUE)
     })
   } else {
     jaba_model({
@@ -42,7 +42,7 @@ anvl_tppcm <- function(n_person = 60, n_item = 4, seed = 7, sigma_prior = "half_
       log_a ~ normal(mu_a, sigma_a, dim = c(n_item, 3)) |> laplace()
       b ~ normal(mu_b, sigma_b, dim = c(n_item, 3)) |> laplace()
       theta ~ normal(0, 1, dim = n_person) |> quadrature(points = 6)
-      y ~ partial_credit(theta[person], b[item, ], disc = exp(log_a[item, ]))
+      y ~ partial_credit(theta[person], b[item, ], disc = exp(log_a[item, ]), observed = TRUE)
     })
   }
   list(spec = spec, data = dat)
@@ -80,7 +80,7 @@ test_that("control$backend is checked without anvl", {
   expect_error(louis_control(list(backend = "torch")), "rtmb")
   expect_identical(louis_control(list())$backend, "rtmb")
   expect_error(louis_control(list(backend = "anvl", laplace_engine = "tmb")), "laplace_engine")
-  expect_error(louis_control(list(backend = "anvl", laplace_is = 400)), "laplace_is")
+  expect_equal(louis_control(list(backend = "anvl", laplace_is = 400))$n_is, 400L)
   # backend 不傳給 nlminb
   expect_false("backend" %in% names(strip_jaba_control(list(backend = "anvl", rel.tol = 1e-8))))
   # Laplace 層加求積以外的模式：停下並說明
@@ -113,6 +113,13 @@ test_that("anvl gives the RTMB structured Laplace objective and gradient (TPPCM,
   o$a$moment_centre(pp$par)
   expect_same_core(o, pp$par)
   expect_setequal(names(pp$m$anvl_cache$log), c("nt6 jg", "nt6 h", "nt6 fn_gr"))
+  # control$laplace_is：anvl 物件把 IS 交給 RTMB 的同款物件，中心要是目前的（動差中心），不是建物件時的
+  k <- o$a$jaba_louis$k
+  eps <- matrix(rnorm(k * 20), k)
+  eps <- cbind(eps, -eps)
+  c_a <- o$a$is_corr(pp$par, eps, eps)
+  expect_true(is.finite(c_a$c))
+  expect_equal(c_a$c, o$r$is_corr(pp$par, eps, eps)$c, tolerance = 1e-6)
 })
 
 test_that("anvl maps quadrature nodes through idx (theta partly given as data)", {
@@ -183,7 +190,7 @@ test_that("anvl supports log and logit outer transforms (ML and Bayes) matching 
     sd_b ~ gamma(2, 2)
     b ~ normal(p_shift, sd_b, dim = n_item) |> laplace()
     theta ~ normal(0, 1, dim = n) |> quadrature(points = 6)
-    y ~ bernoulli(logit = theta[person] - b[item])
+    y ~ bernoulli(logit = theta[person] - b[item], observed = TRUE)
   })
   dat_l <- list(y = y, person = person, item = item, n = n, n_item = n_item)
   for (by in c(FALSE, TRUE)) {
@@ -214,7 +221,7 @@ test_that("anvl stops on models outside the translator", {
     sigma_b ~ half_normal(2)
     b ~ normal(mu_b, sigma_b, dim = n_item) |> laplace()
     theta ~ normal(0, 1, dim = n) |> quadrature(points = 6)
-    y ~ bernoulli(logit = a[item] * (theta[person] - b[item]))
+    y ~ bernoulli(logit = a[item] * (theta[person] - b[item]), observed = TRUE)
   }), data = list(y = y, person = person, item = item, n = n, n_item = n_item))
   pp2 <- anvl_parts(m2, 6)
   expect_error(with(pp2, louis_obj(m, par, q, lap, lp, hess, start, pos, mode, backend = "anvl")),

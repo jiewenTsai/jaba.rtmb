@@ -41,7 +41,6 @@ louis_control <- function(control) {
     stop("control$device must be \"cpu\" or \"cuda\"", call. = FALSE)
   }
   if (backend == "anvl" && engine == "tmb") anvl_stop("laplace_engine = \"tmb\" was asked for")
-  if (backend == "anvl" && n_is > 0) anvl_stop("control$laplace_is was asked for")
   list(engine = engine, max_block = as.integer(max_block), n_is = 4L * as.integer(ceiling(n_is / 4)),
     backend = backend, device = device)
 }
@@ -807,7 +806,18 @@ louis_obj <- function(model, par, q, lap, lp, hess, start, pos, mode, max_block 
     lm <- log_mean_w(lw)
     list(c = lm$c, ess = lm$ess, ess_blk = min(ess_blk))
   }
-  if (anvl) is_corr <- function(p, eps_blk, eps_full) anvl_stop("control$laplace_is was asked for")
+  if (anvl) {
+    # IS 修正只在 2d + 1 個點上算（laplace_is_correction()），用 RTMB 的同款物件，第一次要用時才建，中心對齊到目前的中心。
+    # TPPCM 100 人 8 題：RTMB 的 jaba_elgm() 94.2 秒，加 IS 96.8 秒，所以這一段不值得另寫 anvl 核心（E160）
+    twin <- NULL
+    is_corr <- function(p, eps_blk, eps_full) {
+      if (is.null(twin)) {
+        twin <<- louis_obj(model, par, q_req, lap, lp, hess, start, pos, mode, max_block = max_block, plan = plan)
+      }
+      twin$set_centre(cur_centre$mode, cur_centre$h)
+      twin$is_corr(p, eps_blk, eps_full)
+    }
+  }
   env <- new.env()
   env$map <- plan$map[setdiff(names(plan$map), sr)]
   env$random <- integer(0)

@@ -99,7 +99,8 @@ conditional mean. A quadratic in the outer parameters fitted to these
 2d + 1 values is added to the log posterior at every grid point. The
 constant is left out of \verb{$log_ml}, because it varies more between seeds
 than the slope does. It needs the structured Laplace layer
-(\code{laplace_engine = "louis"}). \verb{$checks$laplace_is} reports the slope,
+(\code{laplace_engine = "louis"} or \code{backend = "anvl"}, where RTMB
+computes the correction). \verb{$checks$laplace_is} reports the slope,
 the curvature, how far the correction moves the mode (in posterior SDs)
 and the smallest effective sample size per draw.}
 
