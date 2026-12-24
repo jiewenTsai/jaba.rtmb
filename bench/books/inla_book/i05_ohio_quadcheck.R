@@ -1,5 +1,5 @@
 # Ohio：jaba 預設的適應性求積（每單位 10 點）-logLik 比 RTMB SR 差 0.147。檢查原因
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 raw <- faraway::ohio
 dat <- list(y = raw$resp, age = raw$age, smoke = raw$smoke, child = raw$id + 1, N = nrow(raw),
   C = length(unique(raw$id)))

@@ -1,9 +1,9 @@
 # BUGS Book Example 10.3.1 (Salmonella)：Poisson 對數線性模式加上每個培養皿的過度離散隨機效果
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 suppressMessages(library(dplyr))
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "bugs/b10_salm")
-out_csv <- "/home/jw/.claude/jobs/0338e0c6/tmp/books/bugs/b10_salm.csv"
+out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/bugs/b10_salm.csv"
 
 raw <- read.csv(file.path(book_dir, "data/bugs_salmonella.csv"))
 dat <- list(y = raw$y, dose = raw$dose, N = nrow(raw))

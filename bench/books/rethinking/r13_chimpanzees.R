@@ -1,9 +1,9 @@
 # Statistical Rethinking 2e §13.3.1, m13.4：黑猩猩 actor × block 交叉變動截距，用 jaba 的簡易介面重寫
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 suppressMessages(library(tidyverse))
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "rethinking", "r13_chimpanzees")
-out_dir <- "/home/jw/.claude/jobs/0338e0c6/tmp/books/rethinking"
+out_dir <- "~/.claude/jobs/0338e0c6/tmp/books/rethinking"
 
 raw <- read.csv2(file.path(book_dir, "data", "rethinking_chimpanzees.csv"))
 dat <- list(

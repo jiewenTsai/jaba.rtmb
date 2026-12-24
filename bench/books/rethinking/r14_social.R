@@ -1,9 +1,9 @@
 # Statistical Rethinking 2e §14.4, m14.7：社會關係模式（KosterLeckie 送禮），用 jaba 的簡易介面重寫
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 suppressMessages(library(tidyverse))
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "rethinking", "r14_social")
-out_dir <- "/home/jw/.claude/jobs/0338e0c6/tmp/books/rethinking"
+out_dir <- "~/.claude/jobs/0338e0c6/tmp/books/rethinking"
 
 env <- new.env()
 load(file.path(book_dir, "data", "rethinking_KosterLeckie.rda"), envir = env)

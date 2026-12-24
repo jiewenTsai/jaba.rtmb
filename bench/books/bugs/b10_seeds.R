@@ -1,9 +1,9 @@
 # BUGS Book Example 12.4.1 (Seeds)：隨機效果邏輯斯迴歸，用 jaba 的簡易介面重寫
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 suppressMessages(library(dplyr))
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "bugs/b10_seeds")
-out_csv <- "/home/jw/.claude/jobs/0338e0c6/tmp/books/bugs/b10_seeds.csv"
+out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/bugs/b10_seeds.csv"
 
 raw <- read.csv(file.path(book_dir, "data/bugs_seeds.csv"))
 dat <- list(r = raw$r, n = raw$n, x1 = raw$x1, x2 = raw$x2, N = nrow(raw))

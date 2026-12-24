@@ -3,11 +3,11 @@
 # 書的 JAGS 碼用 max(0, ·) 防止閾值倒置；這裡拿掉（不可微，ML 的解本來就有序）
 # 模式 A（書）：μ_i = β0 + β_len zLength + β_year zYear
 # 模式 B（RTMB 版的延伸）：年代隨機截距取代線性年份，u_d ~ N(0, τ)
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 library(tidyverse)
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "kruschke/k23_ordinal")
-out_dir <- "/home/jw/.claude/jobs/0338e0c6/tmp/books/kruschke"
+out_dir <- "~/.claude/jobs/0338e0c6/tmp/books/kruschke"
 
 raw <- read_csv(file.path(book_dir, "data/kruschke_Movies.csv"), show_col_types = FALSE)
 rating <- as.integer(round(2 * raw$Rating - 1))

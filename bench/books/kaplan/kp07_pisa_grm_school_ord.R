@@ -1,9 +1,9 @@
 # 延伸例（書中沒有）：PISA 2018 閱讀樂趣 5 題 GRM，學生巢套於學校，jaba 版
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 suppressMessages(library(tidyverse))
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "kaplan/kp07_pisa_grm_school")
-out_csv <- "/home/jw/.claude/jobs/0338e0c6/tmp/books/kaplan/kp07_pisa_grm_school_ord.csv"
+out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/kaplan/kp07_pisa_grm_school_ord.csv"
 
 # 資料：和 model.R 的 load_school() 一樣（Q01、Q04、Q05 反向；ESCS 全樣本置中）
 item_cols <- c("ST160Q01IA", "ST160Q02IA", "ST160Q03IA", "ST160Q04IA", "ST160Q05IA")

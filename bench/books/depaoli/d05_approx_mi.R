@@ -1,9 +1,9 @@
 # Depaoli (2021) §5.5：HS1939 兩校的近似測量不變性，jaba 版
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 suppressMessages(library(tidyverse))
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "depaoli/d05_approx_mi")
-out_csv <- "/home/jw/.claude/jobs/0338e0c6/tmp/books/depaoli/d05_approx_mi.csv"
+out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/depaoli/d05_approx_mi.csv"
 
 # 資料：和 model.R 的 load_hs() 一樣（第 1 組 Pasteur）
 raw <- lavaan::HolzingerSwineford1939

@@ -1,9 +1,9 @@
 # Depaoli (2021) Ch7 例 2：三層類別 CFA（縮小模擬版 10 國 × 10 校 × 10 人），jaba 版
-suppressMessages(devtools::load_all("/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
 suppressMessages(library(tidyverse))
-book_dir <- "/home/jw/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "depaoli/d07_cfa_3level_cat")
-out_csv <- if (Sys.getenv("D07_MODE", "auto") == "auto") "/home/jw/.claude/jobs/0338e0c6/tmp/books/depaoli/d07_cfa_3level_cat_ord.csv" else "/home/jw/.claude/jobs/0338e0c6/tmp/books/depaoli/d07_cfa_3level_cat_sr.csv"
+out_csv <- if (Sys.getenv("D07_MODE", "auto") == "auto") "~/.claude/jobs/0338e0c6/tmp/books/depaoli/d07_cfa_3level_cat_ord.csv" else "~/.claude/jobs/0338e0c6/tmp/books/depaoli/d07_cfa_3level_cat_sr.csv"
 mode_run <- Sys.getenv("D07_MODE", "auto")
 
 # 資料：RTMB 版存下的模擬資料（simulate_pisa(10, 10, 10)，seed 20261130）
