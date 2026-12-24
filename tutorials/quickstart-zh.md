@@ -20,7 +20,7 @@ jaba 把潛在變數（每人的能力、每組的隨機效果、潛在類別）
 ## 1. 第一個例子：迴歸
 
 ```r
-library(jaba)
+library(jaba.rtmb)
 
 cars <- list(mpg = mtcars$mpg, wt = mtcars$wt, hp = mtcars$hp)
 
@@ -29,7 +29,7 @@ reg <- jaba_model({
   b1 ~ normal(0, 100)
   b2 ~ normal(0, 100)
   sigma ~ half_normal(100)
-  mpg ~ normal(b0 + b1 * wt + b2 * hp, sigma)
+  mpg ~ normal(b0 + b1 * wt + b2 * hp, sigma, observed = TRUE)
 })
 
 fit <- jaba(reg, data = cars, method = "ml")
@@ -48,7 +48,7 @@ jaba ML fit: -logLik 74.326169, convergence 0, max |gradient| 6.3e-07, 0.00 s
 
 四個規則：
 
-1. `mpg` 在 `data` 裡，所以是觀測值。`b0`、`b1`、`b2`、`sigma` 不在，所以是未知數。每個未知數都要有自己的一行 `~`。既不在 `data` 也沒有宣告的名字，會停下來並說「`b0` is used before it is defined」。
+1. `mpg` 在 `data` 裡，所以是觀測值，那一行要寫 `observed = TRUE`（沒寫會停下來。這樣 `data` 裡的名字打錯時，觀測值不會悄悄變成未知數）。`b0`、`b1`、`b2`、`sigma` 不在 `data` 裡，所以是未知數。每個未知數都要有自己的一行 `~`。既不在 `data` 也沒有宣告的名字，會停下來並說「`b0` is used before it is defined」。
 2. 所有東西放同一個 list：資料、共變數、`n_subj` 這類大小。和 `mpg` 一樣長的向量，會一列一列對應。
 3. 不必給起始值。估不出來時再給：`jaba(reg, data = cars, method = "ml", inits = list(b0 = 20))`。
 4. `normal(mu, sigma)` 的第二個數是標準差，和 PyMC、Stan 一樣。BUGS 的 `dnorm` 第二個數是精確度，這裡不是。
@@ -79,7 +79,7 @@ sleep_model <- jaba_model({
   tau1 ~ half_normal(100)
   u0 ~ normal(0, tau0, dim = n_subj) |> quadrature()
   u1 ~ normal(0, tau1, dim = n_subj) |> quadrature()
-  rt ~ normal(b0 + u0[subj] + (b1 + u1[subj]) * days, sigma)
+  rt ~ normal(b0 + u0[subj] + (b1 + u1[subj]) * days, sigma, observed = TRUE)
 })
 
 fit <- jaba(sleep_model, data = sleep, method = "ml")
@@ -109,7 +109,7 @@ ticks_model <- jaba_model({
   b ~ normal(0, 10, dim = 3)
   tau ~ half_normal(10)
   u ~ normal(0, tau, dim = n_brood) |> quadrature()
-  ticks ~ poisson(log = b[year] + u[brood])
+  ticks ~ poisson(log = b[year] + u[brood], observed = TRUE)
 })
 
 fit <- jaba(ticks_model, data = ticks, method = "ml")
@@ -120,7 +120,7 @@ fit <- jaba(ticks_model, data = ticks, method = "ml")
 ```r
   b0 ~ normal(0, 10)
   d ~ normal(0, 10, dim = 3) |> fix(c(0, NA, NA))
-  ticks ~ poisson(log = b0 + d[year] + u[brood])
+  ticks ~ poisson(log = b0 + d[year] + u[brood], observed = TRUE)
 ```
 
 glmer 的預設（`nAGQ = 1`）是 Laplace 近似。jaba 每組用 10 個求積點，比較準，所以對數概似會差零點幾（這裡 jaba −1014.89，glmer −1015.29）。
@@ -147,7 +147,7 @@ rasch <- jaba_model({
   b ~ normal(0, 2, dim = n_item)
   s_theta ~ half_normal(2)
   theta ~ normal(0, s_theta, dim = n_person) |> quadrature()
-  y ~ bernoulli(logit = theta[person] - b[item])
+  y ~ bernoulli(logit = theta[person] - b[item], observed = TRUE)
 })
 fit <- jaba(rasch, data = lsat7, method = "ml")
 ```
@@ -161,7 +161,7 @@ twopl <- jaba_model({
   log_a ~ normal(0, 1, dim = n_item)
   b ~ normal(0, 2, dim = n_item)
   theta ~ normal(0, 1, dim = n_person) |> quadrature()
-  y ~ bernoulli(logit = exp(log_a[item]) * (theta[person] - b[item]))
+  y ~ bernoulli(logit = exp(log_a[item]) * (theta[person] - b[item]), observed = TRUE)
 })
 fit <- jaba(twopl, data = lsat7, method = "ml")
 ```
@@ -178,7 +178,7 @@ lca <- jaba_model({
   pi ~ dirichlet(c(1, 1))                        # 各類別的比例，加起來是 1
   p ~ uniform(0, 1, dim = c(2, n_item))          # 第 k 類答對第 j 題的機率
   z ~ categorical(pi, dim = n_person) |> enumerate()
-  y ~ bernoulli(p = p[z[person], item])
+  y ~ bernoulli(p = p[z[person], item], observed = TRUE)
 })
 fit <- jaba(lca, data = lsat7, method = "ml", inits = list(p = matrix(c(0.3, 0.7), 2, n_item)))
 post_class(fit)   # 每個人屬於各類別的機率（1000 x 2）
@@ -227,7 +227,7 @@ sleep_ri <- jaba_model({
   sigma ~ half_normal(100)
   tau ~ half_normal(100)
   u ~ normal(0, tau, dim = n_subj) |> quadrature()
-  rt ~ normal(b0 + u[subj] + b1 * days, sigma)
+  rt ~ normal(b0 + u[subj] + b1 * days, sigma, observed = TRUE)
 })
 fit_b <- jaba(sleep_ri, data = sleep, method = "bayes")
 fit_b

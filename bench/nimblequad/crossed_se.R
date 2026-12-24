@@ -1,6 +1,6 @@
 # 第 1 組資料：估計 + SE 的完整時間（和 nimbleQuad 的 fit+se 對照）
 source("crossed_common.R")
-suppressPackageStartupMessages(library(jaba))
+suppressPackageStartupMessages(library(jaba.rtmb))
 layout <- commandArgs(TRUE)[1]
 dat <- sim_crossed(1)
 sr <- if (layout == "three_layer") "theta" else character()

@@ -1,6 +1,6 @@
 # Seeds（BUGS Vol. I）：logistic 隨機截距。外層 5 個參數（α0、α1、α2、α12、σ）
 # 三種貝氏外層互相比較：EB（AGHQ k = 1）、AGHQ k = 3（ELGM）、tmbstan（NUTS，b 也抽樣，當作黃金標準）
-library(jaba)
+library(jaba.rtmb)
 seeds <- list(
   r = c(10, 23, 23, 26, 17, 5, 53, 55, 32, 46, 10, 8, 10, 8, 23, 0, 3, 22, 15, 32, 3),
   n = c(39, 62, 81, 51, 39, 6, 74, 72, 51, 79, 13, 16, 30, 28, 45, 4, 12, 41, 30, 51, 7),
@@ -15,7 +15,7 @@ model <- jaba_model({
   alpha12 ~ normal(0, 10)
   sigma ~ half_normal(1)
   b ~ normal(0, sigma, dim = n_plate) |> laplace()
-  r ~ binomial(n, logit = alpha0 + alpha1 * x1 + alpha2 * x2 + alpha12 * x1 * x2 + b)
+  r ~ binomial(n, logit = alpha0 + alpha1 * x1 + alpha2 * x2 + alpha12 * x1 * x2 + b, observed = TRUE)
 })
 mod <- jaba(model, data = seeds, bayes = TRUE)
 mod

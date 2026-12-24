@@ -1,5 +1,5 @@
 # Poisson 變點：cp 離散（Gibbs）、l1 與 l2 連續（MH）；事後分配有封閉解，拿來驗證
-suppressPackageStartupMessages(library(jaba))
+suppressPackageStartupMessages(library(jaba.rtmb))
 code_cp <- quote({
   cp ~ dcat(pi[1:K])
   l1 ~ dgamma(2, 1)

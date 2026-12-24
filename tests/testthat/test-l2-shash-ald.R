@@ -55,6 +55,6 @@ test_that("dald: ML location equals quantreg::rq, and the density integrates to 
   check_loss <- function(b) sum((y - b[1] - b[2] * x) * (0.9 - (y - b[1] - b[2] * x < 0)))
   fit <- jaba_ml(md)
   expect_lt(check_loss(fit$par[1:2]) - check_loss(coef(rq_fit)), 1e-3)
-  f <- function(v) exp(jaba:::vec_dist$dald(v, 0.3, 1.7, 0.25))
+  f <- function(v) exp(jaba.rtmb:::vec_dist$dald(v, 0.3, 1.7, 0.25))
   expect_equal(integrate(f, -Inf, Inf)$value, 1, tolerance = 1e-6)
 })

@@ -1,0 +1,691 @@
+---
+title: "Validation against other packages"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Validation against other packages}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<style>
+body { max-width: 1100px; }
+table { font-size: 85%; }
+</style>
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(width = 110)
+t_start <- proc.time()[["elapsed"]]
+```
+
+This vignette fits the same model with jaba.rtmb and with a reference package, on data that ship with R or with the reference package. It then compares the log-likelihood, the estimates and the standard errors. Every number in the tables is computed when the vignette is built. Nothing is typed in.
+
+The reference packages are called with their default settings. Where the two programs differ by more than rounding, the difference stays in Table 1, and a second fit in Table 3 tests the explanation.
+
+## How the numbers are computed
+
+```{r helpers}
+library(jaba.rtmb)
+
+have <- function(...) all(vapply(c(...), requireNamespace, logical(1), quietly = TRUE))
+
+# what each row needs; a row is skipped when a package is missing
+needs <- list(
+  "1" = "stats", "2" = "lme4", "3" = "lme4", "4" = c("lme4", "glmmTMB"), "5" = "lme4",
+  "6" = "ordinal", "7" = "MASS", "8" = "lavaan", "9" = "lavaan", "10" = "mirt",
+  "11" = "mirt", "12" = "mirt", "13" = "quantreg", "14" = "poLCA"
+)
+
+rows <- list()
+checks <- list()
+
+# One row of Table 1 and Table 2.
+#   fun      maps jaba_values(fit) to the parameters of the reference, in its order
+#   est_ref  the reference estimates (named); se_ref their standard errors (NA where none is reported)
+compare <- function(row, data, model, call, pkg, fit, fun, ll_ref, est_ref, se_ref) {
+  est <- unname(fun(jaba_values(fit)))
+  se <- tryCatch(jaba_delta(fit, fun)$se, error = function(e) rep(NA_real_, length(est)))
+  stopifnot(length(est) == length(est_ref), length(se_ref) == length(est_ref))
+  diff <- abs(est - unname(est_ref))
+  ratio <- se / unname(se_ref)
+  ratio <- ratio[is.finite(ratio)]
+  rows[[as.character(row)]] <<- data.frame(
+    row = row, data = data, model = model,
+    reference = paste0(call, ", ", pkg, " ", as.character(utils::packageVersion(pkg))),
+    ll_here = as.numeric(logLik(fit)), ll_ref = as.numeric(ll_ref),
+    max_diff = max(diff), where = names(est_ref)[which.max(diff)],
+    n_est = length(est), n_se = length(ratio),
+    ratio_lo = if (length(ratio) > 0) min(ratio) else NA_real_,
+    ratio_hi = if (length(ratio) > 0) max(ratio) else NA_real_,
+    convergence = fit$convergence, max_grad = fit$max_grad, seconds = fit$sec_fit
+  )
+  invisible(ratio)
+}
+
+# One row of Table 3
+check <- function(row, change, quantity, value) {
+  checks[[length(checks) + 1]] <<- data.frame(row = row, change = change, quantity = quantity, value = value)
+}
+```
+
+`jaba_values()` gives the estimates on the scale of the model. `jaba_delta()` gives delta-method standard errors for any function of them. So every comparison is made in the parameterisation of the reference package: variances for lavaan, slope and intercept for mirt, and so on.
+
+The columns of Table 1:
+
+- logLik here, logLik reference, and their difference (here minus reference).
+- The largest absolute difference between the estimates. Table 2 names the parameter where it occurs and counts the estimates compared.
+- The range of the ratio of standard errors, here divided by reference, over the parameters for which both programs report a standard error. The cell is `NA` when there is no such parameter.
+
+## Linear and generalized linear models
+
+### Row 1. Linear regression
+
+```{r row1}
+cars <- list(mpg = mtcars$mpg, wt = mtcars$wt, hp = mtcars$hp)
+reg <- jaba_model({
+  b0 ~ normal(0, 100)
+  b1 ~ normal(0, 100)
+  b2 ~ normal(0, 100)
+  sigma ~ half_normal(100)
+  mpg ~ normal(b0 + b1 * wt + b2 * hp, sigma, observed = TRUE)
+})
+fit <- jaba(reg, data = cars, method = "ml")
+ref <- lm(mpg ~ wt + hp, data = mtcars)
+
+compare(1, "datasets::mtcars", "linear regression", "lm()", "stats", fit,
+  function(v) c(v$b0, v$b1, v$b2, v$sigma),
+  ll_ref = logLik(ref),
+  est_ref = c(coef(ref), sigma = sigma(ref)),
+  se_ref = c(sqrt(diag(vcov(ref))), NA))
+
+# explanation: lm() divides the residual sum of squares by n - p, ML by n
+n <- nobs(ref)
+p <- length(coef(ref))
+check(1, "sigma(ref) and the SEs of lm() times sqrt((n - p) / n)", "largest absolute difference",
+  max(abs(c(sigma(ref), sqrt(diag(vcov(ref)))) * sqrt((n - p) / n) -
+    c(jaba_values(fit)$sigma, sqrt(diag(vcov(fit)))[c("b0", "b1", "b2")]))))
+```
+
+### Row 7. Negative binomial regression
+
+```{r row7, eval = have(needs[["7"]])}
+quine <- MASS::quine
+quine_data <- list(days = quine$Days, eth = as.integer(quine$Eth == "N"), sex = as.integer(quine$Sex == "M"),
+  age = as.integer(quine$Age), lrn = as.integer(quine$Lrn == "SL"))
+nb <- jaba_model({
+  b0 ~ normal(0, 10)
+  b_eth ~ normal(0, 10)
+  b_sex ~ normal(0, 10)
+  b_age ~ normal(0, 10, dim = 4) |> fix(c(0, NA, NA, NA))
+  b_lrn ~ normal(0, 10)
+  phi ~ half_normal(50)
+  days ~ negative_binomial(log = b0 + b_eth * eth + b_sex * sex + b_age[age] + b_lrn * lrn,
+    phi = phi, observed = TRUE)
+})
+fit <- jaba(nb, data = quine_data, method = "ml")
+fun <- function(v) c(v$b0, v$b_eth, v$b_sex, v$b_age[2:4], v$b_lrn, v$phi)
+ref <- MASS::glm.nb(Days ~ Eth + Sex + Age + Lrn, data = quine)
+
+compare(7, "MASS::quine", "negative binomial regression", "glm.nb()", "MASS", fit, fun,
+  ll_ref = logLik(ref),
+  est_ref = c(coef(ref), theta = ref$theta),
+  se_ref = c(sqrt(diag(vcov(ref))), ref$SE.theta))
+
+# explanation: glm.nb() reports expected-information SEs for the coefficients (theta held fixed).
+# SEs from the numerical Hessian of the same log-likelihood at the estimates of glm.nb():
+X <- model.matrix(ref)
+nll <- function(par) -sum(dnbinom(quine$Days, mu = exp(X %*% par[1:7]), size = par[8], log = TRUE))
+se_obs <- sqrt(diag(solve(optimHess(c(coef(ref), ref$theta), nll))))
+ratio <- jaba_delta(fit, fun)$se / se_obs
+check(7, "SEs from the numerical Hessian of the log-likelihood at the glm.nb() estimates",
+  "SE ratio, lowest", min(ratio))
+check(7, "same", "SE ratio, highest", max(ratio))
+```
+
+### Row 13. Median regression
+
+```{r row13, eval = have(needs[["13"]])}
+utils::data("engel", package = "quantreg", envir = environment())
+ald <- jaba_model({
+  b0 ~ normal(0, 1000)
+  b1 ~ normal(0, 10)
+  s ~ half_normal(1000)
+  foodexp ~ asymmetric_laplace(b0 + b1 * income, s, 0.5, observed = TRUE)
+})
+fit <- jaba(ald, data = list(foodexp = engel$foodexp, income = engel$income), method = "ml")
+ref <- quantreg::rq(foodexp ~ income, tau = 0.5, data = engel)
+
+compare(13, "quantreg::engel", "median regression (asymmetric Laplace likelihood)", "rq(tau = 0.5)",
+  "quantreg", fit,
+  function(v) c(v$b0, v$b1),
+  ll_ref = logLik(ref),
+  est_ref = coef(ref),
+  se_ref = coef(summary(ref, se = "nid"))[, "Std. Error"])
+
+# what jaba.rtmb says about this fit and its standard errors
+fit
+summary(fit)
+
+# the quantity that rq() minimizes, at both sets of coefficients
+check_loss <- function(b) {
+  r <- engel$foodexp - b[1] - b[2] * engel$income
+  sum(r * (0.5 - (r < 0)))
+}
+check(13, "check loss at the two sets of coefficients", "here / reference - 1",
+  check_loss(coef(fit)[c("b0", "b1")]) / check_loss(coef(ref)) - 1)
+```
+
+## Mixed models
+
+### Row 2. Random intercepts and slopes
+
+```{r row2, eval = have(needs[["2"]])}
+ss <- lme4::sleepstudy
+sleep <- list(y = ss$Reaction, time = ss$Days, subj = as.integer(ss$Subject), n_subj = nlevels(ss$Subject))
+growth <- jaba_model({
+  beta0 ~ normal(0, 1000)
+  beta1 ~ normal(0, 1000)
+  sigma ~ half_normal(100)
+  Sigma ~ inv_wishart(3, diag(2))
+  u ~ multi_normal(c(0, 0), cov = Sigma, dim = n_subj) |> laplace()
+  y ~ normal(beta0 + u[subj, 1] + (beta1 + u[subj, 2]) * time, sigma, observed = TRUE)
+})
+fit <- jaba(growth, data = sleep, method = "ml",
+  inits = list(beta0 = 250, beta1 = 10, sigma = 25, Sigma = diag(c(500, 30))))
+ref <- lme4::lmer(Reaction ~ Days + (Days | Subject), data = ss, REML = FALSE)
+vc <- as.data.frame(lme4::VarCorr(ref))
+
+compare(2, "lme4::sleepstudy", "linear mixed model, correlated random intercept and slope",
+  "lmer(REML = FALSE)", "lme4", fit,
+  function(v) c(v$beta0, v$beta1, sqrt(v$Sigma[1, 1]), sqrt(v$Sigma[2, 2]),
+    v$Sigma[1, 2] / sqrt(v$Sigma[1, 1] * v$Sigma[2, 2]), v$sigma),
+  ll_ref = logLik(ref),
+  est_ref = c(lme4::fixef(ref), sd_intercept = vc$sdcor[1], sd_slope = vc$sdcor[2], cor = vc$sdcor[3],
+    sigma = vc$sdcor[4]),
+  se_ref = c(sqrt(diag(as.matrix(vcov(ref)))), NA, NA, NA, NA))
+
+# explanation: the stopping rule of the default optimizer of lmer()
+ref_tight <- lme4::lmer(Reaction ~ Days + (Days | Subject), data = ss, REML = FALSE,
+  control = lme4::lmerControl(optimizer = "bobyqa", optCtrl = list(rhoend = 1e-10, maxfun = 1e5)))
+est_tight <- c(lme4::fixef(ref_tight), as.data.frame(lme4::VarCorr(ref_tight))$sdcor[c(1, 2, 4)])
+fun_tight <- function(v) c(v$beta0, v$beta1, sqrt(diag(v$Sigma)), v$sigma)
+check(2, "lmer(control = lmerControl(optimizer = \"bobyqa\", optCtrl = list(rhoend = 1e-10)))",
+  "largest absolute difference of the estimates", max(abs(fun_tight(jaba_values(fit)) - est_tight)))
+
+# and the stopping rule here: the same model started at those estimates of lmer()
+fit_restart <- jaba(growth, data = sleep, method = "ml",
+  inits = list(beta0 = est_tight[[1]], beta1 = est_tight[[2]], sigma = est_tight[[5]],
+    Sigma = matrix(lme4::VarCorr(ref_tight)$Subject, 2)))
+check(2, "the same, and the fit here started at those estimates",
+  "largest absolute difference of the estimates", max(abs(fun_tight(jaba_values(fit_restart)) - est_tight)))
+check(2, "same", "logLik of the restarted fit minus logLik of row 2",
+  as.numeric(logLik(fit_restart)) - as.numeric(logLik(fit)))
+```
+
+The random effects are normal and so is the response, so the Laplace approximation is exact here.
+
+### Rows 3 and 4. Binomial GLMM
+
+Both references use the Laplace approximation, so the model here uses `|> laplace()`.
+
+```{r row3, eval = have(needs[["3"]])}
+cbpp <- lme4::cbpp
+cbpp_data <- list(r = cbpp$incidence, n = cbpp$size, period = as.integer(cbpp$period),
+  herd = as.integer(cbpp$herd), n_herd = nlevels(cbpp$herd))
+binom <- jaba_model({
+  b0 ~ normal(0, 10)
+  d ~ normal(0, 10, dim = 4) |> fix(c(0, NA, NA, NA))
+  tau ~ half_normal(5)
+  u ~ normal(0, tau, dim = n_herd) |> laplace()
+  r ~ binomial(n, logit = b0 + d[period] + u[herd], observed = TRUE)
+})
+fit_cbpp <- jaba(binom, data = cbpp_data, method = "ml")
+fun_cbpp <- function(v) c(v$b0, v$d[2:4], v$tau)
+ref <- lme4::glmer(cbind(incidence, size - incidence) ~ period + (1 | herd), data = cbpp, family = binomial)
+
+compare(3, "lme4::cbpp", "binomial GLMM, random intercept, Laplace", "glmer()", "lme4", fit_cbpp, fun_cbpp,
+  ll_ref = logLik(ref),
+  est_ref = c(lme4::fixef(ref), sd_herd = as.data.frame(lme4::VarCorr(ref))$sdcor[1]),
+  se_ref = c(sqrt(diag(as.matrix(vcov(ref)))), NA))
+
+# explanation: glmer() stops its inner iterations (PIRLS) at tolPwrss = 1e-7
+ref_tight <- lme4::glmer(cbind(incidence, size - incidence) ~ period + (1 | herd), data = cbpp,
+  family = binomial, control = lme4::glmerControl(tolPwrss = 1e-13))
+check(3, "glmer(control = glmerControl(tolPwrss = 1e-13))", "logLik difference",
+  as.numeric(logLik(fit_cbpp)) - as.numeric(logLik(ref_tight)))
+check(3, "same", "largest absolute difference of the estimates",
+  max(abs(fun_cbpp(jaba_values(fit_cbpp)) -
+    c(lme4::fixef(ref_tight), as.data.frame(lme4::VarCorr(ref_tight))$sdcor[1]))))
+```
+
+```{r row4, eval = have(needs[["4"]])}
+ref <- glmmTMB::glmmTMB(cbind(incidence, size - incidence) ~ period + (1 | herd), data = cbpp,
+  family = binomial)
+
+compare(4, "lme4::cbpp", "binomial GLMM, random intercept, Laplace", "glmmTMB()", "glmmTMB", fit_cbpp,
+  fun_cbpp,
+  ll_ref = logLik(ref),
+  est_ref = c(glmmTMB::fixef(ref)$cond, sd_herd = attr(glmmTMB::VarCorr(ref)$cond$herd, "stddev")[[1]]),
+  se_ref = c(sqrt(diag(vcov(ref)$cond)), NA))
+```
+
+### Row 5. Poisson GLMM
+
+```{r row5, eval = have(needs[["5"]])}
+gt <- lme4::grouseticks
+brood <- droplevels(gt$BROOD)
+ticks <- list(ticks = gt$TICKS, year = as.integer(gt$YEAR), brood = as.integer(brood),
+  n_brood = nlevels(brood))
+pois <- jaba_model({
+  b ~ normal(0, 10, dim = 3)
+  tau ~ half_normal(10)
+  u ~ normal(0, tau, dim = n_brood) |> laplace()
+  ticks ~ poisson(log = b[year] + u[brood], observed = TRUE)
+})
+fit <- jaba(pois, data = ticks, method = "ml")
+ref <- lme4::glmer(TICKS ~ 0 + YEAR + (1 | BROOD), data = gt, family = poisson)
+
+compare(5, "lme4::grouseticks", "Poisson GLMM, random intercept, Laplace", "glmer()", "lme4", fit,
+  function(v) c(v$b, v$tau),
+  ll_ref = logLik(ref),
+  est_ref = c(lme4::fixef(ref), sd_brood = as.data.frame(lme4::VarCorr(ref))$sdcor[1]),
+  se_ref = c(sqrt(diag(as.matrix(vcov(ref)))), NA))
+```
+
+### Row 6. Cumulative logit mixed model
+
+```{r row6, eval = have(needs[["6"]])}
+wine <- ordinal::wine
+wine_data <- list(y = as.integer(wine$rating), temp = as.integer(wine$temp == "warm"),
+  contact = as.integer(wine$contact == "yes"), judge = as.integer(wine$judge), n_judge = nlevels(wine$judge))
+clm <- jaba_model({
+  b_temp ~ normal(0, 5)
+  b_contact ~ normal(0, 5)
+  cut ~ normal(0, 5, dim = 4) |> ordered()
+  tau ~ half_normal(2)
+  u ~ normal(0, tau, dim = n_judge) |> laplace()
+  y ~ ordered_logistic(b_temp * temp + b_contact * contact + u[judge], cut, observed = TRUE)
+})
+fit <- jaba(clm, data = wine_data, inits = list(cut = c(-1.5, 0, 1.5, 3)), method = "ml")
+ref <- ordinal::clmm(rating ~ temp + contact + (1 | judge), data = wine)
+
+compare(6, "ordinal::wine", "cumulative logit mixed model, Laplace", "clmm()", "ordinal", fit,
+  function(v) c(v$cut, v$b_temp, v$b_contact, v$tau),
+  ll_ref = logLik(ref),
+  est_ref = c(coef(ref), sd_judge = attr(ordinal::VarCorr(ref)$judge, "stddev")[[1]]),
+  se_ref = c(sqrt(diag(vcov(ref)))[seq_along(coef(ref))], NA))
+```
+
+## Factor analysis and structural equation models
+
+Both models have normal latent variables and normal indicators, so the Laplace approximation is exact. lavaan is called with `meanstructure = TRUE`, because the jaba.rtmb models estimate the intercepts.
+
+### Row 8. Three-factor CFA
+
+```{r row8, eval = have(needs[["8"]])}
+hs <- lavaan::HolzingerSwineford1939
+y_wide <- as.matrix(hs[, paste0("x", 1:9)])
+n <- nrow(y_wide)
+hs_data <- list(y = as.vector(y_wide), person = rep(seq_len(n), 9), ind = rep(1:9, each = n),
+  factor = rep(1:3, each = 3), n = n, n_ind = 9, lambda_fix = c(1, NA, NA, 1, NA, NA, 1, NA, NA))
+cfa <- jaba_model({
+  nu ~ normal(0, 10, dim = n_ind)
+  lambda ~ normal(0, 10, dim = n_ind) |> fix(lambda_fix)
+  sigma ~ half_normal(10, dim = n_ind)
+  Phi ~ inv_wishart(4, diag(3))
+  eta ~ multi_normal(c(0, 0, 0), cov = Phi, dim = n) |> laplace()
+  y ~ normal(nu[ind] + lambda[ind] * eta[person, factor[ind]], sigma[ind], observed = TRUE)
+})
+fit <- jaba(cfa, data = hs_data, method = "ml",
+  inits = list(nu = colMeans(y_wide), sigma = rep(0.7, 9), Phi = diag(3) * 0.5))
+fun <- function(v) c(v$lambda[c(2, 3, 5, 6, 8, 9)], v$sigma^2, diag(v$Phi),
+  v$Phi[1, 2], v$Phi[1, 3], v$Phi[2, 3], v$nu)
+
+hs_model <- "visual =~ x1 + x2 + x3
+             textual =~ x4 + x5 + x6
+             speed =~ x7 + x8 + x9"
+ref <- lavaan::cfa(hs_model, data = hs, meanstructure = TRUE)
+free <- function(ref) {
+  pt <- lavaan::parTable(ref)
+  pt <- pt[pt$free > 0, ]
+  data.frame(name = paste(pt$lhs, pt$op, pt$rhs), est = pt$est, se = pt$se)
+}
+pt <- free(ref)
+pt$name      # the order of the free parameters of lavaan, which fun() follows
+
+compare(8, "lavaan::HolzingerSwineford1939", "CFA, 3 factors, 9 indicators", "cfa()", "lavaan",
+  fit, fun,
+  ll_ref = lavaan::fitMeasures(ref, "logl"),
+  est_ref = setNames(pt$est, pt$name),
+  se_ref = pt$se)
+
+# explanation: lavaan uses the expected information by default, jaba.rtmb the observed information
+pt_obs <- free(lavaan::cfa(hs_model, data = hs, meanstructure = TRUE, information = "observed"))
+ratio <- jaba_delta(fit, fun)$se / pt_obs$se
+check(8, "cfa(information = \"observed\")", "SE ratio, lowest", min(ratio))
+check(8, "same", "SE ratio, highest", max(ratio))
+```
+
+### Row 9. SEM with three latent variables
+
+The industrialization and democracy model of Bollen (1989), without the residual covariances. Each latent variable is written as its own line.
+
+```{r row9, eval = have(needs[["9"]])}
+pd <- lavaan::PoliticalDemocracy
+n <- nrow(pd)
+long <- function(cols) list(y = as.vector(as.matrix(pd[, cols])), person = rep(seq_len(n), length(cols)),
+  ind = rep(seq_along(cols), each = n))
+lx <- long(paste0("x", 1:3))
+l60 <- long(paste0("y", 1:4))
+l65 <- long(paste0("y", 5:8))
+pd_data <- list(x = lx$y, px = lx$person, jx = lx$ind, y60 = l60$y, p60 = l60$person, j60 = l60$ind,
+  y65 = l65$y, p65 = l65$person, j65 = l65$ind, n = n, fix3 = c(1, NA, NA), fix4 = c(1, NA, NA, NA))
+sem <- jaba_model({
+  nu_x ~ normal(0, 20, dim = 3)
+  nu_60 ~ normal(0, 20, dim = 4)
+  nu_65 ~ normal(0, 20, dim = 4)
+  l_x ~ normal(0, 10, dim = 3) |> fix(fix3)
+  l_60 ~ normal(0, 10, dim = 4) |> fix(fix4)
+  l_65 ~ normal(0, 10, dim = 4) |> fix(fix4)
+  s_x ~ half_normal(10, dim = 3)
+  s_60 ~ half_normal(10, dim = 4)
+  s_65 ~ half_normal(10, dim = 4)
+  b1 ~ normal(0, 10)
+  b2 ~ normal(0, 10)
+  b3 ~ normal(0, 10)
+  psi_ind ~ half_normal(10)
+  psi_60 ~ half_normal(10)
+  psi_65 ~ half_normal(10)
+  ind60 ~ normal(0, psi_ind, dim = n) |> laplace()
+  dem60 ~ normal(b1 * ind60, psi_60, dim = n) |> laplace()
+  dem65 ~ normal(b2 * ind60 + b3 * dem60, psi_65, dim = n) |> laplace()
+  x ~ normal(nu_x[jx] + l_x[jx] * ind60[px], s_x[jx], observed = TRUE)
+  y60 ~ normal(nu_60[j60] + l_60[j60] * dem60[p60], s_60[j60], observed = TRUE)
+  y65 ~ normal(nu_65[j65] + l_65[j65] * dem65[p65], s_65[j65], observed = TRUE)
+})
+fit <- jaba(sem, data = pd_data, method = "ml",
+  inits = list(nu_x = colMeans(pd[, 9:11]), nu_60 = colMeans(pd[, 1:4]), nu_65 = colMeans(pd[, 5:8])))
+fun <- function(v) c(v$l_x[2:3], v$l_60[2:4], v$l_65[2:4], v$b1, v$b2, v$b3,
+  v$s_x^2, v$s_60^2, v$s_65^2, v$psi_ind^2, v$psi_60^2, v$psi_65^2, v$nu_x, v$nu_60, v$nu_65)
+
+pd_model <- "ind60 =~ x1 + x2 + x3
+             dem60 =~ y1 + y2 + y3 + y4
+             dem65 =~ y5 + y6 + y7 + y8
+             dem60 ~ ind60
+             dem65 ~ ind60 + dem60"
+ref <- lavaan::sem(pd_model, data = pd, meanstructure = TRUE)
+pt <- free(ref)
+pt$name
+
+compare(9, "lavaan::PoliticalDemocracy", "SEM, 3 latent variables, 11 indicators", "sem()", "lavaan",
+  fit, fun,
+  ll_ref = lavaan::fitMeasures(ref, "logl"),
+  est_ref = setNames(pt$est, pt$name),
+  se_ref = pt$se)
+
+pt_obs <- free(lavaan::sem(pd_model, data = pd, meanstructure = TRUE, information = "observed"))
+ratio <- jaba_delta(fit, fun)$se / pt_obs$se
+check(9, "sem(information = \"observed\")", "SE ratio, lowest", min(ratio))
+check(9, "same", "SE ratio, highest", max(ratio))
+```
+
+## Item response models
+
+The ability is integrated out by adaptive quadrature with 10 points, the default for one dimension. mirt is called with its defaults and `SE = TRUE`.
+
+```{r irt-helpers, eval = have("mirt")}
+mirt_free <- function(ref) {
+  pv <- mirt::mod2values(ref)
+  pv <- pv[pv$est, ]
+  se <- sqrt(diag(mirt::vcov(ref)))
+  # the covariance matrix of mirt is labelled name.parnum; check that the order is the same
+  stopifnot(identical(sub(".*\\.", "", names(se)), as.character(pv$parnum)))
+  data.frame(name = paste(pv$item, pv$name), est = pv$value, se = unname(se))
+}
+
+lsat_wide <- as.matrix(mirt::expand.table(mirt::LSAT7))
+n_person <- nrow(lsat_wide)
+n_item <- ncol(lsat_wide)
+lsat7 <- list(y = as.vector(lsat_wide), person = rep(seq_len(n_person), times = n_item),
+  item = rep(seq_len(n_item), each = n_person), n_person = n_person, n_item = n_item, n_points = 10)
+```
+
+### Row 10. Rasch model
+
+```{r row10, eval = have(needs[["10"]])}
+rasch <- jaba_model({
+  d ~ normal(0, 5, dim = n_item)
+  s_theta ~ half_normal(5)
+  theta ~ normal(0, s_theta, dim = n_person) |> quadrature(points = n_points)
+  y ~ bernoulli(logit = theta[person] + d[item], observed = TRUE)
+})
+fit <- jaba(rasch, data = lsat7, method = "ml")
+fun <- function(v) c(v$d, v$s_theta^2)
+ref <- mirt::mirt(as.data.frame(lsat_wide), 1, itemtype = "Rasch", SE = TRUE, verbose = FALSE)
+pt <- mirt_free(ref)
+pt$name
+
+compare(10, "mirt::LSAT7", "Rasch model, free ability variance", "mirt(itemtype = \"Rasch\")", "mirt",
+  fit, fun,
+  ll_ref = mirt::extract.mirt(ref, "logLik"),
+  est_ref = setNames(pt$est, pt$name),
+  se_ref = pt$se)
+
+# explanation: the number of quadrature points here, and the EM tolerance of mirt
+fit_21 <- jaba(rasch, data = replace(lsat7, "n_points", 21), method = "ml")
+ref_tight <- mirt::mirt(as.data.frame(lsat_wide), 1, itemtype = "Rasch", verbose = FALSE, TOL = 1e-8)
+check(10, "quadrature(points = 21) here, mirt(TOL = 1e-8)", "logLik difference",
+  as.numeric(logLik(fit_21)) - mirt::extract.mirt(ref_tight, "logLik"))
+pv <- mirt::mod2values(ref_tight)
+check(10, "same", "largest absolute difference of the estimates",
+  max(abs(fun(jaba_values(fit_21)) - pv$value[pv$est])))
+```
+
+### Row 11. Two-parameter logistic model
+
+The model is written with slopes and intercepts, as mirt reports them.
+
+```{r row11, eval = have(needs[["11"]])}
+twopl <- jaba_model({
+  a ~ lognormal(0, 1, dim = n_item)
+  d ~ normal(0, 5, dim = n_item)
+  theta ~ normal(0, 1, dim = n_person) |> quadrature(points = n_points)
+  y ~ bernoulli(logit = a[item] * theta[person] + d[item], observed = TRUE)
+})
+fit <- jaba(twopl, data = lsat7, method = "ml")
+fun <- function(v) as.vector(rbind(v$a, v$d))
+ref <- mirt::mirt(as.data.frame(lsat_wide), 1, itemtype = "2PL", SE = TRUE, verbose = FALSE)
+pt <- mirt_free(ref)
+pt$name
+
+compare(11, "mirt::LSAT7", "2PL", "mirt(itemtype = \"2PL\")", "mirt", fit, fun,
+  ll_ref = mirt::extract.mirt(ref, "logLik"),
+  est_ref = setNames(pt$est, pt$name),
+  se_ref = pt$se)
+
+fit_21 <- jaba(twopl, data = replace(lsat7, "n_points", 21), method = "ml")
+ref_tight <- mirt::mirt(as.data.frame(lsat_wide), 1, itemtype = "2PL", verbose = FALSE, TOL = 1e-8)
+check(11, "quadrature(points = 21) here, mirt(TOL = 1e-8)", "logLik difference",
+  as.numeric(logLik(fit_21)) - mirt::extract.mirt(ref_tight, "logLik"))
+pv <- mirt::mod2values(ref_tight)
+check(11, "same", "largest absolute difference of the estimates",
+  max(abs(fun(jaba_values(fit_21)) - pv$value[pv$est])))
+```
+
+### Row 12. Graded response model
+
+mirt writes the cumulative logit as `a * theta + d`, and `ordered_logistic()` as `a * theta - kappa`, so `d = -kappa`.
+
+```{r row12, eval = have(needs[["12"]])}
+science <- as.matrix(mirt::Science)
+n <- nrow(science)
+n_sci <- ncol(science)
+sci_data <- list(y = as.vector(science), person = rep(seq_len(n), n_sci), item = rep(seq_len(n_sci), each = n),
+  n = n, n_item = n_sci, n_points = 10)
+grm <- jaba_model({
+  a ~ lognormal(0, 1, dim = n_item)
+  kappa ~ normal(0, 5, dim = c(n_item, 3)) |> ordered(axis = 2)
+  theta ~ normal(0, 1, dim = n) |> quadrature(points = n_points)
+  y ~ ordered_logistic(a[item] * theta[person], kappa[item, ], observed = TRUE)
+})
+fit <- jaba(grm, data = sci_data, method = "ml")
+fun <- function(v) as.vector(t(cbind(v$a, -v$kappa)))
+ref <- mirt::mirt(mirt::Science, 1, itemtype = "graded", SE = TRUE, verbose = FALSE)
+pt <- mirt_free(ref)
+pt$name
+
+compare(12, "mirt::Science", "graded response model, 4 categories", "mirt(itemtype = \"graded\")", "mirt",
+  fit, fun,
+  ll_ref = mirt::extract.mirt(ref, "logLik"),
+  est_ref = setNames(pt$est, pt$name),
+  se_ref = pt$se)
+
+fit_21 <- jaba(grm, data = replace(sci_data, "n_points", 21), method = "ml")
+ref_tight <- mirt::mirt(mirt::Science, 1, itemtype = "graded", verbose = FALSE, TOL = 1e-8)
+check(12, "quadrature(points = 21) here, mirt(TOL = 1e-8)", "logLik difference",
+  as.numeric(logLik(fit_21)) - mirt::extract.mirt(ref_tight, "logLik"))
+pv <- mirt::mod2values(ref_tight)
+check(12, "same", "largest absolute difference of the estimates",
+  max(abs(fun(jaba_values(fit_21)) - pv$value[pv$est])))
+```
+
+## Latent class analysis
+
+### Row 14. Two latent classes
+
+The class is summed out with `|> enumerate()`. poLCA starts from random values, so the seed is set and the best of five starts is kept. The class labels are arbitrary. Both solutions are sorted by the probability of the first item.
+
+```{r row14, eval = have(needs[["14"]])}
+utils::data("values", package = "poLCA", envir = environment())
+val <- as.matrix(values) - 1          # the items are coded 1 and 2
+n <- nrow(val)
+n_val <- ncol(val)
+val_data <- list(y = as.vector(val), person = rep(seq_len(n), n_val), item = rep(seq_len(n_val), each = n),
+  n_person = n, n_item = n_val)
+lca <- jaba_model({
+  pi ~ dirichlet(c(1, 1))
+  p ~ uniform(0, 1, dim = c(2, n_item))
+  z ~ categorical(pi, dim = n_person) |> enumerate()
+  y ~ bernoulli(p = p[z[person], item], observed = TRUE)
+})
+fit <- jaba(lca, data = val_data, method = "ml", inits = list(p = matrix(c(0.3, 0.7), 2, n_val)))
+fun <- function(v) {
+  k <- order(v$p[, 1])
+  c(v$pi[k][1], as.vector(v$p[k, ]))
+}
+
+set.seed(1)
+ref <- poLCA::poLCA(cbind(A, B, C, D) ~ 1, data = values, nclass = 2, nrep = 5, verbose = FALSE)
+k <- order(ref$probs$A[, 2])
+est_ref <- c(ref$P[k][1], as.vector(sapply(ref$probs, function(x) x[k, 2])))
+names(est_ref) <- c("P(class 1)", paste0("P(", rep(names(ref$probs), each = 2), " = 2 | class ", 1:2, ")"))
+se_ref <- c(ref$P.se[k][1], as.vector(sapply(ref$probs.se, function(x) x[k, 2])))
+
+compare(14, "poLCA::values", "latent class model, 2 classes, 4 binary items", "poLCA(nclass = 2)", "poLCA",
+  fit, fun,
+  ll_ref = ref$llik,
+  est_ref = est_ref,
+  se_ref = se_ref)
+
+# explanation: poLCA takes its SEs from the outer product of the scores, not from the Hessian.
+# The same from the scores of jaba_casewise(), carried to the parameters of poLCA by the delta method:
+jac <- attr(jaba_delta(fit, fun), "jacobian")
+v_opg <- jac %*% solve(crossprod(jaba_casewise(fit)$scores)) %*% t(jac)
+ratio <- sqrt(diag(v_opg)) / se_ref
+check(14, "SEs here from the outer product of the scores", "SE ratio, lowest", min(ratio))
+check(14, "same", "SE ratio, highest", max(ratio))
+```
+
+## Table 1. Log-likelihood, estimates and standard errors
+
+```{r table1, echo = FALSE}
+tab <- do.call(rbind, rows)
+tab <- tab[order(tab$row), ]
+fmt_ratio <- function(lo, hi) ifelse(is.na(lo), "NA", sprintf("%.4f to %.4f", lo, hi))
+knitr::kable(
+  data.frame(
+    Row = tab$row, Data = tab$data, Model = tab$model, Reference = tab$reference,
+    "logLik here" = sprintf("%.6f", tab$ll_here),
+    "logLik reference" = sprintf("%.6f", tab$ll_ref),
+    Difference = sprintf("%.1e", tab$ll_here - tab$ll_ref),
+    "Largest estimate difference" = sprintf("%.1e", tab$max_diff),
+    "SE ratio" = fmt_ratio(tab$ratio_lo, tab$ratio_hi),
+    check.names = FALSE
+  ),
+  row.names = FALSE, align = "lllllrrrr"
+)
+```
+
+```{r skipped, echo = FALSE, results = "asis"}
+done <- names(rows)
+skipped <- setdiff(names(needs), done)
+if (length(skipped) == 0) {
+  cat("No row was skipped: every reference package was installed when this vignette was built.\n")
+} else {
+  missing <- unique(unlist(needs[skipped]))
+  missing <- missing[!suppressWarnings(vapply(missing, requireNamespace, logical(1), quietly = TRUE))]
+  cat("Rows skipped because a reference package was not installed when this vignette was built: ",
+    paste(skipped, collapse = ", "), " (missing: ", paste(missing, collapse = ", "), ").\n", sep = "")
+}
+```
+
+## Table 2. Details of the jaba.rtmb fits
+
+Convergence is the code of the optimizer (0 means it reports convergence). The seconds are those of the jaba.rtmb fit on the machine that built this vignette. In row 13 the gradient is not near 0, because the likelihood has a kink at the optimum (the printout of the fit in the chunk of row 13 says so).
+
+```{r table2, echo = FALSE}
+knitr::kable(
+  data.frame(
+    Row = tab$row,
+    "Estimates compared" = tab$n_est,
+    "SEs compared" = tab$n_se,
+    "Largest difference at" = tab$where,
+    Convergence = tab$convergence,
+    "Largest gradient" = sprintf("%.1e", tab$max_grad),
+    Seconds = sprintf("%.2f", tab$seconds),
+    check.names = FALSE
+  ),
+  row.names = FALSE, align = "rrrlrrr"
+)
+```
+
+## Table 3. Checks of the explanations
+
+Each line changes the settings it names in a comparison of Table 1 and gives the result. The rows of Table 1 are not changed by this.
+
+```{r table3, echo = FALSE}
+chk <- do.call(rbind, checks)
+chk <- chk[order(chk$row), ]
+knitr::kable(
+  data.frame(Row = chk$row, "What is changed" = chk$change, Quantity = chk$quantity,
+    Value = ifelse(grepl("^SE ratio", chk$quantity), sprintf("%.6f", chk$value), sprintf("%.1e", chk$value)),
+    check.names = FALSE),
+  row.names = FALSE, align = "rllr"
+)
+```
+
+## Reading the tables
+
+When both programs maximize the same likelihood and stop at tight tolerances, the log-likelihoods agree to about 1e-5 or better and the estimates to about 1e-4 or better (rows 4, 5, 6, 7, 8, 9, 13 and 14). The standard errors agree when both programs take them from the observed information (rows 2, 4, 5 and 6). Several references use something else by default. That changes the SE ratio, not the estimates.
+
+The rows that differ by more than that, and why:
+
+- Row 1. `lm()` reports the residual standard deviation and the standard errors with `n - p` in the denominator. ML uses `n`. Table 3 applies the factor and gives what is left.
+- Row 2. The log-likelihoods agree to 1e-8, but the estimates differ in the fourth decimal. The likelihood is flat near its maximum and both optimizers stop early. Table 3 gives the difference with a tighter stopping rule in `lmer()`, and then with the fit here started at those estimates. The last line of row 2 in Table 3 is how much log-likelihood the default fit here leaves.
+- Row 3. `glmer()` stops its inner iterations at `tolPwrss = 1e-7`, which leaves its log-likelihood slightly below the Laplace value. Table 3 gives the differences with `tolPwrss = 1e-13`. Row 4 is the same jaba.rtmb fit against glmmTMB.
+- Row 7. `glm.nb()` reports standard errors from the expected information, with `theta` held fixed for the coefficients. jaba.rtmb uses the observed information of all parameters together. Table 3 gives the ratio against the numerical Hessian of the same log-likelihood.
+- Rows 8 and 9. lavaan uses the expected information by default. Table 3 gives the ratio against `information = "observed"`.
+- Rows 10, 11 and 12. The fits here use 10 adaptive quadrature points. mirt uses a fixed grid and stops its EM algorithm at the default `TOL = 1e-4`. Table 3 gives the differences with 21 points here and `TOL = 1e-8` in mirt.
+- Row 13. The coefficients and the log-likelihood agree. The SE ratio is `NA` because jaba.rtmb gives no standard errors for a likelihood with kinks: the Hessian misses the kinks, so it does not measure the information in the data. The chunk of row 13 shows the warning of `summary()`. For the standard errors of a quantile regression use `summary()` of `quantreg::rq()` or a bootstrap.
+- Row 14. poLCA takes its standard errors from the outer product of the scores. Table 3 computes the same quantity from the scores of `jaba_casewise()`.
+
+There is no REML and no least-squares estimator (WLSMV) in jaba.rtmb, so mixed models are compared with `REML = FALSE` and lavaan with its ML estimator. No reference package for normal mixtures was installed when this vignette was written, so the mixture row is a latent class model.
+
+## Session
+
+```{r session, echo = FALSE}
+cat(R.version.string, "\n")
+cat("Platform:", R.version$platform, "\n")
+for (p in c("jaba.rtmb", "jaba.ir", "RTMB", "TMB")) cat(p, as.character(utils::packageVersion(p)), "\n")
+cat(sprintf("The chunks of this vignette ran in %.0f seconds.\n", proc.time()[["elapsed"]] - t_start))
+```

@@ -162,10 +162,10 @@ test_that("sr memory estimate counts data per unit and random elements touched",
   md <- jaba(code, data = list(y = y), constants = list(P = 20, J = 5),
     inits = list(mu = 0, b = rep(0, 5), theta = rep(0, 20)), fixed = "mu", random = "b", sr = "theta",
     sr_grid = seq(-6, 6, 0.2))
-  est_gb <- jaba:::sr_memory_gb(md$ir, "theta", "b", seq(-6, 6, 0.2))
+  est_gb <- jaba.rtmb:::sr_memory_gb(md$ir, "theta", "b", seq(-6, 6, 0.2))
   # 20 個 θ × 60 個格點 × (5 筆資料 + 5²) × 280 bytes
   expect_equal(est_gb, 20 * 60 * (5 + 25) * 280 / 1024^3)
-  expect_equal(jaba:::sr_memory_gb(md$ir, "theta", character(), seq(-6, 6, 0.2)), 0)
+  expect_equal(jaba.rtmb:::sr_memory_gb(md$ir, "theta", character(), seq(-6, 6, 0.2)), 0)
 })
 
 test_that("an SD estimated at 0 gets NA SE and a boundary warning, not an error", {
@@ -526,9 +526,9 @@ test_that("the outer Hessian is exact AD for sr-only models and matches numerica
   md <- jaba(code, data = list(y = y), constants = list(P = 200, J = 5),
     inits = list(b = rep(0, 5), theta = rep(0, 200)), fixed = "b", sr = "theta")
   par <- rep(-0.4, 5)
-  h_ad <- jaba:::ad_hessian(md$obj, par)
+  h_ad <- jaba.rtmb:::ad_hessian(md$obj, par)
   expect_false(is.null(h_ad))
-  h_num <- jaba:::scaled_hessian(md$obj$gr, par)
+  h_num <- jaba.rtmb:::scaled_hessian(md$obj$gr, par)
   expect_equal(h_ad, h_num, tolerance = 1e-6)
 })
 
@@ -552,7 +552,7 @@ test_that("BUGS/JAGS model text with T() truncation gives the same model as quot
     mu ~ dnorm(0, 0.01)
     s ~ T(dt(0, 1, 3), 0, )
   })
-  expect_equal(jaba:::bugs_text_to_code(txt)[[4]], code[[4]])
+  expect_equal(jaba.rtmb:::bugs_text_to_code(txt)[[4]], code[[4]])
   args <- list(constants = list(N = 50), data = list(y = y), inits = list(mu = 0, s = 1),
     fixed = c("mu", "s"), log_par = "s")
   md_text <- do.call(jaba, c(list(code = paste(txt, collapse = "\n")), args), quote = TRUE)

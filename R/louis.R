@@ -58,7 +58,7 @@ louis_plan <- function(model, start, lap, max_block) {
   sr <- lay$sr
   if (length(lay$random) == 0) return(fail("there is no Laplace layer"))
   if (length(lay$marginalize) > 0) return(fail("the model marginalizes a discrete variable"))
-  if (is.null(model$make_unit_f) || is.null(ir)) return(fail("it was not built from BUGS code"))
+  if (is.null(model$make_unit_f) || is.null(ir)) return(fail("it was not built from jaba_model() code"))
   map <- eng_map(lap)
   nm_other <- setdiff(names(start), sr)
   rnd <- intersect(nm_other, lay$random)
@@ -224,7 +224,7 @@ louis_obj <- function(model, par, q, lap, lp, hess, start, pos, mode, max_block 
   if (!plan$ok) stop("louis: ", plan$why, call. = FALSE)
   ul <- sr_unit_info(model)$ul
   n_unit <- ul$n_unit
-  # 共用格點（實驗中：options(jaba.louis_shared = TRUE)）：每個單位一維時，所有單位用同一組 2q 個節點，
+  # 共用格點（實驗中：options(jaba.rtmb.louis_shared = TRUE)）：每個單位一維時，所有單位用同一組 2q 個節點，
   # 中心是各單位眾數的平均，尺度是邊際 SD（後驗變異的平均加眾數的變異）。這是 TAM 這類 EM 的固定節點
   # （Bock & Aitkin, 1981, doi:10.1007/BF02293801）。
   # 不當預設：TPPCM N 400 × J 40 時共用 20 節點的估計值離適應格點 0.84 個聯合 SE，quad_check（共用 10 對 20）
@@ -233,7 +233,7 @@ louis_obj <- function(model, par, q, lap, lp, hess, start, pos, mode, max_block 
   # 節點不隨單位調整，要蓋住所有單位的眾數，所以用適應格點的兩倍。點數跟著 q 走，adaptive_ml() 的
   # q 對 2q 檢查才真的比到 2q 對 4q；非適應格點在每單位資料變多時會偏（Bilodeau, Stringer & Tang, 2026,
   # Bernoulli, doi:10.3150/25-bej1884），這個檢查不能省
-  shared <- isTRUE(getOption("jaba.louis_shared")) && all(tabulate(ul$elem_unit, n_unit) == 1)
+  shared <- isTRUE(getOption("jaba.rtmb.louis_shared")) && all(tabulate(ul$elem_unit, n_unit) == 1)
   q_req <- q
   if (shared) q <- 2L * as.integer(q)
   share_centre <- function(mode, h) {
@@ -280,9 +280,9 @@ louis_obj <- function(model, par, q, lap, lp, hess, start, pos, mode, max_block 
   bl <- louis_blocks(plan, f_full, unpack, x_now, u_mat[, 1])
   if (!bl$ok) stop("louis: ", bl$why, call. = FALSE)
   # 磁帶上的列：共用格點時是相同列的代表（n_tp 個），uid 把完整的列對到代表；否則就是所有列
-  if (anvl && shared) anvl_stop("options(jaba.louis_shared) is set")
+  if (anvl && shared) anvl_stop("options(jaba.rtmb.louis_shared) is set")
   if (anvl && length(bl$phi_l) > 0) anvl_stop("outer parameters enter the Laplace blocks")
-  dd <- if (shared && !anvl && !isFALSE(getOption("jaba.louis_dedup"))) {
+  dd <- if (shared && !anvl && !isFALSE(getOption("jaba.rtmb.louis_dedup"))) {
     louis_dedup(model, plan, f_full, unpack, x_now, u_mat)
   }
   uid <- if (is.null(dd)) seq_len(n_lse) else dd$uid
@@ -488,7 +488,7 @@ louis_obj <- function(model, par, q, lap, lp, hess, start, pos, mode, max_block 
   # 中間步只算函數值與梯度；收斂變慢（|g| 沒有降到上一步的十分之一）或步長失敗時才重算。
   # 離眾數遠時 Hessian 可能不正定：Cholesky 失敗或步長不是下降方向時，對角加 ridge（Levenberg 式阻尼），
   # 逐次放大。起點的 J 不是有限值時，改從建物件時的 ψ，再從 0 開始（TMB 的內層也會換起點重試）。
-  # |g| 沒降到 inner_tol 就算失敗（回 NaN），不在沒收斂的點回函數值。options(jaba.louis_debug = TRUE) 印出原因
+  # |g| 沒降到 inner_tol 就算失敗（回 NaN），不在沒收斂的點回函數值。options(jaba.rtmb.louis_debug = TRUE) 印出原因
   psi_build <- x_now[psi_x]
   # 阻尼是逐元素的 Marquardt 縮放 tau * max(|H_ii|, 1)（Marquardt 1963）。用 max|H_ii| 當共同尺度時，
   # SD 在下界 1e-8 的方向 H_ii 約 1e16，其他方向等於加了 1e8 倍的阻尼，每步幾乎不動，
@@ -512,7 +512,7 @@ louis_obj <- function(model, par, q, lap, lp, hess, start, pos, mode, max_block 
     NULL
   }
   louis_fail <- function(why) {
-    if (isTRUE(getOption("jaba.louis_debug"))) message("louis inner: ", why)
+    if (isTRUE(getOption("jaba.rtmb.louis_debug"))) message("louis inner: ", why)
     list(ok = FALSE, why = why)
   }
   # 內層的起點：上一個收斂的眾數加隱函數的一階外推 Δψ = −H_ψψ⁻¹ J_ψx Δx（外層從那裡移動 Δx；
@@ -580,7 +580,7 @@ louis_obj <- function(model, par, q, lap, lp, hess, start, pos, mode, max_block 
       # 只在 Hessian 剛重算、沒有阻尼時判斷，而且要連續兩次：上一步用舊 Hessian 走得慢時，
       # 新 Hessian 的一步還會讓 |g| 大降，不算停滯（研究線 X1 審查 (a)）
       dec <- sum(ns$step * g_psi)
-      if (isTRUE(getOption("jaba.louis_debug_inner"))) {
+      if (isTRUE(getOption("jaba.rtmb.louis_debug_inner"))) {
         message(sprintf("louis inner it %d |g| %.3g dec %.3g J %.10g fresh %s tau %.2g", it, g_max, dec, ev$j,
           fresh, ns$tau))
       }
@@ -588,7 +588,7 @@ louis_obj <- function(model, par, q, lap, lp, hess, start, pos, mode, max_block 
         g_max > 0.5 * g_prev
       n_stall <- if (stalled) n_stall + 1L else 0L
       if (n_stall >= 2L) {
-        if (isTRUE(getOption("jaba.louis_debug"))) {
+        if (isTRUE(getOption("jaba.rtmb.louis_debug"))) {
           message(sprintf("louis inner: stopped at the floating-point limit of the objective (|g| %.3g)", g_max))
         }
         return(list(ok = TRUE, ev = ev, h = hh$h, o_h = hh$o_h, iters = it))
@@ -918,9 +918,9 @@ louis_obj <- function(model, par, q, lap, lp, hess, start, pos, mode, max_block 
 is_louis <- function(obj) !is.null(obj$jaba_louis)
 
 # louis 物件換成動差中心（moment_centre()）；不是 louis 物件或算不出來時不動，回 FALSE。
-# options(jaba.louis_moments = FALSE) 關掉（比較用）
+# options(jaba.rtmb.louis_moments = FALSE) 關掉（比較用）
 louis_moments <- function(obj, p) {
-  if (is.null(obj$moment_centre) || isFALSE(getOption("jaba.louis_moments"))) return(FALSE)
+  if (is.null(obj$moment_centre) || isFALSE(getOption("jaba.rtmb.louis_moments"))) return(FALSE)
   isTRUE(tryCatch(obj$moment_centre(p), error = function(e) FALSE))
 }
 
@@ -930,7 +930,7 @@ louis_moments <- function(obj, p) {
 # 「走一步 Newton 再重新置中」的做法。TPPCM 隨機題目 400 × 10：第 1 輪在起點格點上配到收斂要 84 秒，
 # 停在 -logLik 偏 21 的地方（E39）。失敗時回傳原起點
 louis_warmup <- function(obj, p, lower = -Inf, upper = Inf, max_burst = 10L, steps = 3L, tol = 1e-3) {
-  if (is.null(obj$moment_centre) || isFALSE(getOption("jaba.louis_moments"))) return(p)
+  if (is.null(obj$moment_centre) || isFALSE(getOption("jaba.rtmb.louis_moments"))) return(p)
   p0 <- p
   for (b in seq_len(max_burst)) {
     opt <- tryCatch(suppressWarnings(stats::nlminb(p, obj$fn, obj$gr, lower = lower, upper = upper,
@@ -959,7 +959,7 @@ louis_dispatch <- function(model, par, q, lap, lp, hess, start, pos, mode) {
   forced <- engine == "louis"
   why_not <- function(why) {
     if (backend == "anvl") anvl_stop(why)
-    if (forced) stop("jaba: laplace_engine = \"louis\" cannot be used here: ", why, call. = FALSE)
+    if (forced) stop("jaba.rtmb: laplace_engine = \"louis\" cannot be used here: ", why, call. = FALSE)
     NULL
   }
   if (length(model$layers$random) == 0) return(why_not("there is no Laplace layer"))
@@ -984,12 +984,12 @@ louis_dispatch <- function(model, par, q, lap, lp, hess, start, pos, mode) {
 # 求積中心（不重錄磁帶）算函數值，再換回來。中心用 ψ̂ 下的後驗動差（moment_centre()，和 adaptive_ml() 相同）。
 # 原本用 TMB Laplace 磁帶的 (ψ, θ) 聯合眾數：X1 之後點數不再加倍，TPPCM 400 × 10 在 sigma_a +2 SE 的節點
 # log 後驗偏 4.14，比該節點和眾數的落差 1.48 還大；動差中心偏 4e-5（研究線 X1 審查）。
-# 多維單位或動差算不出來時，退回聯合眾數。options(jaba.louis_moments = FALSE) 也用聯合眾數（比較用）
+# 多維單位或動差算不出來時，退回聯合眾數。options(jaba.rtmb.louis_moments = FALSE) 也用聯合眾數（比較用）
 louis_recentred <- function(model, lo) {
   lap <- model$obj
   sr <- model$layers$sr
   at_centre <- function(x, f) {
-    if (!is.null(lo$with_moments) && !isFALSE(getOption("jaba.louis_moments"))) {
+    if (!is.null(lo$with_moments) && !isFALSE(getOption("jaba.rtmb.louis_moments"))) {
       out <- lo$with_moments(x, f)
       if (!is.null(out)) return(out$value)
     }

@@ -1,0 +1,380 @@
+---
+title: "Getting started with jaba.rtmb"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with jaba.rtmb}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(width = 100)
+has_lme4 <- requireNamespace("lme4", quietly = TRUE)
+has_mirt <- requireNamespace("mirt", quietly = TRUE)
+```
+
+Write the model with `jaba_model({ ... })`, then fit it with one call to `jaba()`. The latent variables (abilities, random effects, latent classes) are integrated out of the likelihood. They are not sampled.
+
+The statements are vectorized, in the style of PyMC and Stan. There are no `for` loops, and the order of the statements does not matter. The data are in long format, one row per observation.
+
+Every chunk in this vignette runs when the package is checked. The examples in sections 2 to 4 use data from lme4 and mirt.
+
+```{r skipped, echo = FALSE, results = "asis"}
+missing <- c("lme4", "mirt")[!c(has_lme4, has_mirt)]
+if (length(missing) > 0) {
+  cat("Not installed when this vignette was built: ", paste(missing, collapse = ", "),
+    ". The chunks that need these packages were not run, so their output is missing below.\n", sep = "")
+}
+```
+
+## Five terms
+
+| Term | Meaning |
+|---|---|
+| Parameter | An unknown to estimate: a regression coefficient, an item difficulty, a variance. Its size does not grow with the sample |
+| Latent variable | One unobserved value per person (or group): an IRT ability, a random intercept, a latent class. More persons, more of them |
+| Integrate out | Instead of estimating each person's latent value, average over all its possible values. Only the parameters are left |
+| ML | Maximum likelihood: the parameter values under which the data are most probable |
+| Prior | The distribution of a parameter, `b0 ~ normal(0, 100)`. Under ML only its range is used (`half_normal` keeps an SD positive). Bayesian fitting (section 4) uses the values too |
+
+## 1. First example: regression
+
+```{r regression}
+library(jaba.rtmb)
+
+cars <- list(mpg = mtcars$mpg, wt = mtcars$wt, hp = mtcars$hp)
+
+reg <- jaba_model({
+  b0 ~ normal(0, 100)
+  b1 ~ normal(0, 100)
+  b2 ~ normal(0, 100)
+  sigma ~ half_normal(100)
+  mpg ~ normal(b0 + b1 * wt + b2 * hp, sigma, observed = TRUE)
+})
+
+fit <- jaba(reg, data = cars, method = "ml")
+fit
+```
+
+The first line of the printout gives minus the log-likelihood, the convergence code of the optimizer (0 means it reports convergence) and the largest gradient element at the estimate. `lm()` gives the same log-likelihood and the same coefficients:
+
+```{r regression-lm}
+ref <- lm(mpg ~ wt + hp, data = mtcars)
+c(jaba = as.numeric(logLik(fit)), lm = as.numeric(logLik(ref)))
+rbind(jaba = coef(fit)[c("b0", "b1", "b2")], lm = coef(ref))
+```
+
+`summary()` gives the estimates and their standard errors:
+
+```{r regression-summary}
+summary(fit)
+```
+
+`summary()` also runs checks. One of them compares the log-likelihood two SEs away from each estimate with its quadratic approximation. Here it warns about `sigma`, so a Wald interval for `sigma` is not reliable with these 32 cars. The standard errors of `b0`, `b1` and `b2` are smaller than those of `lm()` by the factor `sqrt((n - p) / n)`, because ML divides the residual sum of squares by `n` and `lm()` by `n - p`:
+
+```{r regression-se}
+se_jaba <- sqrt(diag(vcov(fit)))[c("b0", "b1", "b2")]
+se_lm <- sqrt(diag(vcov(ref)))
+rbind(ratio = se_jaba / se_lm, expected = sqrt((32 - 3) / 32))
+```
+
+Four rules:
+
+1. `mpg` is in `data`, so it is observed, and its line says so with `observed = TRUE`. The model stops without it. A misspelled name in `data` can then not turn an observed variable into an unknown one without notice. `b0`, `b1`, `b2` and `sigma` are not in `data`, so they are unknowns. Each unknown needs its own `~` line.
+2. One list holds everything: data, covariates and sizes such as `n_subj`. A vector of the same length as `mpg` is used row by row.
+3. No starting values are needed here. If a fit fails, give some: `jaba(reg, data = cars, method = "ml", inits = list(b0 = 20))`.
+4. `normal(mu, sigma)` takes the standard deviation, as in PyMC and Stan (not the precision of BUGS).
+
+`fitted()`, `residuals()` and `predict()` work as for `lm()`. `newdata` is a list that replaces entries of the data:
+
+```{r regression-predict}
+head(fitted(fit), 3)
+head(residuals(fit), 3)
+new_cars <- list(wt = c(2.5, 3.5), hp = c(100, 150))
+rbind(jaba = predict(fit, newdata = new_cars), lm = predict(ref, newdata = as.data.frame(new_cars)))
+```
+
+This is what happens without `observed = TRUE`:
+
+```{r strict, error = TRUE}
+reg_wrong <- jaba_model({
+  b0 ~ normal(0, 100)
+  sigma ~ half_normal(100)
+  mpg ~ normal(b0, sigma)
+})
+jaba(reg_wrong, data = cars, method = "ml")
+```
+
+## 2. Models with latent variables
+
+A latent variable is an unknown with one value per person or group. Declare it with `dim =` and say how to integrate it out with a pipe:
+
+| Pipe | Integration |
+|---|---|
+| `|> quadrature()` | Adaptive quadrature per person or group (10 points per dimension by default) |
+| `|> laplace()` | Laplace approximation (crossed designs, many dimensions per person) |
+| `|> enumerate()` | Exact sum over the values of a discrete unknown (latent classes) |
+
+### Random intercept and slope
+
+The model of `lme4::lmer(Reaction ~ Days + (1 | Subject) + (0 + Days | Subject), REML = FALSE)`:
+
+```{r sleep, eval = has_lme4}
+ss <- lme4::sleepstudy
+sleep <- list(rt = ss$Reaction, days = ss$Days, subj = as.integer(ss$Subject), n_subj = 18)
+
+sleep_model <- jaba_model({
+  b0 ~ normal(0, 1000)
+  b1 ~ normal(0, 1000)
+  sigma ~ half_normal(100)
+  tau0 ~ half_normal(100)
+  tau1 ~ half_normal(100)
+  u0 ~ normal(0, tau0, dim = n_subj) |> quadrature()
+  u1 ~ normal(0, tau1, dim = n_subj) |> quadrature()
+  rt ~ normal(b0 + u0[subj] + (b1 + u1[subj]) * days, sigma, observed = TRUE)
+})
+
+fit_sleep <- jaba(sleep_model, data = sleep, method = "ml")
+fit_sleep
+```
+
+`u0` has one value per subject (`dim = n_subj`), and `u0[subj]` picks the value of each row's subject. The printout lists `u0` and `u1` under `integrated out`. The log-likelihood next to that of lme4:
+
+```{r sleep-lmer, eval = has_lme4}
+ref <- lme4::lmer(Reaction ~ Days + (1 | Subject) + (0 + Days | Subject), data = ss, REML = FALSE)
+c(jaba = as.numeric(logLik(fit_sleep)), lmer = as.numeric(logLik(ref)))
+```
+
+There is no REML in jaba.rtmb, so compare with `REML = FALSE`.
+
+With latent variables, `fitted()` and `predict()` place them at their values given the data (`latent = "conditional"`, the default) or at the mean of their distribution (`latent = "population"`). Three days of subject 1, and of a subject with random effects of 0:
+
+```{r sleep-predict, eval = has_lme4}
+new_days <- list(days = c(0, 5, 9), subj = c(1L, 1L, 1L))
+rbind(conditional = predict(fit_sleep, newdata = new_days),
+  population = predict(fit_sleep, newdata = new_days, latent = "population"))
+```
+
+The group indices in `newdata` refer to the subjects of the fit.
+
+### Factor predictors and a Poisson GLMM
+
+The model of `lme4::glmer(TICKS ~ 0 + YEAR + (1 | BROOD), family = poisson)`. The simplest way to code a factor predictor is one intercept per level, `b[year]`. The factor goes into the list as it is, and its codes 1, 2, 3 are used as the index:
+
+```{r ticks, eval = has_lme4}
+gt <- lme4::grouseticks
+brood <- droplevels(gt$BROOD)
+ticks <- list(ticks = gt$TICKS, year = gt$YEAR, brood = brood, n_brood = nlevels(brood))
+
+ticks_model <- jaba_model({
+  b ~ normal(0, 10, dim = 3)
+  tau ~ half_normal(10)
+  u ~ normal(0, tau, dim = n_brood) |> quadrature()
+  ticks ~ poisson(log = b[year] + u[brood], observed = TRUE)
+})
+
+fit_ticks <- jaba(ticks_model, data = ticks, method = "ml")
+coef(fit_ticks)
+```
+
+For an intercept plus contrasts (as in `TICKS ~ YEAR`), fix the first level at 0 with `|> fix()`:
+
+```{r ticks-contrast, eval = has_lme4}
+ticks_contrast <- jaba_model({
+  b0 ~ normal(0, 10)
+  d ~ normal(0, 10, dim = 3) |> fix(c(0, NA, NA))
+  tau ~ half_normal(10)
+  u ~ normal(0, tau, dim = n_brood) |> quadrature()
+  ticks ~ poisson(log = b0 + d[year] + u[brood], observed = TRUE)
+})
+fit_contrast <- jaba(ticks_contrast, data = ticks, method = "ml")
+coef(fit_contrast)
+c(first = as.numeric(logLik(fit_ticks)), contrast = as.numeric(logLik(fit_contrast)))
+```
+
+The fit above uses 10 quadrature points per brood. `glmer()` uses the Laplace approximation by default (`nAGQ = 1`), so its log-likelihood is a little different. With `nAGQ = 10` the estimates of `glmer()` can be compared with those above, but its log-likelihood then omits a constant and cannot be compared:
+
+```{r ticks-glmer, eval = has_lme4}
+g1 <- lme4::glmer(TICKS ~ 0 + YEAR + (1 | BROOD), data = gt, family = poisson)
+g10 <- lme4::glmer(TICKS ~ 0 + YEAR + (1 | BROOD), data = gt, family = poisson, nAGQ = 10)
+c(jaba = as.numeric(logLik(fit_ticks)), glmer_nAGQ_1 = as.numeric(logLik(g1)),
+  glmer_nAGQ_10 = as.numeric(logLik(g10)))
+rbind(jaba = coef(fit_ticks),
+  glmer_nAGQ_10 = c(lme4::fixef(g10), as.data.frame(lme4::VarCorr(g10))$sdcor))
+```
+
+Writing `|> laplace()` in place of `|> quadrature()` gives the Laplace approximation in jaba.rtmb too. The vignette "Validation against other packages" compares that fit with `glmer()`.
+
+### IRT: Rasch and 2PL
+
+The responses go in long format: `y`, `person` and `item`, one row per response.
+
+```{r lsat, eval = has_mirt}
+y_wide <- as.matrix(mirt::expand.table(mirt::LSAT7))   # 1000 persons x 5 items
+n_person <- nrow(y_wide)
+n_item <- ncol(y_wide)
+lsat7 <- list(
+  y = as.vector(y_wide),
+  person = rep(seq_len(n_person), times = n_item),
+  item = rep(seq_len(n_item), each = n_person),
+  n_person = n_person,
+  n_item = n_item
+)
+
+# Rasch: all slopes 1, estimate the difficulties b and the SD of ability
+rasch <- jaba_model({
+  b ~ normal(0, 2, dim = n_item)
+  s_theta ~ half_normal(2)
+  theta ~ normal(0, s_theta, dim = n_person) |> quadrature()
+  y ~ bernoulli(logit = theta[person] - b[item], observed = TRUE)
+})
+fit_rasch <- jaba(rasch, data = lsat7, method = "ml")
+fit_rasch
+```
+
+In the 2PL the slopes are estimated, so the SD of ability is fixed at 1. Otherwise the slopes and the SD cannot be told apart. The slopes are positive, so the model writes them as `exp(log_a)`:
+
+```{r twopl, eval = has_mirt}
+twopl <- jaba_model({
+  log_a ~ normal(0, 1, dim = n_item)
+  b ~ normal(0, 2, dim = n_item)
+  theta ~ normal(0, 1, dim = n_person) |> quadrature()
+  y ~ bernoulli(logit = exp(log_a[item]) * (theta[person] - b[item]), observed = TRUE)
+})
+fit_2pl <- jaba(twopl, data = lsat7, method = "ml")
+fit_2pl
+anova(fit_rasch, fit_2pl)
+```
+
+Without the pipe, `theta` would be 1000 parameters estimated one by one. `jaba()` warns about that:
+
+```{r no-pipe, eval = has_mirt}
+no_pipe <- jaba_model({
+  log_a ~ normal(0, 1, dim = n_item)
+  b ~ normal(0, 2, dim = n_item)
+  theta ~ normal(0, 1, dim = n_person)
+  y ~ bernoulli(logit = exp(log_a[item]) * (theta[person] - b[item]), observed = TRUE)
+})
+m <- jaba(no_pipe, data = lsat7)
+```
+
+When in doubt, read the list that `fit` prints. Per-person quantities belong under `integrated out` or `summed over classes`, not under `parameters`.
+
+### Latent class analysis
+
+```{r lca, eval = has_mirt}
+lca <- jaba_model({
+  pi ~ dirichlet(c(1, 1))                        # class proportions, summing to 1
+  p ~ uniform(0, 1, dim = c(2, n_item))          # probability that class k answers item j correctly
+  z ~ categorical(pi, dim = n_person) |> enumerate()
+  y ~ bernoulli(p = p[z[person], item], observed = TRUE)
+})
+fit_lca <- jaba(lca, data = lsat7, method = "ml",
+  inits = list(p = matrix(c(0.3, 0.7), 2, n_item)))
+fit_lca
+jaba_values(fit_lca)
+head(post_class(fit_lca), 3)   # class probabilities of the first three persons
+```
+
+`z` is discrete, so `enumerate()` sums over the two classes exactly. The starting values of `p` make the classes differ at the start. Class labels are arbitrary: read `p` to see which class is which.
+
+The default starting values are the same for every class. When a fit from them stops at the one-class solution, `jaba_ml()` tries four random starting points and says so:
+
+```{r lca-default, eval = has_mirt}
+set.seed(1)
+fit_lca2 <- jaba(lca, data = lsat7, method = "ml")
+c(with_inits = as.numeric(logLik(fit_lca)), default_start = as.numeric(logLik(fit_lca2)))
+```
+
+`summary(fit_lca)` shows `alr(pi)`, which is `log(pi[1] / pi[2])`, the unconstrained scale used for fitting. `jaba_values()` gives the proportions.
+
+## 3. Results
+
+| Function | What it gives |
+|---|---|
+| `fit` | Minus the log-likelihood, convergence, and how each unknown was handled |
+| `summary(fit)` | Estimates (`est`) and SEs (`se`) on the scale used for fitting. `est_orig` and `se_orig` are on the original scale (a parameter with a `lognormal` prior is fitted on the log scale) |
+| `summary(fit, scale = "original")` | Estimates, SEs, z, p and Wald intervals on the original scale |
+| `coef(fit)`, `vcov(fit)` | The estimates as a named vector, and their covariance matrix |
+| `jaba_values(fit)` | All parameters on the original scale, in the shapes of the model (`p` above is a 2 x 5 matrix) |
+| `logLik(fit)`, `AIC(fit)`, `BIC(fit)`, `anova(fit1, fit2)` | Model comparison |
+| `jaba_fit_indices(fit, n = persons)` | AIC, BIC, sample-size adjusted BIC |
+| `jaba_delta(fit, fun)` | Delta-method SEs for a function of the estimates |
+| `fitted(fit)`, `residuals(fit)`, `predict(fit, newdata = )` | The mean of the observed variable at the estimates, see `?predict.jaba_fit` |
+| `post_class(fit)` | Latent class models: class probabilities per person |
+| `jaba_casewise(fit)$eap` | Each person's latent value (EAP). `$post_sd` is its posterior SD |
+
+On the 2PL fit:
+
+```{r results, eval = has_mirt}
+summary(fit_2pl, scale = "original")
+jaba_fit_indices(fit_2pl, n = n_person)
+nobs(fit_2pl)
+
+# slopes on the original scale, with delta-method SEs
+jaba_delta(fit_2pl, function(v) c(a = exp(v$log_a)))[, c("term", "est", "se")]
+
+# ability estimates (EAP) and their posterior SDs
+cw <- jaba_casewise(fit_2pl)
+cbind(eap = cw$eap, post_sd = cw$post_sd)[c(1, 500, 1000), ]
+```
+
+`nobs()` is the number of units when the model has a latent variable per unit (1000 persons here), and `BIC()` uses it.
+
+## 4. Bayesian fitting
+
+ML gives each parameter one best value and an SE. Bayesian fitting gives each parameter a posterior distribution. Now the prior values matter, so write priors you believe (`normal(0, 1000)` means "almost no opinion"). The model stays the same. Change `method`:
+
+| `method` | How |
+|---|---|
+| `"bayes"` (`jaba_elgm()`) | Quadrature: points placed around the posterior mode, no sampling |
+| `"mcmc"` (`jaba_mcmc()`) | Sampling: 4 chains of random-walk Metropolis over the parameters |
+| `"stan"` | NUTS through tmbstan |
+
+ELGM is the name of the method (extended latent Gaussian model, Stringer et al. 2023). The output title reads `ELGM, AGHQ (k = 3)`, AGHQ being how the points are placed. The latent variables stay integrated out. Settings of the estimator follow `method`, for example `jaba(model, data = dat, method = "mcmc", iter = 20000)`.
+
+sleepstudy with a random intercept:
+
+```{r bayes, eval = has_lme4}
+sleep_ri <- jaba_model({
+  b0 ~ normal(0, 1000)
+  b1 ~ normal(0, 1000)
+  sigma ~ half_normal(100)
+  tau ~ half_normal(100)
+  u ~ normal(0, tau, dim = n_subj) |> quadrature()
+  rt ~ normal(b0 + u[subj] + b1 * days, sigma, observed = TRUE)
+})
+fit_b <- jaba(sleep_ri, data = sleep, method = "bayes")
+fit_b
+```
+
+`mean` and `sd` are the posterior mean and SD. `q025` and `q975` bound the 95% credible interval. `log evidence` is the log marginal likelihood, which includes the priors. The printout ends with checks: the distance to the mode, and the grid against importance sampling.
+
+The two sampling methods are not run in this vignette. They take the same model and data:
+
+```{r mcmc, eval = FALSE}
+fit_m <- jaba(sleep_ri, data = sleep, method = "mcmc")   # prints ess and rhat per parameter
+fit_s <- jaba(sleep_ri, data = sleep, method = "stan")   # needs tmbstan
+```
+
+### One model, several fits
+
+Every `jaba(model, data = , method = )` builds the model again. Without `method`, `jaba()` builds it once and does not fit:
+
+```{r several, eval = has_lme4}
+mod <- jaba(sleep_ri, data = sleep)
+mod
+fit_ml <- jaba_ml(mod)
+fit_b2 <- jaba_elgm(mod)   # rebuilds once with the priors added, and says so
+```
+
+## 5. Choosing the integration method
+
+For each person-level unknown, `quadrature()` is the first choice when the persons (or groups) are independent and each has a few latent dimensions. `laplace()` is for crossed designs, many dimensions per person, or effects with much information each (random items, groups, raters). `enumerate()` sums a discrete unknown exactly. `grid(nodes = )`, `vi()`, `cut()` and `fix()` are described in `?jaba_model`, together with the full list of distributions.
+
+## Where to go next
+
+- `vignette("validation", package = "jaba.rtmb")` compares fits with lme4, glmmTMB, ordinal, MASS, lavaan, mirt, quantreg and poLCA on public data.
+- `?jaba_model` for the model language, `?jaba_ml`, `?jaba_elgm` and `?jaba_mcmc` for the estimators.
+- `jaba_rtmb()` wraps a hand-written RTMB objective. BUGS code is read by the separate package jabaBugs.

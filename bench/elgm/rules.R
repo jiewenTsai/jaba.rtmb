@@ -27,7 +27,7 @@ run_rules <- function(cs, ref_grid, grids) {
   }
   ref <- run_ref()
   for (g in grids) {
-    old <- options(jaba.sparse_rule = g$rule %||% "nHe")
+    old <- options(jaba.rtmb.sparse_rule = g$rule %||% "nHe")
     f <- tryCatch(suppressMessages(jaba_elgm(cs$model, grid = g$grid, k = g$k, cores = bench_cores)),
       error = function(e) e)
     options(old)

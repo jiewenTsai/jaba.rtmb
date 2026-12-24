@@ -27,8 +27,119 @@ model_structure <- function(model) {
   out <- list(params = params, levels = levels, units = list_units,
     identification = structure_identification(model, latent),
     asymptotics = structure_asymptotics(model, levels))
+  # 第二階段（doc2 §6）：完整巢狀樹、GRC 線性預測子分解、潛在結構 B 矩陣與線性高斯解析邊際化偵測
+  p2 <- structure_phase2(model, latent, levels)
+  out$tree <- p2$tree
+  out$predictors <- p2$predictors
+  out$B_matrix <- p2$B_matrix
+  out$linear_gaussian <- p2$linear_gaussian
+  out$cse_count <- p2$cse_count
   class(out) <- "jaba_structure"
   out
+}
+
+structure_phase2 <- function(model, latent, levels) {
+  ir <- model$ir
+  lay <- model$layers
+  rules <- list()
+  for (v in lay$sr %||% character()) rules[[v]] <- list(rule = "quadrature")
+  for (v in lay$random %||% character()) rules[[v]] <- list(rule = "laplace")
+  for (v in lay$marginalize %||% character()) rules[[v]] <- list(rule = "enumerate")
+  gp <- tryCatch(jaba.ir::ir_graph_plan(ir, rules = rules), error = \(e) NULL)
+  templates <- if (!is.null(gp)) gp$determ$templates else list()
+  est_vars <- if (!is.null(gp)) gp$est_vars else jaba.ir::ir_unknown_vars(ir)
+
+  # 1. 完整巢狀消去樹（直接整合 ir_graph_plan$elim_tree 與多層 levels）
+  nested_edges <- if (nrow(levels) > 0L && any(!is.na(levels$parent))) {
+    lv_p <- levels[!is.na(levels$parent), , drop = FALSE]
+    data.frame(child = lv_p$vars, parent = lv_p$parent, relation = lv_p$relation, stringsAsFactors = FALSE)
+  } else {
+    data.frame(child = character(), parent = character(), relation = character(), stringsAsFactors = FALSE)
+  }
+  tree <- list(
+    kind = if (!is.null(gp)) gp$elim_tree$kind else "none",
+    n_levels = if (nrow(levels) > 0L) as.integer(max(levels$level)) else 0L,
+    order = if (!is.null(gp) && !is.null(gp$elim_tree$order)) gp$elim_tree$order else levels$vars,
+    edges = nested_edges,
+    is_tree = nrow(nested_edges) > 0L && all(nested_edges$relation == "nested")
+  )
+
+  # 2. GRC 預測子分解（predictors）：觀測宣告對每個潛在變數是否線性、載荷式與固定錨點偵測
+  pred_rows <- list()
+  all_obs_gauss <- TRUE
+  for (k in ir$order) {
+    d <- ir$decls[[k]]
+    if (!identical(d$type, "stoch") || !isTRUE(ir$vars[[d$target]]$data)) next
+    if (!identical(d$dist, "dnorm") || isTRUE(d$truncated)) all_obs_gauss <- FALSE
+    da <- lapply(jaba.ir::ir_dist_args(d), \(e) jaba.ir::ir_inline_expr(ir, e, templates = templates, expand_ranges = FALSE))
+    loc_expr <- da$mean %||% da$eta %||% da$prob %||% da$lambda
+    # 拆連結函數外殼（ilogit / phi / exp）取得線性預測子
+    link_nm <- "identity"
+    if (is.call(loc_expr) && is.name(loc_expr[[1L]]) &&
+        as.character(loc_expr[[1L]]) %in% c("ilogit", "expit", "phi", "iprobit", "icloglog", "exp")) {
+      link_nm <- as.character(loc_expr[[1L]])
+      loc_expr <- loc_expr[[2L]]
+    }
+    # 若高斯反應的尺度依賴潛在變數，也不屬線性高斯
+    if (identical(d$dist, "dnorm")) {
+      sc_expr <- da$sd %||% da$tau %||% da$var
+      if (!is.null(sc_expr) && length(intersect(all.vars(sc_expr), latent)) > 0L) all_obs_gauss <- FALSE
+    }
+    if (is.null(loc_expr)) next
+    l_in <- intersect(all.vars(loc_expr), latent)
+    for (lv in l_in) {
+      lf <- jaba.ir::ir_linear_form(loc_expr, lv)
+      if (!isTRUE(lf$ok)) all_obs_gauss <- FALSE
+      c1_txt <- if (isTRUE(lf$ok)) paste(deparse(lf$c1, width.cutoff = 200L), collapse = "") else NA_character_
+      c1_fixed <- isTRUE(lf$ok) && length(intersect(all.vars(lf$c1), setdiff(est_vars, latent))) == 0L
+      pred_rows[[length(pred_rows) + 1L]] <- data.frame(
+        response = d$target, dist = d$dist, link = link_nm, latent = lv,
+        affine = isTRUE(lf$ok), loading = c1_txt, loading_fixed = c1_fixed,
+        stringsAsFactors = FALSE
+      )
+    }
+  }
+  predictors <- if (length(pred_rows) > 0L) do.call(rbind, pred_rows) else {
+    data.frame(response = character(), dist = character(), link = character(), latent = character(),
+      affine = logical(), loading = character(), loading_fixed = logical(), stringsAsFactors = FALSE)
+  }
+
+  # 3. 潛在結構 B 矩陣（latent-to-latent 結構迴歸邊）與先驗高斯檢查
+  b_rows <- list()
+  all_lat_gauss <- length(latent) > 0L
+  for (lv in latent) {
+    ks <- which(vapply(ir$decls, \(d) identical(d$type, "stoch") && identical(d$target, lv), logical(1)))
+    for (k in ks) {
+      d <- ir$decls[[k]]
+      if (!(d$dist %in% c("dnorm", "dmnorm")) || isTRUE(d$truncated)) all_lat_gauss <- FALSE
+      da <- lapply(jaba.ir::ir_dist_args(d), \(e) jaba.ir::ir_inline_expr(ir, e, templates = templates, expand_ranges = FALSE))
+      mu_e <- da$mean %||% da$mu
+      if (is.null(mu_e)) next
+      sc_e <- da$sd %||% da$tau %||% da$cov %||% da$prec
+      if (!is.null(sc_e) && length(intersect(all.vars(sc_e), latent)) > 0L) all_lat_gauss <- FALSE
+      parents <- intersect(all.vars(mu_e), setdiff(latent, lv))
+      for (pv in parents) {
+        lf <- jaba.ir::ir_linear_form(mu_e, pv)
+        if (!isTRUE(lf$ok)) all_lat_gauss <- FALSE
+        b_rows[[length(b_rows) + 1L]] <- data.frame(
+          from = pv, to = lv, affine = isTRUE(lf$ok),
+          coef = if (isTRUE(lf$ok)) paste(deparse(lf$c1, width.cutoff = 200L), collapse = "") else NA_character_,
+          stringsAsFactors = FALSE
+        )
+      }
+    }
+  }
+  B_matrix <- if (length(b_rows) > 0L) do.call(rbind, b_rows) else {
+    data.frame(from = character(), to = character(), affine = logical(), coef = character(), stringsAsFactors = FALSE)
+  }
+
+  list(
+    tree = tree,
+    predictors = predictors,
+    B_matrix = B_matrix,
+    linear_gaussian = isTRUE(all_obs_gauss && all_lat_gauss && length(lay$marginalize %||% character()) == 0L),
+    cse_count = if (!is.null(gp)) length(gp$cse %||% list()) else 0L
+  )
 }
 
 # 每個變數一列：角色（psi 外層參數、theta 潛在、obs 觀測、det 決定性、gen 生成量）、層、元素數、轉換、
@@ -117,7 +228,7 @@ structure_groups <- function(model, latent) {
 
 # 層級：只被資料用到的潛在變數是 1；先驗被第 l 層潛在變數讀到的是 l + 1（經過決定性列也算）
 structure_level_of <- function(model, vars, latent, depth = 0) {
-  if (depth > length(latent)) stop("jaba: model_structure(): latent variables depend on each other in a cycle")
+  if (depth > length(latent)) stop("jaba.rtmb: model_structure(): latent variables depend on each other in a cycle")
   ir <- model$ir
   rows <- ir_var_rows(ir, vars)
   down <- ir_dependents(ir, rows, self = FALSE, stoch_only = TRUE)
@@ -227,6 +338,19 @@ print.jaba_structure <- function(x, ...) {
   if (nrow(x$identification) > 0) {
     cat("  latent priors (location / scale fixed or free):\n")
     print(x$identification, row.names = FALSE)
+  }
+  if (!is.null(x$predictors) && nrow(x$predictors) > 0L) {
+    cat("  predictors (GRC decomposition):\n")
+    print(x$predictors, row.names = FALSE)
+  }
+  if (!is.null(x$B_matrix) && nrow(x$B_matrix) > 0L) {
+    cat("  latent structural paths (B matrix):\n")
+    print(x$B_matrix, row.names = FALSE)
+  }
+  if (!is.null(x$linear_gaussian)) {
+    cat(sprintf("  tree: %s (levels = %d), linear_gaussian = %s, cse = %d\n",
+      x$tree$kind %||% "none", as.integer(x$tree$n_levels %||% 0L),
+      if (isTRUE(x$linear_gaussian)) "TRUE" else "FALSE", as.integer(x$cse_count %||% 0L)))
   }
   a <- x$asymptotics
   cat(sprintf("  outer dimension d = %d", a$d))

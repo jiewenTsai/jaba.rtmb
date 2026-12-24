@@ -132,7 +132,7 @@ ir_sim_truncate <- function(draw, n, lo, hi) {
     if (length(bad) == 0) return(x)
     x[bad] <- draw(bad)
   }
-  stop("jaba: simulate(): could not draw inside the truncation bounds", call. = FALSE)
+  stop("jaba.rtmb: simulate(): could not draw inside the truncation bounds", call. = FALSE)
 }
 
 # 順向抽一組資料。values：各變數現值（外層參數已放估計值）；outer：不抽的隨機變數（外層參數）
@@ -211,7 +211,7 @@ ir_simulate_once <- function(ir, values, outer) {
 ir_simulate <- function(fit, nsim) {
   model <- fit$model
   ir <- model$ir
-  if (is.null(ir)) stop("simulate(): needs a model built from BUGS code or the embedded syntax", call. = FALSE)
+  if (is.null(ir)) stop("simulate(): needs a model built from jaba_model() code", call. = FALSE)
   values <- ir$values
   est <- fit_values(fit, internal = TRUE)
   for (v in names(est)) values[[v]] <- est[[v]]

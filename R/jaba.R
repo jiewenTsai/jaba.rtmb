@@ -102,7 +102,7 @@ jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL
                  silent = TRUE, method = NULL, ...) {
   if (!inherits(code, "jaba_dsl")) {
     # 測試與黃金值用的內部入口：BUGS 碼照舊交給 jaba_build_code()，引數照原本的位置與名稱對應
-    if (isTRUE(getOption("jaba.internal_bugs"))) {
+    if (isTRUE(getOption("jaba.rtmb.internal_bugs"))) {
       cl <- sys.call()
       cl[[1]] <- jaba_build_code
       return(eval(cl, parent.frame()))
@@ -113,7 +113,7 @@ jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL
       paste0("`code` must be a model from jaba_model(). BUGS code (JAGS, WinBUGS, nimble) is read by the ",
         "jabaBugs package: https://github.com/jiewenTsai/jabaBugs")
     }
-    stop("jaba: ", what, call. = FALSE)
+    stop("jaba.rtmb: ", what, call. = FALSE)
   }
   # 內部建模函數的其他引數（fixed、latent、sr_grid ...）只給 BUGS 碼用；內嵌語法用管線選積分方式
   # 名單寫明，不從 formals() 推：bench/golden 把 jaba_build_code 換成只有 ... 的包裝
@@ -121,7 +121,7 @@ jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL
     "map", "dcat_sum_one", "sr_adaptive", "latent")
   bad <- intersect(names(list(...)), build_only)
   if (length(bad) > 0) {
-    stop(sprintf(paste0("jaba: %s %s not an argument of jaba(); in jaba_model(), choose how an unknown is ",
+    stop(sprintf(paste0("jaba.rtmb: %s %s not an argument of jaba(); in jaba_model(), choose how an unknown is ",
       "integrated with a pipe such as |> quadrature() or |> laplace(), fix values with |> fix(), and give ",
       "sizes and constants in `data`"), paste0("`", bad, "`", collapse = ", "),
       if (length(bad) == 1) "is" else "are"), call. = FALSE)
@@ -144,7 +144,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
   # method 給了就直接估計（jaba(code, dat, method = "bayes")）；貝氏方法直接建 bayes = TRUE，不必重建
   est_args <- list(...)
   if (is.null(method) && length(est_args) > 0) {
-    stop("jaba: unused arguments (", paste(names(est_args), collapse = ", "),
+    stop("jaba.rtmb: unused arguments (", paste(names(est_args), collapse = ", "),
       "); settings for the estimator need `method`, for example method = \"bayes\"", call. = FALSE)
   }
   if (!is.null(method)) {
@@ -195,7 +195,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     if (!is.null(tr$sr_grid)) sr_grid <- tr$sr_grid
     if (!is.null(tr$vi)) {
       if (!is.null(method) && method != "vi") {
-        stop("jaba: the model uses vi(), so give method = \"vi\" or leave `method` out", call. = FALSE)
+        stop("jaba.rtmb: the model uses vi(), so give method = \"vi\" or leave `method` out", call. = FALSE)
       }
       method <- "vi"
       est_args <- utils::modifyList(tr$vi, est_args)
@@ -210,7 +210,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
   # BUGS 碼裡的 cut(x)（WinBUGS／OpenBUGS）：x 的每一處使用都包了 cut() 時，同內嵌語法的 |> cut()（doc3 §4.5）
   if (is.call(code) && bugs_has_cut(code)) {
     if (length(c(fixed, random, sr, marginalize)) > 0) {
-      stop("jaba: with cut() in BUGS code, choose the integration with `latent =`", call. = FALSE)
+      stop("jaba.rtmb: with cut() in BUGS code, choose the integration with `latent =`", call. = FALSE)
     }
     return(jaba_cut(code, data, constants, inits, method, est_args, silent, build = list(latent = latent)))
   }
@@ -253,7 +253,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
       # 別名：印出來的方法名稱也可以用（laplace、sum、grid、quadrature）
       alias <- c(laplace = "random", sum = "marginalize", grid = "sr", quadrature = "sr")
       if (!is.null(names(latent)) && "quadrature" %in% names(latent) && any(c("sr", "grid") %in% names(latent))) {
-        stop("jaba: give `quadrature` (adaptive) or `sr`/`grid` (fixed grid) in `latent`, not both", call. = FALSE)
+        stop("jaba.rtmb: give `quadrature` (adaptive) or `sr`/`grid` (fixed grid) in `latent`, not both", call. = FALSE)
       }
       want_quad <- !is.null(names(latent)) && "quadrature" %in% names(latent)
       want_grid <- !is.null(names(latent)) && any(c("sr", "grid") %in% names(latent))
@@ -262,7 +262,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
         names(latent)[hit] <- alias[names(latent)[hit]]
       }
       if (is.null(names(latent)) || !all(names(latent) %in% ok)) {
-        stop(paste0("jaba: a list `latent` must be named by method: list(quadrature = ..., grid = ..., ",
+        stop(paste0("jaba.rtmb: a list `latent` must be named by method: list(quadrature = ..., grid = ..., ",
           "laplace = ..., sum = ...) (or sr = fixed grid, random = Laplace, marginalize = sum)"), call. = FALSE)
       }
       user_all <- unlist(latent, use.names = FALSE)
@@ -312,16 +312,16 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     } else {
       ""
     }
-    stop("jaba: there is nothing to estimate: name at least one variable in `fixed`.", hint, call. = FALSE)
+    stop("jaba.rtmb: there is nothing to estimate: name at least one variable in `fixed`.", hint, call. = FALSE)
   }
   if (!is.null(sr_adaptive) && !identical(sr_grid, seq(-7, 7, 0.2))) {
-    message(sprintf(paste0("jaba: `sr_grid` is not used: the sr variables are integrated by adaptive quadrature ",
+    message(sprintf(paste0("jaba.rtmb: `sr_grid` is not used: the sr variables are integrated by adaptive quadrature ",
       "(%d points per dimension). For a fixed grid use latent = list(grid = ...)"), sr_adaptive))
   }
   if (length(inits) > 0 && !is.null(names(inits))) {
     unknown_inits <- setdiff(names(inits), all.vars(code))
     if (length(unknown_inits) > 0) {
-      warning(sprintf("jaba: `inits` names %s, which %s not in the code; ignored", paste(unknown_inits, collapse = ", "),
+      warning(sprintf("jaba.rtmb: `inits` names %s, which %s not in the code; ignored", paste(unknown_inits, collapse = ", "),
         if (length(unknown_inits) == 1) "is" else "are"), call. = FALSE)
     }
   }
@@ -346,14 +346,14 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
         if (roles[[v]] %in% c("sd", "prec", "var")) prior_scale(ir, v, data)
       })
       ir <- fill_inits(ir, no_start, mult = product_factors(code, given), roles = roles, scale = scale)
-      message(sprintf("jaba: starting values for %s were taken from the priors (give `inits` to choose them)",
+      message(sprintf("jaba.rtmb: starting values for %s were taken from the priors (give `inits` to choose them)",
         paste(no_start, collapse = ", ")))
     }
   }
   if (!is.null(sr_adaptive)) {
-    if (length(sr) == 0) stop("jaba: `sr_adaptive` needs variables in `sr`", call. = FALSE)
-    if (!is.null(integrate)) stop("jaba: give `sr_adaptive` or `integrate`, not both", call. = FALSE)
-    if (length(sr_adaptive) != 1 || sr_adaptive < 1) stop("jaba: `sr_adaptive` is the number of points per dimension", call. = FALSE)
+    if (length(sr) == 0) stop("jaba.rtmb: `sr_adaptive` needs variables in `sr`", call. = FALSE)
+    if (!is.null(integrate)) stop("jaba.rtmb: give `sr_adaptive` or `integrate`, not both", call. = FALSE)
+    if (length(sr_adaptive) != 1 || sr_adaptive < 1) stop("jaba.rtmb: `sr_adaptive` is the number of points per dimension", call. = FALSE)
   }
   parsed$ir <- ir
   br <- jaba_build(code, constants = constants, data = data, inits = inits, fixed = fixed, random = random,
@@ -370,7 +370,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
       par_vars <- names(br$obj$par)
       unknown <- setdiff(names(val), par_vars)
       if (any(names(val) == "") || length(unknown) > 0) {
-        stop(sprintf("jaba: every name in `%s` must be an outer parameter (%s); unknown: %s", b,
+        stop(sprintf("jaba.rtmb: every name in `%s` must be an outer parameter (%s); unknown: %s", b,
           paste(unique(par_vars), collapse = ", "), paste(c(unknown, if (any(names(val) == "")) "\"\""),
             collapse = ", ")), call. = FALSE)
       }
@@ -378,7 +378,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
       next
     }
     if (!length(val) %in% c(1, n_par)) {
-      stop(sprintf("jaba: `%s` has length %d; give one value, %d (one per element of model$obj$par), or a vector named by variable",
+      stop(sprintf("jaba.rtmb: `%s` has length %d; give one value, %d (one per element of model$obj$par), or a vector named by variable",
         b, length(val), n_par), call. = FALSE)
     }
     bounds[[b]] <- rep_len(val, n_par)
@@ -410,13 +410,13 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
   run_method(model, method, est_args)
 }
 
-# jaba(method = ) 的名稱：ml、bayes（= elgm）、mcmc（= MH）、stan（= NUTS）、vi（變分近似）
+# jaba(method = ) 的名稱：ml、bayes（= elgm）、mcmc（= MH）、stan（= NUTS）、vi / variational（變分近似）
 match_method <- function(method) {
-  ok <- c("ml", "bayes", "elgm", "mcmc", "mh", "stan", "vi")
+  ok <- c("ml", "bayes", "elgm", "mcmc", "mh", "stan", "vi", "variational")
   if (!is.character(method) || length(method) != 1 || !method %in% ok) {
-    stop("jaba: `method` must be one of \"ml\", \"bayes\", \"mcmc\", \"stan\" or \"vi\"", call. = FALSE)
+    stop("jaba.rtmb: `method` must be one of \"ml\", \"bayes\", \"mcmc\", \"stan\", \"variational\" or \"vi\"", call. = FALSE)
   }
-  c(ml = "ml", bayes = "bayes", elgm = "bayes", mcmc = "mcmc", mh = "mcmc", stan = "stan", vi = "vi")[[method]]
+  c(ml = "ml", bayes = "bayes", elgm = "bayes", mcmc = "mcmc", mh = "mcmc", stan = "stan", vi = "vi", variational = "vi")[[method]]
 }
 
 run_method <- function(model, method, args) {
@@ -523,13 +523,17 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
 #' @param n_starts Number of starting points. The first is `start` (or the
 #'   model's starting values); the others perturb it at random (a fixed seed,
 #'   so the result is reproducible). The fit with the smallest -logLik is
-#'   returned, with all runs in `$starts`. Mixtures need this: the default
-#'   starting values give every class the same parameters, a saddle point
-#'   where the optimizer stops at the one-class solution.
+#'   returned, with all runs in `$starts`. The default starting values of a
+#'   mixture give every class the same parameters, often a saddle point where
+#'   the optimizer stops at the one-class solution. When that happens and you
+#'   gave neither `start` nor `inits`, four perturbed starts are tried
+#'   (with a message) as if `n_starts = 5`. Starting values you give are used as they
+#'   are, with a warning when the classes stay identical. A larger `n_starts`
+#'   is still advisable: mixtures often have several local maxima.
 #' @details Adaptive quadrature records every grid point in the tape. When
 #'   that would not fit in memory and the model has no Laplace layer, a
 #'   memory-saving tape (one model evaluation recorded once and called at every
-#'   point) is used instead; `options(jaba.quad_tape = "expand")` or
+#'   point) is used instead; `options(jaba.rtmb.quad_tape = "expand")` or
 #'   `"atomic"` chooses it yourself (default `"auto"`).
 #'
 #'   With adaptive quadrature and a Laplace layer, `control` also takes two
@@ -567,7 +571,10 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
 #'   convergence, or when it did not but the estimate is within 0.001 joint
 #'   standard errors of the optimum by the Newton decrement
 #'   \eqn{\sqrt{g^\top H^{-1} g}}{sqrt(g' H^-1 g)}, after up to three Newton
-#'   steps; then `opt$newton_decrement` and `opt$message_nlminb` record it)
+#'   steps; then `opt$newton_decrement` and `opt$message_nlminb` record it;
+#'   with a Laplace or asymmetric Laplace likelihood, which has kinks, a
+#'   quasi-Newton method for nonsmooth functions (Lewis & Overton, 2013) takes
+#'   over from `nlminb()`, and 0 means that no nearby point is lower)
 #'   and `opt$message`, `max_grad` (largest absolute gradient,
 #'   parameters at a bound left out), `n_nan_eval` (non-finite evaluations
 #'   that the optimizer stepped back from), and for adaptive quadrature
@@ -579,6 +586,10 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
 #'   for weights `cov` (sandwich) and `cov_model`; with `n_starts` the table
 #'   `starts`.
 #' @references
+#' Lewis, A. S., & Overton, M. L. (2013). Nonsmooth optimization via
+#' quasi-Newton methods. *Mathematical Programming*, 141, 135-163.
+#' \doi{10.1007/s10107-012-0514-2}
+#'
 #' Louis, T. A. (1982). Finding the observed information matrix when using the
 #' EM algorithm. *Journal of the Royal Statistical Society: Series B*, 44,
 #' 226--233. \doi{10.1111/j.2517-6161.1982.tb01203.x}
@@ -603,12 +614,22 @@ jaba_ml <- function(model, data = NULL, ..., start = NULL, control = list(), che
   }
   if (n_starts > 1) return(multi_start_ml(model, start, control, check_grid, weights, n_starts))
   fit <- ml_one(model, start, control, check_grid, weights)
+  # 預設起始值讓每一類的參數都一樣，那是鞍點：使用者沒有自己給起始值時，換幾個打散的起點再估。
+  # 自己給的起始值照用，只警告
+  own_start <- !is.null(start) || is.null(model$input) || length(model$input$inits) > 0
+  if (!own_start && identical_classes(fit)) {
+    message("jaba_ml: the default starting values give every class the same parameters and the fit stopped at the ",
+      "one-class solution; trying 4 random starting points (set `n_starts` or `inits` to choose them)")
+    fit <- multi_start_ml(model, start, control, check_grid, weights, n_starts = 5, first = fit)
+    return(fit)
+  }
   warn_identical_classes(fit)
   fit
 }
 
-# 多個起始值：第一個是 start（或模式的起始值），其餘隨機擾動；回傳 -logLik 最小的
-multi_start_ml <- function(model, start, control, check_grid, weights, n_starts, seed = 1) {
+# 多個起始值：第一個是 start（或模式的起始值），其餘隨機擾動；回傳 -logLik 最小的。
+# first：第一個起始值已經估好的結果（有的話不重估）
+multi_start_ml <- function(model, start, control, check_grid, weights, n_starts, seed = 1, first = NULL) {
   local_seed(seed)
   base <- if (is.null(start)) model$obj$par else start
   lower <- model$lower
@@ -624,9 +645,10 @@ multi_start_ml <- function(model, start, control, check_grid, weights, n_starts,
     stats::setNames(x, names(base))
   }
   starts <- c(list(base), lapply(seq_len(n_starts - 1), \(k) jitter_start()))
-  fits <- lapply(starts, \(st) {
+  one <- \(st) {
     tryCatch(suppressWarnings(ml_one(model, st, control, check_grid = FALSE, weights)), error = function(e) NULL)
-  })
+  }
+  fits <- if (is.null(first)) lapply(starts, one) else c(list(first), lapply(starts[-1], one))
   nll <- vapply(fits, \(f) if (is.null(f)) NA_real_ else f$nll, numeric(1))
   if (all(is.na(nll))) stop("jaba_ml: every start failed", call. = FALSE)
   best <- which.min(nll)
@@ -738,12 +760,16 @@ outer_nlminb <- function(par, fn, gr, lower, upper, control = list(), refine = T
 }
 
 # 混合模式：每個單位的類別後驗都一樣時，類別沒有分開（對稱起始值的鞍點，回報的是一類的解）
-warn_identical_classes <- function(fit) {
-  if (length(fit$model$layers$marginalize) == 0 || isTRUE(fit$model$bayes)) return(invisible())
+identical_classes <- function(fit) {
+  if (length(fit$model$layers$marginalize) == 0 || isTRUE(fit$model$bayes)) return(FALSE)
   pc <- tryCatch(post_class(fit), error = function(e) NULL)
-  if (is.null(pc) || !is.matrix(pc) || nrow(pc) < 2 || ncol(pc) < 2) return(invisible())
+  if (is.null(pc) || !is.matrix(pc) || nrow(pc) < 2 || ncol(pc) < 2) return(FALSE)
   spread <- max(apply(pc, 2, \(col) diff(range(col, na.rm = TRUE))))
-  if (is.finite(spread) && spread < 1e-4) {
+  is.finite(spread) && spread < 1e-4
+}
+
+warn_identical_classes <- function(fit) {
+  if (identical_classes(fit)) {
     warning(paste0("jaba_ml: every unit has the same posterior class probabilities, so the classes are not ",
       "separated: this is the one-class solution, often a saddle point reached from starting values that give every ",
       "class the same parameters. Give `inits` that differ between classes, or use n_starts = 20"), call. = FALSE)
@@ -767,6 +793,8 @@ ml_one <- function(model, start, control, check_grid, weights) {
   check_start_objective(model, par0, "jaba_ml")
   t0 <- proc.time()[["elapsed"]]
   opt <- outer_nlminb(par0, obj$fn, obj$gr, model$lower, model$upper, control)
+  kink <- has_kink(model)
+  if (kink) opt <- nonsmooth_refine(opt, par0, obj$fn, obj$gr, model$lower, model$upper)
   refine_code <- opt$refine_convergence
   n_nan_eval <- opt$n_nan_eval
   sec <- proc.time()[["elapsed"]] - t0
@@ -776,7 +804,7 @@ ml_one <- function(model, start, control, check_grid, weights) {
   }
   # nlminb 沒回報收斂：用 Newton 減量再判斷（見 converge.R）。離眾數 < 1e-3 個 SE 就接受，
   # 否則試幾步 Newton。只在這種情形做（要算 Hessian），正常收斂的配適不變
-  if (opt$convergence != 0) {
+  if (opt$convergence != 0 && !kink) {
     free <- !at_bound(opt$par, model$lower, model$upper, tol = 1e-4)
     nc <- newton_check(obj, opt$par, opt$objective, free)
     opt$par <- nc$par
@@ -936,7 +964,7 @@ fit_values <- function(fit, internal = FALSE) {
     stop("jaba_values: needs a jaba_fit from jaba_ml(); for jaba_elgm()/jaba_mcmc() results use $summary or coef()",
       call. = FALSE)
   }
-  if (is.null(fit$model$ir)) stop("jaba_values: needs a model built from BUGS code; use coef()", call. = FALSE)
+  if (is.null(fit$model$ir)) stop("jaba_values: needs a model built from jaba_model() code; use coef()", call. = FALSE)
   model <- fit$model
   ir <- model$ir
   # 自由參數換回模式裡的值：和目標函數同一組變換（transform.R）。
@@ -1034,6 +1062,10 @@ coef.jaba_bayes <- function(object, ...) {
 #' `NA` standard errors, the others are computed with those held fixed, and a
 #' warning names them.
 #'
+#' With a Laplace or asymmetric Laplace likelihood (`double_exponential()`,
+#' `asymmetric_laplace()`) all standard errors are `NA`, with a warning: the
+#' likelihood has a kink at every observation, and the Hessian misses it.
+#'
 #' @param object A `jaba_fit`.
 #' @param scale `"estimation"` (default): one row per outer parameter on the
 #'   estimation scale. `"original"`: one row per estimated element as written
@@ -1105,6 +1137,11 @@ summary.jaba_fit <- function(object, scale = c("estimation", "original"), level 
       "constant, or use priors with jaba_elgm()."),
       paste(labels[ridge], collapse = ", ")), call. = FALSE)
   }
+  if (isTRUE(fc$kink)) {
+    warning(paste0("summary.jaba_fit: no standard errors: the likelihood is piecewise linear in the location (Laplace ",
+      "or asymmetric Laplace), so its Hessian does not measure the information in the data. Refit on resampled rows ",
+      "(bootstrap), or use quantreg::summary.rq() for a linear quantile regression."), call. = FALSE)
+  }
   if (length(boundary) > 0) {
     warning(sprintf(paste0("summary.jaba_fit: the Hessian is singular in the direction of %s (estimates at or near a ",
       "boundary, e.g. a probability of 0 or 1, a variance of 0, or not identified, e.g. an intercept and a full set ",
@@ -1147,6 +1184,11 @@ fit_cov <- function(object) {
     return(list(cov = cov, se = suppressWarnings(sqrt(diag(cov))), at_bound = at_b, edge = none, boundary = none,
       ridge = none, collinear = none, bad_hessian = FALSE, pd_hess = TRUE))
   }
+  if (has_data_kink(model)) {
+    return(list(cov = matrix(NA_real_, n_par, n_par, dimnames = list(labels, labels)), se = rep(NA_real_, n_par),
+      at_bound = none, edge = none, boundary = none, ridge = none, collinear = none, bad_hessian = FALSE,
+      pd_hess = TRUE, kink = TRUE))
+  }
   # 停在 lower/upper 上的估計（例如變異數的 MLE 是 0）：一般的 SE 不適用，數值微分也會跨出界限
   at_b <- which(at_bound(object$par, model$lower, model$upper))
   boundary <- none
@@ -1164,7 +1206,7 @@ fit_cov <- function(object) {
   cov <- if (is.null(sdr)) matrix(NA_real_, n_par, n_par) else sdr$cov.fixed
   se <- suppressWarnings(sqrt(diag(cov)))
   bad_hessian <- !is.null(h) && !all(is.finite(h))
-  if (!bad_hessian && (length(at_b) > 0 || !all(is.finite(se)) || ill_conditioned(cov))) {
+  if (!bad_hessian && (length(at_b) > 0 || !all(is.finite(se)) || ill_conditioned(cov) || flat_scaled(h))) {
     # 邊界解（例如 LCA 某類別某題的機率是 0 或 1，logit 跑到 ±30）讓 Hessian 幾乎奇異，
     # 反矩陣整個壞掉，連其他參數的 SE 也變 NaN。找出近零特徵向量上權重大的參數，
     # 把它們當成固定在估計值，其餘參數用剩下的 Hessian 算 SE（Mplus 對邊界解的做法）
@@ -1229,9 +1271,12 @@ at_bound <- function(par, lower, upper, tol = 1e-6) {
 
 # 兩種病態：
 # (1) 條件數極大（> 1e7）：分離時 SE 不一定是 NaN，常是有限但巨大（例如 2e4）
-# (2) 縮放成相關矩陣後最小特徵值 < 1e-4：估計值幾乎完全相關，概似沿一條山脊是平的
-#     （只有 1 題時的 b 與 σ：1.5e-5；共線但可識別的迴歸 r = 0.9988：1.3e-3；大尺度共變量：0.98）
-ill_conditioned <- function(cov, tol = 1e-7, tol_ridge = 1e-4) {
+# (2) 縮放成相關矩陣後最小特徵值 < 1e-3：估計值幾乎完全相關，概似沿一條山脊是平的
+#     （只有 1 題時的 b 與 σ：1.5e-5；共線但可識別的迴歸 r = 0.9988：1.3e-3；大尺度共變量：0.98）。
+#     門檻原本是 1e-4。斜率與潛在變項的 SD 都自由的 2PL（尺度不可識別，N = 300、J = 5）落在 1.0e-4 到 1.3e-4，
+#     剛好漏掉：收斂碼 0、SE 有限、沒有警告。可識別的 2PL 是 0.09 到 0.2，所以門檻放寬到 1e-3。
+#     進了這一關之後，是山脊（SE 給 NA）還是只是共線（SE 照給、提醒），由沿著那個方向實際走一步決定
+ill_conditioned <- function(cov, tol = 1e-7, tol_ridge = 1e-3) {
   if (!all(is.finite(cov))) return(TRUE)
   ev <- base::eigen(cov, symmetric = TRUE, only.values = TRUE)$values
   if (min(ev) <= tol * max(ev)) return(TRUE)
@@ -1240,10 +1285,21 @@ ill_conditioned <- function(cov, tol = 1e-7, tol_ridge = 1e-4) {
   min(ev_cor) < tol_ridge
 }
 
+# 把 Hessian 縮放成對角線是 1 之後，最小特徵值低於 tol_ridge：有一個方向幾乎是平的。
+# boundary_se() 用的就是這個量。共變異矩陣的相關矩陣（ill_conditioned() 看的）有時還在門檻之上，
+# 所以這裡直接看 Hessian，兩邊用同一把尺
+flat_scaled <- function(h, tol_ridge = 1e-3) {
+  if (is.null(h) || !all(is.finite(h)) || nrow(h) < 2L) return(FALSE)
+  d <- diag(h)
+  if (any(d <= 0)) return(FALSE)
+  ev <- base::eigen(h / sqrt(outer(d, d)), symmetric = TRUE, only.values = TRUE)$values
+  min(ev) < tol_ridge
+}
+
 # 邊界解的 SE：數值 Hessian（對梯度做差分）→ 特徵分解 → 近零方向上權重大的參數視為固定
 # fixed_idx：停在 lower/upper 上的參數，不對它們微分（避免跨出界限），直接視為固定
 # 先看未縮放的近零特徵值（boundary：參數跑向無限遠），再看縮放後的近零特徵值（ridge：幾乎共線）
-boundary_se <- function(obj, par, fixed_idx = integer(), tol = 1e-7, tol_ridge = 1e-4, h_full = NULL) {
+boundary_se <- function(obj, par, fixed_idx = integer(), tol = 1e-7, tol_ridge = 1e-3, h_full = NULL) {
   n_par <- length(par)
   free <- setdiff(seq_len(n_par), fixed_idx)
   se <- rep(NA_real_, n_par)
@@ -1595,7 +1651,10 @@ print.jaba_fit <- function(x, ...) {
     cat(sprintf(paste0("  Laplace layer: structured (Louis Hessian, adjoint gradient), %d blocks of up to %d ",
       "elements; control = list(laplace_engine = \"tmb\") uses TMB\n"), li$n_block, li$block_size))
   }
-  if (is.finite(x$max_grad) && x$max_grad > 1e-3) {
+  if (!is.null(x$opt$kink_iterations) && x$convergence == 0) {
+    cat("  note: the likelihood has kinks (Laplace or asymmetric Laplace), so the gradient is not 0 at the optimum;\n",
+      "  no nearby point has a lower objective\n", sep = "")
+  } else if (is.finite(x$max_grad) && x$max_grad > 1e-3) {
     cat("  note: the gradient is not near 0, so this may not be the maximum. Common causes: a probability\n",
       "  estimated at 0 or 1, or a parameter running off to infinity. Check summary() and jaba_values().\n", sep = "")
   }
@@ -1622,7 +1681,7 @@ print.jaba_fit <- function(x, ...) {
         "  if it is not meant as one)\n", sep = "")
     }
   }
-  cat("  summary() for estimates and standard errors\n")
+  cat("  summary() for estimates, standard errors and the identification checks (bounds, ridges)\n")
   invisible(x)
 }
 
@@ -1678,10 +1737,10 @@ bugs_text_to_code <- function(text) {
   pat <- "(d[A-Za-z_.0-9]*(\\((?:[^()]++|(?2))*\\)))\\s*[TI]\\(([^,()]*),([^()]*)\\)"
   txt <- gsub(pat, "T(\\1, \\3, \\4)", txt, perl = TRUE)
   parsed <- tryCatch(parse(text = txt), error = function(e) {
-    stop("jaba: could not parse the BUGS model text: ", conditionMessage(e), call. = FALSE)
+    stop("jaba.rtmb: could not parse the BUGS model text: ", conditionMessage(e), call. = FALSE)
   })
   if (length(parsed) != 1 || !is.call(parsed[[1]]) || !identical(parsed[[1]][[1]], as.name("{"))) {
-    stop("jaba: the BUGS model text must be one block `model { ... }`", call. = FALSE)
+    stop("jaba.rtmb: the BUGS model text must be one block `model { ... }`", call. = FALSE)
   }
   parsed[[1]]
 }

@@ -209,8 +209,8 @@ jaba_aghq <- function(model, k = 3, grid = c("product", "sparse"), start = NULL,
     if (!requireNamespace("mvQuad", quietly = TRUE)) stop("jaba_elgm: grid = \"sparse\" needs the mvQuad package")
     # 一維規則（E55）：預設 "nHe"（巢狀 Hermite，Genz–Keister；和 Heiss & Winschel 2008 的 KPN 相同）。
     # 同 level 的多項式精確度和 "GHe" 相同，但沒有重複節點、Σ|w| 小一到兩個數量級（d = 16 level 4：
-    # nHe 2.7 對 GHe 38.9，皆除以 Σw；I 筆記 §3.4、verify_src 第 4 節）。option jaba.sparse_rule = "GHe" 回到舊規則
-    rule <- getOption("jaba.sparse_rule", "nHe")
+    # nHe 2.7 對 GHe 38.9，皆除以 Σw；I 筆記 §3.4、verify_src 第 4 節）。option jaba.rtmb.sparse_rule = "GHe" 回到舊規則
+    rule <- getOption("jaba.rtmb.sparse_rule", "nHe")
     n_sparse <- sparse_size(d, k, rule)
     if (n_sparse > max_points) {
       stop(sprintf("jaba_elgm: the sparse grid of level %d in %d dimensions has up to %.0f points, more than max_points",
@@ -893,7 +893,7 @@ jaba_draws <- function(x, n = 4000, method = c("auto", "gaussian", "sir"), infla
 
 #' @export
 print.jaba_bayes <- function(x, digits = 4, ...) {
-  cat("jaba", x$method, "\n")
+  cat("jaba.rtmb", x$method, "\n")
   if (!is.null(x$model$layers)) describe_layers(x$model)
   if (!is.null(x$log_ml)) {
     cat(sprintf("  log evidence log p(y) %.4f (includes the priors)\n", x$log_ml))

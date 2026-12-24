@@ -20,7 +20,7 @@ GDINA and with jaba, and compares the log-likelihoods, the item parameters and t
 jaba models are written in jaba's embedded syntax.
 
 ```{r}
-library(jaba)
+library(jaba.rtmb)
 library(GDINA)
 dat <- as.matrix(realdata_ECPE$dat)
 q_mat <- as.matrix(realdata_ECPE$Q)
@@ -65,8 +65,8 @@ dina <- jaba_model({
   guess ~ normal(0, 3, dim = n_item)
   one_minus_slip ~ normal(0, 3, dim = n_item)
   z ~ categorical(pr, dim = n) |> enumerate()
-  y ~ bernoulli(p = ideal[z[person], item] * inv_logit(one_minus_slip[item]) +
-    (1 - ideal[z[person], item]) * inv_logit(guess[item]))
+  y ~ bernoulli(p = ideal[z[person], item] * plogis(one_minus_slip[item]) +
+    (1 - ideal[z[person], item]) * plogis(guess[item]), observed = TRUE)
 })
 dat_dina <- list(y = y, person = person, item = item, n = n, n_item = n_item, n_prof = n_prof,
   ideal = ideal)
@@ -111,7 +111,7 @@ ho <- jaba_model({
   theta ~ normal(0, 1, dim = n) |> grid(nodes = seq(-6.9, 6.9, by = 0.2))
   alpha ~ bernoulli(logit = theta - d, dim = c(n, K)) |> enumerate()
   eta <- prod(alpha[person, ]^Q[item, ])
-  y ~ bernoulli(p = eta * inv_logit(one_minus_slip[item]) + (1 - eta) * inv_logit(guess[item]))
+  y ~ bernoulli(p = eta * plogis(one_minus_slip[item]) + (1 - eta) * plogis(guess[item]), observed = TRUE)
 })
 dat_ho <- list(y = y, person = person, item = item, n = n, n_item = n_item, K = n_att, Q = q_mat)
 fit_ho <- timed(jaba(ho, data = dat_ho, method = "ml",
@@ -157,9 +157,9 @@ lcdm <- jaba_model({
   lam1 ~ normal(0, 5, dim = c(J1, 2))
   lam2 ~ normal(0, 5, dim = c(J2, 4))
   z ~ categorical(pr, dim = n) |> enumerate()
-  y1 ~ bernoulli(logit = lam1[m1, 1] + lam1[m1, 2] * att[z[p1], a1[m1]])
+  y1 ~ bernoulli(logit = lam1[m1, 1] + lam1[m1, 2] * att[z[p1], a1[m1]], observed = TRUE)
   y2 ~ bernoulli(logit = lam2[m2, 1] + lam2[m2, 2] * att[z[p2], b1[m2]] +
-    lam2[m2, 3] * att[z[p2], b2[m2]] + lam2[m2, 4] * att[z[p2], b1[m2]] * att[z[p2], b2[m2]])
+    lam2[m2, 3] * att[z[p2], b2[m2]] + lam2[m2, 4] * att[z[p2], b1[m2]] * att[z[p2], b2[m2]], observed = TRUE)
 })
 fit_lcdm <- timed(jaba(lcdm, data = dat_lcdm, method = "ml",
   inits = list(lam1 = cbind(rep(-1, length(it1)), 2), lam2 = cbind(rep(-1, length(it2)), 1, 1, 0))))

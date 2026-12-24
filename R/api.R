@@ -139,7 +139,7 @@ refreeze_adaptive <- function(model, par) {
 #' * `grid = "sparse"` uses a Smolyak sparse grid of level `k` from mvQuad,
 #'   built from the nested Genz-Keister rule (`"nHe"`; Heiss and Winschel,
 #'   2008), whose weights are far less negative than those of the
-#'   Gauss-Hermite rule (`options(jaba.sparse_rule = "GHe")` restores the
+#'   Gauss-Hermite rule (`options(jaba.rtmb.sparse_rule = "GHe")` restores the
 #'   old rule). Levels 2 and 3 are in the class of k = 1, level 4 in the
 #'   next one. For `d = 16`, level 3 has 513 points and level 4 has 5,057,
 #'   instead of `3^16`.
@@ -167,6 +167,14 @@ refreeze_adaptive <- function(model, par) {
 #' 6%) from importance sampling (`bench/elgm` in the source). Means were
 #' within 0.03 SD. When intervals matter at large `d`, use `quantiles = "sir"`
 #' (with `cores`) or `jaba_mcmc()`.
+#'
+#' When a standard deviation of a group effect may be close to zero, its interval is too narrow. In a
+#' simulation-based calibration (Poisson model with random intercepts, 15 groups of 6, prior `abs(N(0, 1))` on the
+#' SD, two sets of 1,000 data sets, k = 5), the 95\% interval of the SD covered 0.919 and 0.910; the exact posterior
+#' covered 0.943 and 0.954 on the same data. The error is at true values below 0.25 (coverage 0.815 and 0.773), where
+#' the lower limit is too high; above 0.25 the coverage was within 0.01 of the exact posterior. In nearly all of
+#' those cases the tail check reports a problem (`$checks$tail_flagged`). `quantiles = "marginal"` gave 0.928 and 0.934 overall.
+#' For such a parameter use `jaba_mcmc()`. The study is in `bench/sbc` in the source.
 #'
 #' The summary is on the scale of `model$obj$par`: `log_par` variables appear
 #' as `log(v)`; `$summary_orig` (also printed) gives them on the original
@@ -274,11 +282,11 @@ jaba_elgm <- function(model, data = NULL, ..., k = NULL, grid = c("product", "sp
   if (auto_grid && d >= 7) grid <- "sparse"
   if (is.null(k)) {
     k <- if (grid == "sparse") 4 else if (d <= 3) 5 else 3
-    if (grid == "sparse" && sparse_size(d, 4, getOption("jaba.sparse_rule", "nHe")) > 1e4) k <- 3
+    if (grid == "sparse" && sparse_size(d, 4, getOption("jaba.rtmb.sparse_rule", "nHe")) > 1e4) k <- 3
   }
   if (auto_grid && grid == "sparse") {
     message(sprintf(paste0("jaba_elgm: %d outer parameters; using a sparse grid (level %d, about %s points) instead of ",
-      "the product grid"), d, k, format(sparse_size(d, k, getOption("jaba.sparse_rule", "nHe")), big.mark = ",")))
+      "the product grid"), d, k, format(sparse_size(d, k, getOption("jaba.rtmb.sparse_rule", "nHe")), big.mark = ",")))
   }
   if (grid == "product" && k^d > 1e4 && k^d <= max_points) {
     message(sprintf("jaba_elgm: %s grid points; this can take long (grid = \"sparse\" is much cheaper)",

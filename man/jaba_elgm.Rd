@@ -140,7 +140,7 @@ design is also in the class of k = 1 to 3.
 \item \code{grid = "sparse"} uses a Smolyak sparse grid of level \code{k} from mvQuad,
 built from the nested Genz-Keister rule (\code{"nHe"}; Heiss and Winschel,
 2008), whose weights are far less negative than those of the
-Gauss-Hermite rule (\code{options(jaba.sparse_rule = "GHe")} restores the
+Gauss-Hermite rule (\code{options(jaba.rtmb.sparse_rule = "GHe")} restores the
 old rule). Levels 2 and 3 are in the class of k = 1, level 4 in the
 next one. For \code{d = 16}, level 3 has 513 points and level 4 has 5,057,
 instead of \code{3^16}.
@@ -169,6 +169,14 @@ With many outer parameters the grid's SDs can be too small: for a 2PL with
 6\%) from importance sampling (\code{bench/elgm} in the source). Means were
 within 0.03 SD. When intervals matter at large \code{d}, use \code{quantiles = "sir"}
 (with \code{cores}) or \code{jaba_mcmc()}.
+
+When a standard deviation of a group effect may be close to zero, its interval is too narrow. In a
+simulation-based calibration (Poisson model with random intercepts, 15 groups of 6, prior \code{abs(N(0, 1))} on the
+SD, two sets of 1,000 data sets, k = 5), the 95\% interval of the SD covered 0.919 and 0.910; the exact posterior
+covered 0.943 and 0.954 on the same data. The error is at true values below 0.25 (coverage 0.815 and 0.773), where
+the lower limit is too high; above 0.25 the coverage was within 0.01 of the exact posterior. In nearly all of
+those cases the tail check reports a problem (\verb{$checks$tail_flagged}). \code{quantiles = "marginal"} gave 0.928 and 0.934 overall.
+For such a parameter use \code{jaba_mcmc()}. The study is in \code{bench/sbc} in the source.
 
 The summary is on the scale of \code{model$obj$par}: \code{log_par} variables appear
 as \code{log(v)}; \verb{$summary_orig} (also printed) gives them on the original

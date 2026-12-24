@@ -187,7 +187,7 @@ richardson_jacobian <- function(g, x, labels, h = 1e-4) {
 
 # summary(fit, scale = "original")：BUGS 碼裡每個估計的元素一列（a[1]、Om[1, 2]、pi[1]、只由參數算出的
 # 確定性變數），delta 法 SE、z、p、Wald 區間。正值參數（log_par）的區間在 log 尺度上算再取 exp，
-# 不對 0 做檢定（0 在邊界上）；共變異矩陣只列下三角
+# 不對 0 做檢定（0 在邊界上）；共變異矩陣只列下三角，對角線的變異數也不對 0 做檢定
 original_table <- function(fit, level = 0.95) {
   model <- fit$model
   vals0 <- values_function(fit)(as.numeric(fit$par))
@@ -229,6 +229,13 @@ original_table <- function(fit, level = 0.95) {
   d$upper[pos] <- d$est[pos] * exp(crit * d$se[pos] / d$est[pos])
   d$z[var_of %in% model$layers$log_par] <- NA_real_
   d$p[var_of %in% model$layers$log_par] <- NA_real_
+  # 共變異矩陣（pd_par）的對角線是變異數：0 在邊界上，Wald 檢定對 0 不成立，z 與 p 不給（lme4 也不印）。
+  # 非對角線的共變異數，0 在參數空間內部，照常給
+  ix <- regmatches(d$term, regexec("\\[(\\d+), (\\d+)\\]$", d$term))
+  on_diag <- vapply(ix, \(m) length(m) == 3L && identical(m[2L], m[3L]), logical(1))
+  is_var <- var_of %in% model$layers$pd_par & on_diag
+  d$z[is_var] <- NA_real_
+  d$p[is_var] <- NA_real_
   names(d)[names(d) == "term"] <- "par"
   rownames(d) <- NULL
   attr(d, "jacobian") <- NULL

@@ -20,9 +20,9 @@ lhs_names <- function(code) {
 # 出現在 `~` 左邊的是資料，其他（人數、題數、共變數、索引）是常數。因子轉成整數代碼
 split_inputs <- function(code, data, constants) {
   if (is.data.frame(data)) data <- as.list(data)
-  if (!is.list(data)) stop("jaba: `data` must be a list or a data frame", call. = FALSE)
+  if (!is.list(data)) stop("jaba.rtmb: `data` must be a list or a data frame", call. = FALSE)
   if (length(data) > 0 && (is.null(names(data)) || any(names(data) == ""))) {
-    stop("jaba: every element of `data` needs a name", call. = FALSE)
+    stop("jaba.rtmb: every element of `data` needs a name", call. = FALSE)
   }
   data <- lapply(data, \(x) {
     if (is.factor(x)) return(as.integer(x))
@@ -31,7 +31,7 @@ split_inputs <- function(code, data, constants) {
   })
   chr <- names(data)[vapply(data, is.character, logical(1))]
   if (length(chr) > 0) {
-    stop(sprintf("jaba: `%s` is text; BUGS needs numbers. Convert it with as.integer(factor(...))", chr[1]),
+    stop(sprintf("jaba.rtmb: `%s` is text; the model needs numbers. Convert it with as.integer(factor(...))", chr[1]),
       call. = FALSE)
   }
   lhs <- lhs_names(code)
@@ -55,7 +55,7 @@ auto_layers <- function(ir, data_names, latent, bayes, sr_points = 10, assigned 
   unknown <- unknown_vars(ir, data_names)
   bad <- setdiff(latent, names(ir$vars))
   if (length(bad) > 0) {
-    stop(sprintf("jaba: `latent` names %s, which is not a variable of the BUGS code", paste(bad, collapse = ", ")),
+    stop(sprintf("jaba.rtmb: `latent` names %s, which is not a variable of the model", paste(bad, collapse = ", ")),
       call. = FALSE)
   }
   why <- setNames(rep("you named it in `latent`", length(latent)), latent)
@@ -142,7 +142,7 @@ auto_layers <- function(ir, data_names, latent, bayes, sr_points = 10, assigned 
       d > 2 && d <= 10
     }, logical(1))]
     if (length(wide) > 0) {
-      message(sprintf(paste0("jaba: %s has %d or more correlated elements per unit, so it is integrated by Laplace, ",
+      message(sprintf(paste0("jaba.rtmb: %s has %d or more correlated elements per unit, so it is integrated by Laplace, ",
         "which can be inaccurate when each unit has little data (binary responses). Check the fit against ",
         "adaptive quadrature (|> quadrature() in jaba_model(), or latent = list(quadrature = ...)), or reparameterize."),
         paste(wide, collapse = ", "), 3))
@@ -194,7 +194,7 @@ warn_many_fixed <- function(ir, fixed) {
   for (v in fixed) {
     n_el <- length(unlist(lapply(ir_latent_rows(ir, v), \(g) ir_row_elems(ir, g))))
     if (n_el >= 50 && n_el >= 0.05 * n_data) {
-      warning(sprintf(paste0("jaba: `%s` has %d elements and will be estimated one by one as parameters. ",
+      warning(sprintf(paste0("jaba.rtmb: `%s` has %d elements and will be estimated one by one as parameters. ",
         "If it is one value per person or group (a latent variable), add latent = \"%s\" ",
         "(in jaba_model(), a pipe such as `|> quadrature()` or `|> laplace()`)"), v, n_el, v),
         call. = FALSE)

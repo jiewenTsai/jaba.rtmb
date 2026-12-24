@@ -113,7 +113,7 @@ cut_normal_args <- function(d, v, bugs) {
   } else {
     s <- NULL
   }
-  if (is.null(mu) || is.null(s)) stop(sprintf("jaba: write `%s ~ dnorm(mean, tau)` or dnorm(mean, sd = )", v), call. = FALSE)
+  if (is.null(mu) || is.null(s)) stop(sprintf("jaba.rtmb: write `%s ~ dnorm(mean, tau)` or dnorm(mean, sd = )", v), call. = FALSE)
   rebuild <- function(mu, s, kind) {
     if (kind == "tau") return(call("dnorm", mu, s))
     out <- call("dnorm", mu)
@@ -138,7 +138,7 @@ bugs_cut_parse <- function(code) {
       return(invisible())
     }
     if (!is.call(e) || !as.character(e[[1]]) %in% c("~", "<-")) {
-      stop("jaba: cut() in BUGS code: cannot read the statement ", deparse1(e), call. = FALSE)
+      stop("jaba.rtmb: cut() in BUGS code: cannot read the statement ", deparse1(e), call. = FALSE)
     }
     lhs <- e[[2]]
     if (is.call(lhs) && !identical(lhs[[1]], as.name("["))) lhs <- lhs[[2]]
@@ -154,7 +154,7 @@ bugs_cut_parse <- function(code) {
     if (identical(e[[1]], as.name("cut"))) {
       a <- e[[2]]
       if (is.call(a) && identical(a[[1]], as.name("["))) a <- a[[2]]
-      if (!is.name(a)) stop("jaba: write cut(x) or cut(x[...]) with a variable x: ", deparse1(e), call. = FALSE)
+      if (!is.name(a)) stop("jaba.rtmb: write cut(x) or cut(x[...]) with a variable x: ", deparse1(e), call. = FALSE)
       return(as.character(a))
     }
     unlist(lapply(as.list(e)[-1], cut_targets))
@@ -171,13 +171,13 @@ bugs_cut_parse <- function(code) {
   for (v in psi) {
     n_all <- sum(unlist(lapply(entries, \(en) sum(all.names(en$stmt[[3]]) == v))))
     if (n_all != sum(hits == v)) {
-      stop(sprintf(paste0("jaba: `%s` is wrapped in cut() at some uses but not at others. jaba cuts a variable at ",
+      stop(sprintf(paste0("jaba.rtmb: `%s` is wrapped in cut() at some uses but not at others. jaba cuts a variable at ",
         "all its uses: wrap every use in cut(), or write the model with jaba_model() and `%s ~ dist() |> cut()`"), v, v),
         call. = FALSE)
     }
   }
   if (length(dup) > 0) {
-    stop(sprintf(paste0("jaba: cut() in BUGS code needs each variable defined by one statement, but `%s` has several. ",
+    stop(sprintf(paste0("jaba.rtmb: cut() in BUGS code needs each variable defined by one statement, but `%s` has several. ",
       "Write the model with jaba_model() (fix() marks fixed elements)"), dup[1]), call. = FALSE)
   }
   stmts <- list()
@@ -291,7 +291,7 @@ cut_modules <- function(model, data, latent_arg = NULL) {
   rhs_of <- lapply(stmts, \(s) s[[3]])
   peeled <- if (bugs) lapply(rhs_of, \(r) list(dist = r, wraps = list())) else lapply(rhs_of, cut_peel)
   wrap_names <- lapply(peeled, \(p) vapply(p$wraps, \(w) as.character(w[[1]]), character(1)))
-  integ <- c("quadrature", "grid", "laplace", "enumerate", "vi", "integrate")
+  integ <- c("quadrature", "grid", "laplace", "enumerate", "vi", "variational", "integrate")
   is_latent_marked <- if (bugs) {
     stats::setNames(name_of %in% unlist(latent_arg), name_of)
   } else {
@@ -301,7 +301,7 @@ cut_modules <- function(model, data, latent_arg = NULL) {
   # 接在敘述上，ψ 一定有敘述）
   no_decl <- setdiff(psi, name_of[vapply(stmts, \(s) identical(s[[1]], as.name("~")), logical(1))])
   if (length(no_decl) > 0) {
-    stop(sprintf(paste0("jaba: `%s` is wrapped in cut() but has no distribution of its own; declare one, for ",
+    stop(sprintf(paste0("jaba.rtmb: `%s` is wrapped in cut() but has no distribution of its own; declare one, for ",
       "example `%s ~ dnorm(0, sd = 10)`, so that it can be estimated in the first step"), no_decl[1], no_decl[1]),
       call. = FALSE)
   }
@@ -426,7 +426,7 @@ cut_modules <- function(model, data, latent_arg = NULL) {
 # jaba(model_with_cut, data, method = "ml")
 jaba_cut <- function(model, data, constants, inits, method, est_args, silent, build = list()) {
   if (is.null(method) || !method %in% c("ml", "bayes")) {
-    stop("jaba: a model with cut() is fitted with method = \"ml\" (two-step) or \"bayes\" (cut posterior by ELGM)",
+    stop("jaba.rtmb: a model with cut() is fitted with method = \"ml\" (two-step) or \"bayes\" (cut posterior by ELGM)",
       call. = FALSE)
   }
   all_data <- c(constants, data)
@@ -575,7 +575,7 @@ cut_corrected_cov <- function(mods, fit1, fit2, data, inits, run) {
   for (v in unique(jn)) {
     src <- if (v %in% psi) fit1$par[n1 == v] else fit2$par[n2 == v]
     if (length(src) != sum(jn == v)) {
-      stop(sprintf("jaba: cut(): `%s` has %d free elements in the joint model but %d in the module fit", v,
+      stop(sprintf("jaba.rtmb: cut(): `%s` has %d free elements in the joint model but %d in the module fit", v,
         sum(jn == v), length(src)), call. = FALSE)
     }
     par[jn == v] <- src
@@ -583,7 +583,7 @@ cut_corrected_cov <- function(mods, fit1, fit2, data, inits, run) {
   # 估計尺度要一致（例如 ψ 裡的 SD 在兩個模式都用 log）
   for (v in psi) {
     if ((v %in% joint$layers$log_par) != (v %in% fit1$model$layers$log_par)) {
-      stop(sprintf("jaba: cut(): `%s` is on different estimation scales in the two modules", v), call. = FALSE)
+      stop(sprintf("jaba.rtmb: cut(): `%s` is on different estimation scales in the two modules", v), call. = FALSE)
     }
   }
   obj <- if (!is.null(joint$sr_adaptive)) adaptive_obj(joint, par, joint$sr_adaptive) else joint$obj
@@ -591,7 +591,7 @@ cut_corrected_cov <- function(mods, fit1, fit2, data, inits, run) {
   i_psi <- which(jn %in% psi)
   i_beta <- which(!jn %in% psi)
   # 聯合模式的 β 順序要和第二步一致
-  if (!identical(jn[i_beta], n2)) stop("jaba: cut(): the joint model's parameters do not line up with stage 2", call. = FALSE)
+  if (!identical(jn[i_beta], n2)) stop("jaba.rtmb: cut(): the joint model's parameters do not line up with stage 2", call. = FALSE)
   h21 <- h[i_beta, i_psi, drop = FALSE]
   v2 <- vcov(fit2)
   s11 <- vcov(fit1)[n1 %in% psi, n1 %in% psi, drop = FALSE]
@@ -613,12 +613,12 @@ cut_unit_map <- function(fit1, fit2) {
   u2 <- units_of(fit2$model)
   pos <- match(u1$unit_nodes, u2$unit_nodes)
   if (anyNA(pos)) {
-    stop(sprintf("jaba: cut(): the measurement module's latent element %s is not in stage 2",
+    stop(sprintf("jaba.rtmb: cut(): the measurement module's latent element %s is not in stage 2",
       u1$unit_nodes[which(is.na(pos))[1]]), call. = FALSE)
   }
   to2 <- u2$unit_of_node[pos]
   map <- tapply(to2, u1$unit_of_node, unique)
-  if (any(lengths(map) != 1)) stop("jaba: cut(): a measurement-module unit spans several stage-2 units", call. = FALSE)
+  if (any(lengths(map) != 1)) stop("jaba.rtmb: cut(): a measurement-module unit spans several stage-2 units", call. = FALSE)
   list(map = as.integer(unlist(map)), n1 = u1$n_unit, n2 = u2$n_unit)
 }
 
@@ -635,7 +635,7 @@ cut_sandwich_cov <- function(mods, fit1, fit2, h21) {
   cw1 <- jaba_casewise(fit1)
   cw2 <- jaba_casewise(fit2)
   if (nrow(cw1$scores) != um$n1 || nrow(cw2$scores) != um$n2) {
-    stop("jaba: cut(): the unit scores do not line up with the unit labels", call. = FALSE)
+    stop("jaba.rtmb: cut(): the unit scores do not line up with the unit labels", call. = FALSE)
   }
   s1 <- rowsum(cw1$scores, um$map, reorder = TRUE)
   s1_full <- matrix(0, um$n2, ncol(s1))
@@ -671,7 +671,7 @@ cut_md_cov <- function(mods, fit1, fit2, cr, sandwich) {
   # 聯合模式只要第二步參數（β）那幾列：A₂₁_b、A₂₂_b
   sh2 <- unit_score_hessian(cr$joint, cr$joint_par, rows = i_beta)
   if (sh1$n_unit > um$n2 || sh2$n_unit != um$n2) {
-    stop("jaba: cut(): the unit Hessians do not line up with the unit labels", call. = FALSE)
+    stop("jaba.rtmb: cut(): the unit Hessians do not line up with the unit labels", call. = FALSE)
   }
   n1 <- names(fit1$par)
   p1 <- length(n1)
@@ -827,11 +827,11 @@ cut_bayes <- function(mods, data, start_of, run) {
   }
   ok <- !vapply(pieces, is.null, logical(1))
   if (sum(ok) < 2) {
-    stop(sprintf("jaba: cut(): stage 2 failed at %d of %d stage-1 draws (%s)", sum(!ok), n_draw, fails[1]),
+    stop(sprintf("jaba.rtmb: cut(): stage 2 failed at %d of %d stage-1 draws (%s)", sum(!ok), n_draw, fails[1]),
       call. = FALSE)
   }
   if (any(!ok)) {
-    warning(sprintf("jaba: cut(): stage 2 failed at %d of %d stage-1 draws and these are dropped; first error: %s",
+    warning(sprintf("jaba.rtmb: cut(): stage 2 failed at %d of %d stage-1 draws and these are dropped; first error: %s",
       sum(!ok), n_draw, fails[1]), call. = FALSE)
   }
   pooled <- do.call(rbind, pieces[ok])

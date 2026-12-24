@@ -76,7 +76,7 @@ tab_a <- compare_and_write("5.18", ml_a, parse_blimp_out("5.18", 2), make_spec(s
   write = FALSE, model = "a: ac1-ac5")
 tab_a <- rbind(tab_a, data.frame(model = "a: ac1-ac5", parameter = "Wald chi2: ac1 = ac2:ac5 (df 4)",
   jaba = w_stat, jaba_se = NA, blimp = 2.917, blimp_sd = NA, diff_sd = NA,
-  note = "jaba: ML Wald; Blimp: Bayesian Wald"))
+  note = "jaba.rtmb: ML Wald; Blimp: Bayesian Wald"))
 # 記憶體：ulimit 4 GB 下兩個模式同時在記憶體會 bad_alloc，先釋放 (a)
 row_a <- fit_row(fit_a, "a: ac1-ac5", nrow(d), 0, sec_a)
 rm(fit_a, cv)

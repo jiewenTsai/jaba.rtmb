@@ -15,7 +15,7 @@ CovReporter <- R6::R6Class("CovReporter", inherit = testthat::Reporter, public =
     set.seed(20261205)
   }
 ))
-orig_jaba <- get("jaba", envir = asNamespace("jaba"))
+orig_jaba <- get("jaba", envir = asNamespace("jaba.rtmb"))
 # 兩個引擎都在起始值上各試一次：rtmb（obj$simulate()，資料沒變也算失敗）與 ir（jaba 自己的順向抽樣）
 try_sim <- function(mod) {
   model <- if (!is.null(mod$obj)) mod else mod$model
@@ -83,7 +83,7 @@ wrapped <- function(...) {
 }
 set_jaba <- function(f) {
   assignInNamespace("jaba", f, "jaba")
-  pkg_env <- as.environment("package:jaba")
+  pkg_env <- as.environment("package:jaba.rtmb")
   unlockBinding("jaba", pkg_env)
   assign("jaba", f, envir = pkg_env)
   lockBinding("jaba", pkg_env)

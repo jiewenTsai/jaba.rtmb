@@ -90,7 +90,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
     if (dist == "dunif" && all.vars(target)[1] %in% names(data)) {
       bound_vars <- setdiff(unlist(lapply(list(args$min, args$max), all.vars)), c(names(constants), decl_index_names(d)))
       if (length(bound_vars) > 0) {
-        stop("jaba: data with dunif() bounds that depend on unknowns (", paste(bound_vars, collapse = ", "),
+        stop("jaba.rtmb: data with dunif() bounds that depend on unknowns (", paste(bound_vars, collapse = ", "),
           ") is not supported: the likelihood is not differentiable at the largest observation. ",
           deparse(d$code)[1], call. = FALSE)
       }
@@ -393,11 +393,11 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   ir_validate(ir)
   unknown_tr <- setdiff(vapply(tr_plan, `[[`, character(1), "kind"), names(value_tr))
   if (length(unknown_tr) > 0) {
-    stop("jaba: transform kind not implemented in the RTMB backend: ", paste(unknown_tr, collapse = ", "), call. = FALSE)
+    stop("jaba.rtmb: transform kind not implemented in the RTMB backend: ", paste(unknown_tr, collapse = ", "), call. = FALSE)
   }
   simplex_par <- names(Filter(\(tr) tr$kind == "simplex", tr_plan))
   bad_map <- intersect(simplex_par, names(map))
-  if (length(bad_map) > 0) stop("jaba: `map` is not supported for the ddirch() parameter `", bad_map[1], "`", call. = FALSE)
+  if (length(bad_map) > 0) stop("jaba.rtmb: `map` is not supported for the ddirch() parameter `", bad_map[1], "`", call. = FALSE)
   for (kind in names(value_tr)) {
     fb <- value_tr[[kind]]$backward
     environment(fb) <- cenv
@@ -452,7 +452,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   obj <- withCallingHandlers(
     RTMB::MakeADFun(f, par0, random = if (length(c(random, sr)) > 0) c(random, sr) else NULL,
       integrate = integ, map = map, silent = silent),
-    error = function(e) message("jaba: taping failed; generated code:\n", paste(code_text, collapse = "\n")))
+    error = function(e) message("jaba.rtmb: taping failed; generated code:\n", paste(code_text, collapse = "\n")))
   sec_tape <- proc.time()[["elapsed"]] - t1
   # sr 單位的最大維度：3 維以上時 ad_hessian() 不呼叫 obj$he()（見那裡的說明）
   if (length(sr) > 0 && !is.null(integ)) obj$jaba_sr_dim <- sr_max_unit_dim(ir, sr, idx)
@@ -463,7 +463,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
     na_const <- names(constants)[vapply(constants, \(x) is.numeric(x) && anyNA(x), logical(1))]
     na_const <- intersect(na_const, all.vars(code))
     if (length(na_const) > 0) {
-      stop("jaba: the objective is NA at the start, and constants ", paste(na_const, collapse = ", "),
+      stop("jaba.rtmb: the objective is NA at the start, and constants ", paste(na_const, collapse = ", "),
         " contain NA. A covariate with missing values must be modeled (x[i] ~ dnorm(...)) and passed as data, ",
         "or the rows with missing values removed.", call. = FALSE)
     }
@@ -489,7 +489,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
 put_random <- function(x, i, value) {
   if (inherits(value, "simref")) {
     if (length(i) == length(x) && all(i == seq_along(x))) return(value)
-    stop("jaba: simulate() needs every element of a random effect to be random (none fixed by data or inits)",
+    stop("jaba.rtmb: simulate() needs every element of a random effect to be random (none fixed by data or inits)",
       call. = FALSE)
   }
   x[i] <- value
@@ -510,11 +510,27 @@ parse_model <- function(code, constants, data, inits) {
   t0 <- proc.time()[["elapsed"]]
   absent <- setdiff(loop_size_names(code), c(names(data), names(constants)))
   if (length(absent) > 0) {
-    stop(sprintf("jaba: the loop size %s is not given; add it to `data`, for example %s = nrow(...)",
+    stop(sprintf("jaba.rtmb: the loop size %s is not given; add it to `data`, for example %s = nrow(...)",
       paste(absent, collapse = ", "), absent[1]), call. = FALSE)
   }
   ir <- ir_compile(code, c(constants, data), inits)
+  note_missing_observed(ir)
   list(ir = ir, sec = proc.time()[["elapsed"]] - t0)
+}
+
+# 有宣告的資料變數裡有 NA：那些列不進概似。以前沒有任何訊息，使用者看不出 nobs 變少了
+note_missing_observed <- function(ir) {
+  if (is.null(ir$observed) || is.null(ir$def)) return(invisible())
+  for (v in names(ir$def)) {
+    if (!isTRUE(ir$vars[[v]]$data)) next
+    declared <- !is.na(ir$def[[v]])
+    n_na <- sum(declared & !ir$observed[[v]])
+    if (n_na > 0) {
+      message(sprintf("jaba.rtmb: %d of the %d values of `%s` are NA; they are left out of the likelihood", n_na,
+        sum(declared), v))
+    }
+  }
+  invisible()
 }
 
 # for 迴圈範圍裡用到的名稱（例如 1:N 的 N）
@@ -584,7 +600,7 @@ check_latent_support <- function(ir, sr, random, sr_grid, sr_adaptive) {
       if (sp$truncated || sp$dist == "dunif") {
         how <- if (v %in% random) "the Laplace approximation" else "adaptive quadrature"
         what <- if (sp$truncated) sprintf("a truncated %s prior, T()", sp$dist) else "a dunif() prior"
-        stop(sprintf(paste0("jaba: `%s` has %s; %s integrates over the whole real line, where this density is ",
+        stop(sprintf(paste0("jaba.rtmb: `%s` has %s; %s integrates over the whole real line, where this density is ",
           "not zero outside its range, so the likelihood would be wrong. Put `%s` in `sr` with a fixed grid ",
           "inside its range (latent = list(sr = \"%s\"), sr_grid = ...), or write it as a transformation of an ",
           "unbounded variable"), v, what, how, v, v), call. = FALSE)
@@ -598,11 +614,11 @@ check_latent_support <- function(ir, sr, random, sr_grid, sr_adaptive) {
     for (k in latent_decls(ir, v)) {
       sp <- decl_support(ir, k)
       if (is.na(sp$lo) || is.na(sp$hi)) {
-        stop(sprintf(paste0("jaba: `%s` has a truncation T() whose bounds are not constants; the sr grid cannot ",
+        stop(sprintf(paste0("jaba.rtmb: `%s` has a truncation T() whose bounds are not constants; the sr grid cannot ",
           "be checked against them. Give the bounds as numbers"), v), call. = FALSE)
       }
       if (min(grid) < sp$lo || max(grid) > sp$hi) {
-        stop(sprintf(paste0("jaba: the sr grid [%g, %g] for `%s` goes outside the support [%g, %g] of its ",
+        stop(sprintf(paste0("jaba.rtmb: the sr grid [%g, %g] for `%s` goes outside the support [%g, %g] of its ",
           "%s prior%s; give `sr_grid` inside the support"), min(grid), max(grid), v, sp$lo, sp$hi, sp$dist,
           if (sp$truncated) " with T()" else ""), call. = FALSE)
       }
@@ -654,7 +670,7 @@ check_sr_memory <- function(ir, sr, random, sr_grid) {
   if (!is.finite(avail)) avail <- NA_real_
   if (need > limit) {
     avail_txt <- if (is.na(avail)) "" else sprintf("; about %.1f GB is available", avail)
-    warning(sprintf(paste0("jaba: the Laplace layer (`random`) sits on top of the sr layer, which needs about ",
+    warning(sprintf(paste0("jaba.rtmb: the Laplace layer (`random`) sits on top of the sr layer, which needs about ",
       "%.1f GB%s. If memory runs out, TMB returns NaN and the fit fails. Use a coarser or narrower `sr_grid`, ",
       "or move `%s` to `random`."), need, avail_txt, paste(sr, collapse = "`, `")), call. = FALSE)
   }
@@ -666,12 +682,12 @@ check_start <- function(par0, log_par) {
   for (v in names(par0)) {
     x <- par0[[v]]
     if (any(is.na(x))) {
-      stop(sprintf(paste0("jaba: `%s` has missing starting values; give them in `inits`%s, or write a prior ",
+      stop(sprintf(paste0("jaba.rtmb: `%s` has missing starting values; give them in `inits`%s, or write a prior ",
         "for it in the code (starting values are then taken from the prior)"), v,
         if (v %in% log_par) " (positive, because it is in `log_par`)" else ""), call. = FALSE)
     }
     if (any(!is.finite(x))) {
-      stop(sprintf("jaba: `%s` has a non-finite starting value%s", v,
+      stop(sprintf("jaba.rtmb: `%s` has a non-finite starting value%s", v,
         if (v %in% log_par) "; `log_par` variables need positive inits" else ""), call. = FALSE)
     }
   }
@@ -690,7 +706,7 @@ trunc_log_mass <- function(dist, args, d) {
     if (lo_none && hi_none) return(NULL)
     same_mu <- function(b) identical(b, args$mu)
     if ((same_mu(lo) && hi_none) || (lo_none && same_mu(hi))) return(log(0.5))
-    stop("jaba: T() on dt() is supported only as a half-t at its location (e.g. dt(0, 1, 3) T(0, )): ",
+    stop("jaba.rtmb: T() on dt() is supported only as a half-t at its location (e.g. dt(0, 1, 3) T(0, )): ",
       deparse(d$code)[1], call. = FALSE)
   }
   cdf <- function(q) dist_cdf(dist, args, q, d, "T()")
@@ -711,7 +727,7 @@ dist_cdf <- function(dist, args, q, d, what) {
     dbeta = call("pbeta", q, args$shape1, args$shape2),
     dshash = call("pnorm", call("sinh", call("-", call("*", args$tau, call("asinh",
       call("/", call("-", q, args$mu), args$sigma))), args$nu))),
-    stop("jaba: ", what, " is not supported for ", dist, ": ", deparse(d$code)[1], call. = FALSE))
+    stop("jaba.rtmb: ", what, " is not supported for ", dist, ": ", deparse(d$code)[1], call. = FALSE))
 }
 
 # 設限資料（JAGS／nimble 的 dinterval）：
@@ -731,18 +747,18 @@ censor_lines <- function(ir, lv, cenv, mz, vars_est, unit_gid = NULL, unit_dim =
     c_expr <- args[[2]]
     y_var <- all.vars(t_expr)[1]
     if (!is.call(t_expr) || !identical(t_expr[[1]], as.name("["))) {
-      stop("jaba: dinterval() needs an indexed variable as its first argument: ", deparse(d$code)[1], call. = FALSE)
+      stop("jaba.rtmb: dinterval() needs an indexed variable as its first argument: ", deparse(d$code)[1], call. = FALSE)
     }
     yk <- which(vapply(decls, \(dd) dd$type == "stoch" && identical(all.vars(dd$lhs)[1], y_var), logical(1)))
-    if (length(yk) != 1) stop("jaba: dinterval(): `", y_var, "` needs exactly one `~` declaration", call. = FALSE)
-    if (y_var %in% vars_est) stop("jaba: the censored variable `", y_var, "` must be data, not in a layer", call. = FALSE)
+    if (length(yk) != 1) stop("jaba.rtmb: dinterval(): `", y_var, "` needs exactly one `~` declaration", call. = FALSE)
+    if (y_var %in% vars_est) stop("jaba.rtmb: the censored variable `", y_var, "` must be data, not in a layer", call. = FALSE)
     dy <- decls[[yk]]
     y_tgt <- dy$lhs
     y_idx <- as.list(y_tgt)[-(1:2)]
     if (!all(vapply(y_idx, is.name, logical(1))) || length(y_idx) != length(t_expr) - 2) {
-      stop("jaba: dinterval(): write `", y_var, "` with loop indices only (", deparse(y_tgt), ")", call. = FALSE)
+      stop("jaba.rtmb: dinterval(): write `", y_var, "` with loop indices only (", deparse(y_tgt), ")", call. = FALSE)
     }
-    if (!is.null(mz) && k %in% mz$block_decl) stop("jaba: dinterval() inside a marginalized block is not supported")
+    if (!is.null(mz) && k %in% mz$block_decl) stop("jaba.rtmb: dinterval() inside a marginalized block is not supported")
     # 每列：t 對應的節點是否缺失、觀測的區間與界限
     um <- d$grid
     idx_names <- decl_index_names(d)
@@ -762,7 +778,7 @@ censor_lines <- function(ir, lv, cenv, mz, vars_est, unit_gid = NULL, unit_dim =
     if (length(na_rows) == 0) next
     lo <- vapply(rows[na_rows], \(r) if (r$cval == 0) -Inf else r$cuts[r$cval], numeric(1))
     hi <- vapply(rows[na_rows], \(r) if (r$cval >= length(r$cuts)) Inf else r$cuts[r$cval + 1], numeric(1))
-    if (anyNA(c(lo, hi))) stop("jaba: dinterval(): the observed `", all.vars(d$lhs)[1], "` must be data without NA where `", y_var, "` is missing", call. = FALSE)
+    if (anyNA(c(lo, hi))) stop("jaba.rtmb: dinterval(): the observed `", all.vars(d$lhs)[1], "` must be data without NA where `", y_var, "` is missing", call. = FALSE)
     # y 的分配與參數，y 的索引換成 dinterval 裡 t 的下標
     yv <- subst_link(normalize_logistic(dy$rhs), lv)
     y_dist <- dy$dist
@@ -808,7 +824,7 @@ positive_dists <- jaba.ir::ir_positive_dists
 sr_grid_of <- function(sr_grid, v) {
   if (!is.list(sr_grid)) return(sr_grid)
   g <- sr_grid[[v]]
-  if (is.null(g)) stop("jaba: `sr_grid` is a named list without an entry for `", v, "`", call. = FALSE)
+  if (is.null(g)) stop("jaba.rtmb: `sr_grid` is a named list without an entry for `", v, "`", call. = FALSE)
   g
 }
 
@@ -830,7 +846,7 @@ marg_mask <- function(ir, mz, data) {
   ok_vals <- if (isTRUE(mz$multi)) c(0, 1) else seq_len(mz$n_class)
   bad_obs <- !is.na(zv) & !zv %in% ok_vals
   if (any(bad_obs)) {
-    stop(sprintf(paste0("jaba: observed values of `%s` must be %s; found %s"), mz$z,
+    stop(sprintf(paste0("jaba.rtmb: observed values of `%s` must be %s; found %s"), mz$z,
       if (isTRUE(mz$multi)) "0 or 1" else sprintf("class numbers 1 to %d", mz$n_class),
       paste(utils::head(unique(zv[bad_obs]), 5), collapse = ", ")), call. = FALSE)
   }

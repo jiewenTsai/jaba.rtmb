@@ -19,7 +19,7 @@ The data are the four mathematics self-concept items of
 responses).
 
 ``` r
-library(jaba)
+library(jaba.rtmb)
 library(tppcm)
 data(data.Students, package = "CDM")
 sc <- data.Students[, c("sc1", "sc2", "sc3", "sc4")]
@@ -98,7 +98,7 @@ tppcm_model <- jaba_model({
   a ~ normal(1, 2, dim = c(n_item, 3))
   b ~ normal(0, 3, dim = c(n_item, 3))
   theta ~ normal(0, 1, dim = n_person) |> grid(nodes = seq(-6.9, 6.9, by = 0.2))
-  y ~ partial_credit(theta[person], b[item, ], disc = a[item, ])
+  y ~ partial_credit(theta[person], b[item, ], disc = a[item, ], observed = TRUE)
 })
 ```
 

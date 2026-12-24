@@ -1,4 +1,4 @@
 library(testthat)
-library(jaba)
+library(jaba.rtmb)
 
-test_check("jaba")
+test_check("jaba.rtmb")

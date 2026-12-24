@@ -42,8 +42,8 @@ Generate <- function(condition, fixed_objects) {
 Analyse <- function(condition, dat, fixed_objects) {
   if (nzchar(fixed_objects$lib)) .libPaths(c(fixed_objects$lib, .libPaths()))
   # cut(se = "md")：vcov() 是 Mancl–DeRouen 修正（doc3 §3.2b），未修正的三明治在 fit$modular$sandwich$cov。
-  # 2026-12-06 的 1000 次結果是用原型開關 options(jaba.cut_md = TRUE) 加 se = "sandwich" 跑的，數值相同
-  m <- jaba::jaba_model({
+  # 2026-12-06 的 1000 次結果是用原型開關 options(jaba.rtmb.cut_md = TRUE) 加 se = "sandwich" 跑的，數值相同
+  m <- jaba.rtmb::jaba_model({
     b ~ normal(0, 5, dim = n_item) |> cut(se = "md")
     gamma ~ normal(0, 5)
     tau ~ half_normal(2)
@@ -52,7 +52,7 @@ Analyse <- function(condition, dat, fixed_objects) {
     theta ~ normal(u[school], sw, dim = n_person) |> quadrature()
     y ~ bernoulli(logit = theta[person] - b[item])
   })
-  fit <- suppressMessages(jaba::jaba(m, data = dat, method = "ml"))
+  fit <- suppressMessages(jaba.rtmb::jaba(m, data = dat, method = "ml"))
   # fit$par 與 vcov() 的 tau 都在自然尺度（2026-12-06 第一版誤當成 log(tau)，真值寫錯；結果檔的 ltau 欄其實是 tau）
   par <- fit$par
   pick <- c("gamma", "tau")

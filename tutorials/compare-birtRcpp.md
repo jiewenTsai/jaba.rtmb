@@ -19,7 +19,7 @@ model `"null"`. The data are simulated with birtRcpp: 500 persons, 10
 items.
 
 ``` r
-library(jaba)
+library(jaba.rtmb)
 library(birtRcpp)
 set.seed(1)
 cond <- set_cond(n_subj = 500, n_item = 10)
@@ -84,8 +84,8 @@ rt_model <- jaba_model({
   v_speed ~ gamma(1, 1)
   theta ~ normal(0, 1, dim = n) |> grid()
   speed ~ normal(c_speed * theta, sqrt(v_speed), dim = n) |> laplace()
-  y ~ bernoulli(logit = a[item] * (theta[person] - b[item]))
-  log_t ~ normal(lambda[item] - speed[person], sqrt(sigma2[item]))
+  y ~ bernoulli(logit = a[item] * (theta[person] - b[item]), observed = TRUE)
+  log_t ~ normal(lambda[item] - speed[person], sqrt(sigma2[item]), observed = TRUE)
 })
 ```
 

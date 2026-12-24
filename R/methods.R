@@ -13,7 +13,7 @@
 #' @export
 nobs.jaba_fit <- function(object, ...) {
   model <- object$model
-  if (is.null(model$ir)) stop("nobs: needs a model built from BUGS code", call. = FALSE)
+  if (is.null(model$ir)) stop("nobs: needs a model built from jaba_model() code", call. = FALSE)
   lay <- model$layers
   latent <- c(lay$random, lay$sr)
   if (length(c(latent, lay$marginalize)) > 0) {
@@ -146,18 +146,6 @@ vcov.jaba_bayes <- function(object, ...) {
   dimnames(v) <- list(labels, labels)
   v
 }
-
-not_implemented <- function(what) {
-  stop(sprintf(paste0("%s is not implemented for jaba fits. Fitted values of the latent variables: ",
-    "jaba_casewise(fit)$eap; class probabilities: post_class(fit); functions of the estimates: jaba_delta()"),
-    what), call. = FALSE)
-}
-
-#' @export
-fitted.jaba_fit <- function(object, ...) not_implemented("fitted()")
-
-#' @export
-residuals.jaba_fit <- function(object, ...) not_implemented("residuals()")
 
 #' Simulate data from a fitted model
 #'

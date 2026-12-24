@@ -7,7 +7,7 @@
 
 library(SimDesign)
 # SIM_DEV = 套件原始碼路徑時用 load_all（只限單核心）；否則用已安裝的 jaba
-if (nzchar(Sys.getenv("SIM_DEV"))) devtools::load_all(Sys.getenv("SIM_DEV"), quiet = TRUE) else library(jaba)
+if (nzchar(Sys.getenv("SIM_DEV"))) devtools::load_all(Sys.getenv("SIM_DEV"), quiet = TRUE) else library(jaba.rtmb)
 
 n_reps <- as.integer(Sys.getenv("SIM_REPS", "5"))
 n_cores <- as.integer(Sys.getenv("SIM_CORES", "1"))
@@ -147,7 +147,7 @@ utils::write.csv(long, file.path(out_dir, "table_recovery.csv"), row.names = FAL
 writeLines(c(
   sprintf("replications %d", n_reps),
   sprintf("date %s", format(Sys.time(), "%Y-%m-%d %H:%M")),
-  sprintf("jaba %s", as.character(utils::packageVersion("jaba"))),
+  sprintf("jaba %s", as.character(utils::packageVersion("jaba.rtmb"))),
   sprintf("SimDesign %s", as.character(utils::packageVersion("SimDesign"))),
   sprintf("R %s", getRversion())
 ), file.path(out_dir, "VERSION"))

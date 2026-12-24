@@ -44,6 +44,6 @@ spec <- list(
   indirect_d0 = bp(NULL, "indirect_d0", part = gp), indirect_d1 = bp(NULL, "indirect_d1", part = gp),
   indirect_dif = bp(NULL, "indirect_dif", part = gp))
 compare_and_write("5.2", ml, blimp, spec, bayes = bq,
-  note = c(mu_x = "jaba: g0 + g_d * mean(d)"))
+  note = c(mu_x = "jaba.rtmb: g0 + g_d * mean(d)"))
 write_fit(fit, "5.2", n_obs = nrow(d), n_missing = sum(is.na(d[, c("y", "m", "x")])), sec = sec,
   extra = list(seconds_bayes = sec_b))

@@ -27,7 +27,7 @@ test_that("the Gibbs prior of a discrete parameter is added (non-uniform dcat)",
   pi1 <- c(0.9, rep(0.1 / 4, 4))
   md <- jaba(code, data = list(y = rnorm(5), cp = 3), constants = list(N = 5, K = 5, pi = pi1),
     inits = list(m1 = 0, m2 = 0), fixed = c("m1", "m2"))
-  expect_equal(jaba:::gibbs_log_prior(md$ir, "cp"), log(pi1[3]), tolerance = 1e-12)
+  expect_equal(jaba.rtmb:::gibbs_log_prior(md$ir, "cp"), log(pi1[3]), tolerance = 1e-12)
 })
 
 test_that("marginalize sums only the missing classes and refuses a fully observed variable", {
@@ -90,7 +90,7 @@ test_that("map: labels name the free elements and bounds follow them", {
   md <- jaba(code, data = list(y = rnorm(12, c(0, 5, 10)[gg])), constants = list(N = 12, g = gg),
     inits = list(mu = c(0, 5, 10), s = c(1, 1, 1)), fixed = c("mu", "s"),
     map = list(mu = factor(c(NA, 1, 2)), s = factor(c(1, 1, 1))))
-  expect_equal(jaba:::outer_labels(md), c("mu[2]", "mu[3]", "s[1]"))
+  expect_equal(jaba.rtmb:::outer_labels(md), c("mu[2]", "mu[3]", "s[1]"))
   expect_equal(md$lower, c(-Inf, -Inf, 1e-8))
 })
 

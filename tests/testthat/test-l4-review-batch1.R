@@ -116,13 +116,27 @@ test_that("a mixture stuck at the one-class saddle warns, and n_starts finds the
     }
   })
   dat <- list(y = y, N = n, J = 6, alpha = c(1, 1))
-  expect_warning(fit <- jaba_ml(code, dat), "classes are not separated")
+  # 自己給的起始值照用：從一類的解出發（兩類都是各題的答對率），梯度是 0，停在原地，要有警告
+  p_one <- colMeans(y)
+  expect_warning(fit <- jaba_ml(code, dat, inits = list(p = rbind(p_one, p_one), pr = c(0.5, 0.5))),
+    "classes are not separated")
+  expect_equal(fit$nll, 2057.2560, tolerance = 1e-6)
   expect_message(fit5 <- jaba_ml(code, dat, n_starts = 5), "reached from")
   expect_equal(fit5$nll, 1772.6931, tolerance = 1e-6)
   expect_equal(nrow(fit5$starts), 5)
   z <- rep(NA, n)
   z[1:3] <- 0
   expect_error(jaba_ml(code, c(dat, list(z = z))), "class numbers 1 to 2; found 0")
+  # 預設起始值每一類都一樣。以前離不離得開鞍點看浮點誤差（這組資料離得開，下面這組離不開）；
+  # 現在停在一類的解時自動換起點
+  expect_equal(suppressMessages(jaba_ml(code, dat))$nll, 1772.6931, tolerance = 1e-6)
+  set.seed(1)
+  cls <- rbinom(300, 1, 0.5) + 1
+  y <- matrix(rbinom(1800, 1, rbind(rep(0.8, 6), rep(0.25, 6))[cls, ]), 300, 6)
+  dat <- list(y = y, N = 300, J = 6, alpha = c(1, 1))
+  expect_message(fit_d <- jaba_ml(code, dat), "trying 4 random starting points")
+  expect_equal(fit_d$nll, 1121.1371, tolerance = 1e-6)
+  expect_equal(nrow(fit_d$starts), 5)
 })
 
 test_that("a posterior mode on a bound does not break jaba_elgm(), MH or jaba_casewise()", {
@@ -139,7 +153,7 @@ test_that("a posterior mode on a bound does not break jaba_elgm(), MH or jaba_ca
   })
   dat <- list(y = e, g = gg, N = 150, G = 30)
   fit <- jaba_ml(code, dat, latent = list(random = "u"))
-  expect_true(jaba:::at_bound(fit$par, fit$model$lower, fit$model$upper)[2])
+  expect_true(jaba.rtmb:::at_bound(fit$par, fit$model$lower, fit$model$upper)[2])
   cw <- suppressWarnings(jaba_casewise(fit))
   expect_true(all(is.finite(cw$ipc[, c(1, 3)])))
   expect_true(all(is.na(cw$ipc[, 2])))
@@ -151,7 +165,7 @@ test_that("a posterior mode on a bound does not break jaba_elgm(), MH or jaba_ca
   # 之前接受率是 0、鏈完全不動
   expect_gt(mh$accept, 0)
   expect_gt(stats::sd(mh$draws[, 2]), 0)
-  expect_equal(jaba:::mh_step(0, -Inf, function(u) 0, matrix(1), 1)$accept, TRUE)
+  expect_equal(jaba.rtmb:::mh_step(0, -Inf, function(u) 0, matrix(1), 1)$accept, TRUE)
 })
 
 test_that("a Laplace SE survives data on a tiny scale, and one adaptive point means Laplace", {

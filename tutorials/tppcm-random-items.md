@@ -26,7 +26,7 @@ gradient from one adjoint pass.
 vary across items.
 
 ``` r
-library(jaba)
+library(jaba.rtmb)
 set.seed(2026)
 n_person <- 400
 n_item <- 10
@@ -75,7 +75,7 @@ tppcm_random <- jaba_model({
   log_a ~ normal(mu_a, sigma_a, dim = c(n_item, 3)) |> laplace()
   b ~ normal(mu_b, sigma_b, dim = c(n_item, 3)) |> laplace()
   theta ~ normal(0, 1, dim = n_person) |> quadrature(points = 10)
-  y ~ partial_credit(theta[person], b[item, ], disc = exp(log_a[item, ]))
+  y ~ partial_credit(theta[person], b[item, ], disc = exp(log_a[item, ]), observed = TRUE)
 })
 ```
 

@@ -1,5 +1,5 @@
 # Seeds（b 用 Laplace 積掉）：外層 5 個參數，MH 對照 AGHQ
-suppressPackageStartupMessages(library(jaba))
+suppressPackageStartupMessages(library(jaba.rtmb))
 source("../nimblequad/common.R")
 md <- jaba(code_seeds, data = data_seeds, constants = const_seeds, inits = inits_seeds,
   fixed = c("alpha0", "alpha1", "alpha2", "alpha12", "tau"), random = "b", log_par = "tau", bayes = TRUE)
