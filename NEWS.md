@@ -1,5 +1,7 @@
 # jaba.rtmb 0.9.3 (development)
 
+- `?jaba_elgm` says that the interval of a standard deviation near zero is too narrow, with the coverage found by
+  simulation-based calibration (`bench/sbc`). The same study found no miscalibration in `jaba_mcmc(method = "mh")`.
 - Two vignettes. `quickstart` fits the common models. `validation` compares 14 fits with `lm()`, lme4, glmmTMB, ordinal,
   MASS, lavaan, mirt, quantreg and poLCA; every number is computed when the vignette is built, and a second table
   tests the explanation of each difference.

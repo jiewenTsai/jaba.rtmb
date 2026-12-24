@@ -170,6 +170,14 @@ With many outer parameters the grid's SDs can be too small: for a 2PL with
 within 0.03 SD. When intervals matter at large \code{d}, use \code{quantiles = "sir"}
 (with \code{cores}) or \code{jaba_mcmc()}.
 
+When a standard deviation of a group effect may be close to zero, its interval is too narrow. In a
+simulation-based calibration (Poisson model with random intercepts, 15 groups of 6, prior \code{abs(N(0, 1))} on the
+SD, two sets of 1,000 data sets, k = 5), the 95\% interval of the SD covered 0.919 and 0.910; the exact posterior
+covered 0.943 and 0.954 on the same data. The error is at true values below 0.25 (coverage 0.815 and 0.773), where
+the lower limit is too high; above 0.25 the coverage was within 0.01 of the exact posterior. In nearly all of
+those cases the tail check reports a problem (\verb{$checks$tail_flagged}). \code{quantiles = "marginal"} gave 0.928 and 0.934 overall.
+For such a parameter use \code{jaba_mcmc()}. The study is in \code{bench/sbc} in the source.
+
 The summary is on the scale of \code{model$obj$par}: \code{log_par} variables appear
 as \code{log(v)}; \verb{$summary_orig} (also printed) gives them on the original
 scale, with the posterior mean and SD of \code{v} itself. \verb{$log_ml} is the log evidence log p(y), priors included.

@@ -168,6 +168,14 @@ refreeze_adaptive <- function(model, par) {
 #' within 0.03 SD. When intervals matter at large `d`, use `quantiles = "sir"`
 #' (with `cores`) or `jaba_mcmc()`.
 #'
+#' When a standard deviation of a group effect may be close to zero, its interval is too narrow. In a
+#' simulation-based calibration (Poisson model with random intercepts, 15 groups of 6, prior `abs(N(0, 1))` on the
+#' SD, two sets of 1,000 data sets, k = 5), the 95\% interval of the SD covered 0.919 and 0.910; the exact posterior
+#' covered 0.943 and 0.954 on the same data. The error is at true values below 0.25 (coverage 0.815 and 0.773), where
+#' the lower limit is too high; above 0.25 the coverage was within 0.01 of the exact posterior. In nearly all of
+#' those cases the tail check reports a problem (`$checks$tail_flagged`). `quantiles = "marginal"` gave 0.928 and 0.934 overall.
+#' For such a parameter use `jaba_mcmc()`. The study is in `bench/sbc` in the source.
+#'
 #' The summary is on the scale of `model$obj$par`: `log_par` variables appear
 #' as `log(v)`; `$summary_orig` (also printed) gives them on the original
 #' scale, with the posterior mean and SD of `v` itself. `$log_ml` is the log evidence log p(y), priors included.
