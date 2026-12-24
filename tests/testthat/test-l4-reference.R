@@ -14,6 +14,7 @@ test_that("2PL ML matches mirt (LSAT7)", {
 
 test_that("blavaan2bugs CFA matches lavaan (HolzingerSwineford1939)", {
   skip_if_not_installed("blavaan")
+  skip_if_not_installed("runjags")
   skip_on_cran()
   ref <- reference$hs_cfa
   spec <- blavaan2bugs(ref$model, data = lavaan::HolzingerSwineford1939, fun = "bcfa")

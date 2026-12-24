@@ -1,5 +1,7 @@
 # jaba.rtmb 0.9.3 (development)
 
+- The `shash()` distribution works with RTMB 3.0, which no longer exports the density that it used.
+- `blavaan2bugs()` says that it needs the runjags package. Without runjags, blavaan writes no JAGS code.
 - `jaba_mcmc()` warns about short chains only when they are short: about 100 effective draws per chain or fewer, and it
   says how many there are. It used to warn whenever the batch-means error had not levelled off, which happened in every
   one of 500 runs of a 2PL whose MCSE was fine. When the error has not levelled off, the reported MCSE is now
