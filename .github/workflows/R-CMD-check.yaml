@@ -1,8 +1,8 @@
 # R CMD check with the tests on Linux, macOS and Windows.
 #
 # The suggested packages are listed here: anvl, pjrt and stablehlo are not on CRAN, so "all suggested packages" cannot be
-# installed. The tests that need them, and mnlfa, are skipped. blavaan is only in the job with the previous R: it needs
-# JAGS through runjags, and blavaan 0.6-1 does not compile on Linux with the current R.
+# installed. The tests that need them, and mnlfa, are skipped. So is the blavaan test: it needs runjags, whose
+# rjags needs JAGS 5, and Ubuntu has JAGS 4.3.
 name: R-CMD-check
 
 on:
@@ -26,7 +26,7 @@ jobs:
           - {os: ubuntu-latest, r: release}
           - {os: macos-latest, r: release}
           - {os: windows-latest, r: release}
-          - {os: ubuntu-latest, r: oldrel-1, jags: "any::withr, any::blavaan, any::runjags"}
+          - {os: ubuntu-latest, r: oldrel-1}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
@@ -70,7 +70,7 @@ jobs:
             any::survival
             any::testthat
             any::tmbstan
-            ${{ matrix.jags || 'any::withr' }}
+            any::withr
 
       - uses: r-lib/actions/check-r-package@v2
         with:
