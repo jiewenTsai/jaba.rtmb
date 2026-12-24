@@ -2,6 +2,7 @@
 test_that("blavaan2bugs SEM with residual covariances matches lavaan", {
   skip_if(test_level() < 5)
   skip_if_not_installed("blavaan")
+  skip_if_not_installed("runjags")
   skip_on_cran()
   model <- "
     ind60 =~ x1 + x2 + x3

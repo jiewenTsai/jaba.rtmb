@@ -39,6 +39,7 @@ Suggests:
     tmbstan,
     rstan,
     blavaan,
+    runjags,
     lavaan,
     mirt,
     numDeriv,

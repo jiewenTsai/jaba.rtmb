@@ -105,8 +105,14 @@ vec_dist <- list(
     log_p0 <- log_1mg + log_q_irt
     x * log_p1 + (1 - x) * log_p0
   },
-  # sinh-arcsinh（Jones & Pewsey 2009；gamlss 的 SHASHo，RTMB 有同一個）：nu 偏態、tau 尾部（tau < 1 厚尾）
-  dshash = function(x, mu, sigma, nu, tau) RTMB::dSHASHo(x, mu, sigma, nu, tau, log = TRUE),
+  # sinh-arcsinh（Jones & Pewsey 2009；gamlss 的 SHASHo）：nu 偏態、tau 尾部（tau < 1 厚尾）。
+  # r = sinh(u) ~ N(0, 1)，u = tau * asinh(z) - nu。自己寫是因為 RTMB 3.0 起沒有匯出 dSHASHo
+  dshash = function(x, mu, sigma, nu, tau) {
+    z <- (x - mu) / sigma
+    u <- tau * asinh(z) - nu
+    log_cosh <- RTMB::logspace_add(u, -u) - log(2)
+    log(tau) - log(sigma) - 0.5 * log(2 * pi) + log_cosh - 0.5 * log(1 + z * z) - 0.5 * sinh(u)^2
+  },
   # 非對稱 Laplace（Yu & Moyeed 2001）：mu 是 tau 分量，貝氏分量迴歸的概似。
   # 在 x = mu 不可微：ML 的梯度在那裡不連續（同 rq 的檢查函數），貝氏外層（MCMC）沒有這個問題
   dald = function(x, mu, sigma, tau) {

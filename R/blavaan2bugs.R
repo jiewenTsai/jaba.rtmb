@@ -28,6 +28,10 @@
 #' @noRd
 blavaan2bugs <- function(model, data, fun = c("bsem", "bcfa", "bgrowth"), ...) {
   if (!requireNamespace("blavaan", quietly = TRUE)) stop("blavaan2bugs: install the blavaan package")
+  # 沒有 runjags 時 blavaan 不報錯，改用 rstan，就不會寫出 JAGS 檔
+  if (!requireNamespace("runjags", quietly = TRUE)) {
+    stop("blavaan2bugs: install the runjags package; without it blavaan does not write JAGS code", call. = FALSE)
+  }
   fun <- match.arg(fun)
   out_dir <- tempfile("jaba_blav_")
   dir.create(out_dir)

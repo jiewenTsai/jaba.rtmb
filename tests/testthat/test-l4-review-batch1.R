@@ -127,16 +127,20 @@ test_that("a mixture stuck at the one-class saddle warns, and n_starts finds the
   z <- rep(NA, n)
   z[1:3] <- 0
   expect_error(jaba_ml(code, c(dat, list(z = z))), "class numbers 1 to 2; found 0")
-  # 預設起始值每一類都一樣。以前離不離得開鞍點看浮點誤差（這組資料離得開，下面這組離不開）；
-  # 現在停在一類的解時自動換起點
+  # 預設起始值每一類都一樣。離不離得開鞍點看浮點誤差（Apple M4 上這組資料離得開，下面這組離不開；
+  # x86 Linux 的舊版 R 兩組都離得開）。停在一類的解時自動換起點，所以兩種情形都要得到兩類的解
   expect_equal(suppressMessages(jaba_ml(code, dat))$nll, 1772.6931, tolerance = 1e-6)
   set.seed(1)
   cls <- rbinom(300, 1, 0.5) + 1
   y <- matrix(rbinom(1800, 1, rbind(rep(0.8, 6), rep(0.25, 6))[cls, ]), 300, 6)
   dat <- list(y = y, N = 300, J = 6, alpha = c(1, 1))
-  expect_message(fit_d <- jaba_ml(code, dat), "trying 4 random starting points")
+  msg <- character()
+  fit_d <- withCallingHandlers(jaba_ml(code, dat), message = \(m) {
+    msg <<- c(msg, conditionMessage(m))
+    invokeRestart("muffleMessage")
+  })
   expect_equal(fit_d$nll, 1121.1371, tolerance = 1e-6)
-  expect_equal(nrow(fit_d$starts), 5)
+  if (any(grepl("trying 4 random starting points", msg))) expect_equal(nrow(fit_d$starts), 5) else expect_null(fit_d$starts)
 })
 
 test_that("a posterior mode on a bound does not break jaba_elgm(), MH or jaba_casewise()", {
