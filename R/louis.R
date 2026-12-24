@@ -808,7 +808,8 @@ louis_obj <- function(model, par, q, lap, lp, hess, start, pos, mode, max_block 
   }
   if (anvl) {
     # IS 修正只在 2d + 1 個點上算（laplace_is_correction()），用 RTMB 的同款物件，第一次要用時才建，中心對齊到目前的中心。
-    # TPPCM 100 人 8 題：RTMB 的 jaba_elgm() 94.2 秒，加 IS 96.8 秒，所以這一段不值得另寫 anvl 核心（E160）
+    # TPPCM 8 題：100 人時 RTMB 的 jaba_elgm() 94.2 秒，加 IS 96.8 秒。400 人時 RTMB 289.4 變 379.9 秒，anvl 81.9 變 107.8 秒，
+    # IS 約佔四分之一。另寫 anvl 核心最多省這四分之一，先不寫（E160）
     twin <- NULL
     is_corr <- function(p, eps_blk, eps_full) {
       if (is.null(twin)) {
