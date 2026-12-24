@@ -189,6 +189,18 @@ vec_dist <- list(
 )
 
 # ---- 決定性函數（BUGS 的名稱 → AD 可用的 R 函數）----
+# 比較未知數的大小：錄下來的只有一個分支。訊息是同一句，what 是使用者寫的函數
+stop_compares <- function(what) {
+  stop("jaba.rtmb: the model compares unknowns, in ", what, " on a parameter or a latent variable. RTMB records one ",
+    "branch only, so such a model cannot be fitted here. Use cond_ecm() or cond_gibbs() of the package jaba, or write ",
+    "the formula without the comparison", call. = FALSE)
+}
+
+extreme_of <- function(f, what, ..., na.rm) {
+  if (any(vapply(list(...), inherits, logical(1), "advector"))) stop_compares(what)
+  f(..., na.rm = na.rm)
+}
+
 vec_fun <- list(
   expit = function(x) 1 / (1 + exp(-x)),
   ilogit = function(x) 1 / (1 + exp(-x)),
@@ -207,9 +219,17 @@ vec_fun <- list(
   tanh = function(x) base::tanh(x),
   atanh = function(x) 0.5 * log((1 + x) / (1 - x)),
   inverse = function(x) solve(x),
-  # step(x) = 1(x ≥ 0)：AD 不能比較大小，改用 (1 + sign(x)) / 2（只有 x 恰好 0 時給 0.5，JAGS 給 1）
-  step = function(x) if (inherits(x, "advector")) (1 + sign(x)) / 2 else as.numeric(x >= 0),
-  nimStep = function(x) if (inherits(x, "advector")) (1 + sign(x)) / 2 else as.numeric(x >= 0),
+  # step(x) = 1(x ≥ 0)、sign(x)、取整數：未知數的函數值在某一點跳一下，那裡的導數不存在，
+  # 求積和 Laplace 都會不聲不響地算錯。只收數值（資料與類別），未知數停下來說明
+  step = function(x) if (inherits(x, "advector")) stop_compares("step()") else as.numeric(x >= 0),
+  nimStep = function(x) if (inherits(x, "advector")) stop_compares("step()") else as.numeric(x >= 0),
+  sign = function(x) if (inherits(x, "advector")) stop_compares("sign()") else base::sign(x),
+  floor = function(x) if (inherits(x, "advector")) stop_compares("floor()") else base::floor(x),
+  ceiling = function(x) if (inherits(x, "advector")) stop_compares("ceiling()") else base::ceiling(x),
+  trunc = function(x, ...) if (inherits(x, "advector")) stop_compares("trunc()") else base::trunc(x, ...),
+  round = function(x, digits = 0) if (inherits(x, "advector")) stop_compares("round()") else base::round(x, digits),
+  max = function(..., na.rm = FALSE) extreme_of(base::max, "max()", ..., na.rm = na.rm),
+  min = function(..., na.rm = FALSE) extreme_of(base::min, "min()", ..., na.rm = na.rm),
   # diag(向量) → 對角矩陣（AD 也可）；diag(矩陣) → 對角元素
   diag = function(x) {
     if (length(dim(x)) == 2) return(base::diag(x))

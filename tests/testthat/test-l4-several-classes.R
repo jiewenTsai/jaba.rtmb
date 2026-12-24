@@ -174,11 +174,70 @@ test_that("missing outcomes are left out and missing covariates are unknowns, an
   expect_equal(c(v$g, v$m), best$par, tolerance = 1e-3)
 })
 
-test_that("a comparison of unknowns stops with the reason", {
+test_that("a comparison of unknowns stops with the reason, whatever function makes it", {
+  eta <- c("pmax(theta[person] - b[item], -1)", "step(theta[person] - b[item]) - 0.4", "sign(theta[person]) - b[item]",
+    "floor(theta[person]) - b[item]", "theta[person] - max(b)", "theta[person] - min(b)",
+    "theta[person] - b[item] * equals(theta[person], 0)")
+  for (e in eta) {
+    m <- eval(parse(text = sprintf(paste("jaba.ir::jaba_model({ b ~ normal(0, 1, dim = J);",
+      "theta ~ normal(0, 1, dim = N) |> quadrature(); y ~ bernoulli(logit = %s, observed = TRUE) })"), e)))
+    expect_error(suppressMessages(jaba(m, data = sc, method = "map")), "^jaba.rtmb: the model compares unknowns", label = e)
+  }
   m <- jaba.ir::jaba_model({
-    b ~ normal(0, 1, dim = J)
-    theta ~ normal(0, 1, dim = N) |> quadrature()
-    y ~ bernoulli(logit = pmax(theta[person] - b[item], -1), observed = TRUE)
+    p1 ~ beta(2, 2)
+    x1 ~ bernoulli(p1, dim = N) |> enumerate()
+    g ~ beta(2, 5)
+    y ~ bernoulli(max(x1[person] * 0.5, g), observed = TRUE)
   })
-  expect_error(suppressMessages(jaba(m, data = sc, method = "map")), "the model compares unknowns")
+  expect_error(suppressMessages(jaba(m, data = c(sc, n = length(sc$y)), method = "map")),
+    "the model compares unknowns, in max\\(\\)")
+})
+
+test_that("a line of its own that reads only classes and data can be compared", {
+  one <- jaba.ir::jaba_model({
+    p1 ~ beta(2, 2)
+    x1 ~ bernoulli(p1, dim = N) |> enumerate()
+    g ~ beta(2, 5, dim = J)
+    s ~ beta(2, 5, dim = J)
+    y ~ bernoulli(ifelse(x1[person] * q1[item] == 1, 1 - s[item], g[item]), observed = TRUE)
+  })
+  two <- jaba.ir::jaba_model({
+    p1 ~ beta(2, 2)
+    x1 ~ bernoulli(p1, dim = N) |> enumerate()
+    g ~ beta(2, 5, dim = J)
+    s ~ beta(2, 5, dim = J)
+    eta <- x1[person] * q1[item]
+    y ~ bernoulli(ifelse(eta == 1, 1 - s[item], g[item]), observed = TRUE)
+  })
+  stp <- jaba.ir::jaba_model({
+    p1 ~ beta(2, 2)
+    x1 ~ bernoulli(p1, dim = N) |> enumerate()
+    g ~ beta(2, 5, dim = J)
+    s ~ beta(2, 5, dim = J)
+    half <- 0 * q1 + 0.5
+    eta <- x1[person] * q1[item]
+    y ~ bernoulli(g[item] + step(eta - half[item]) * (1 - s[item] - g[item]), observed = TRUE)
+  })
+  f <- lapply(list(one, two, stp), \(m) jaba(m, data = sc, method = "map"))
+  v <- jaba_values(f[[2]])
+  hand <- sc_lse(sapply(0:1, \(a) sc_ll(ifelse(a * sc$q1 == 1, 1 - v$s, v$g)) + sc_bern(a, v$p1)))
+  expect_equal(as.numeric(logLik(f[[2]])), hand)
+  for (k in c(1, 3)) expect_equal(as.numeric(logLik(f[[k]])), hand, tolerance = 1e-6)
+  expect_equal(post_class(f[[2]]), post_class(f[[1]]), tolerance = 1e-4)
+})
+
+test_that("classes with different units stop, and the message names a function that can fit them", {
+  d <- list(y = stats::rnorm(36), p = rep(1:6, 6), i = rep(1:6, each = 6), N = 6L, a = c(1, 1))
+  m <- jaba.ir::jaba_model({
+    w ~ dirichlet(a)
+    u ~ dirichlet(a)
+    m ~ normal(0, 2, dim = 2)
+    h ~ normal(0, 2, dim = 2)
+    z1 ~ categorical(w, dim = N) |> enumerate()
+    z2 ~ categorical(u, dim = N) |> enumerate()
+    y ~ normal(m[z1[p]] + h[z2[i]], 1, observed = TRUE)
+  })
+  msg <- tryCatch(suppressMessages(jaba(m, data = d, method = "map")), error = conditionMessage)
+  expect_match(msg, "cond_gibbs\\(\\)")
+  expect_no_match(msg, "cond_ecm")
 })

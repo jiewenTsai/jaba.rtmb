@@ -67,6 +67,10 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
 
   # 每個宣告的一行程式（向量版與逐列版）
   # acc："ll" 加進 .ll；"grp_vec" 用稀疏矩陣 g_name 按組加進 .lzk；"grp_row" 加進 .lzk[.g]
+  # 只由資料與加總的類別算出的變數：保持一般數值，模式裡才能比較它們（ifelse(eta == 1, ...)）
+  plain <- plain_vars(ir, vars_est, if (!is.null(mz)) mz$z)
+  plain <- c(setdiff(plain, names(lv)), link_name(intersect(names(lv), plain), lv))
+  line_text <- function(st, sub) paste(deparse(set_plain(vectorize_expr(st, sub), plain), width.cutoff = 500), collapse = " ")
   stmt_row <- function(d, acc = "ll", g_name = NULL, dcat_dens = NULL) {
     value <- normalize_logistic(d$rhs)
     if (acc %in% c("grp_vec", "grp_row")) value <- subst_marg(value, mz)
@@ -254,7 +258,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
             assign(cname, as.integer(um[, index_col(d, ix)]), envir = target)
             sub[[ix]] <- as.name(cname)
           }
-          line <- c(line, paste(deparse(vectorize_expr(st, sub), width.cutoff = 500), collapse = " "))
+          line <- c(line, line_text(st, sub))
         }
       } else if (vec_ok) {
         n_vec <- n_vec + 1
@@ -275,7 +279,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
           assign(g_name, grp_mat, envir = target)
         }
         if (!blk && unit_mode && d$type == "stoch") assign(g_name, unit_matrix(gids), envir = target)
-        line <- paste(deparse(vectorize_expr(st, sub), width.cutoff = 500), collapse = " ")
+        line <- line_text(st, sub)
       } else if (!is.null(mvn <- if (single && d$type == "stoch") mvn_group_plan(d, value, gids - ir$gid0[k], target))) {
         # 多變量常態分組：參數式子相同的列一次算
         n_vec <- n_vec + 1
@@ -323,8 +327,8 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
           inames <- decl_index_names(dd)
           set_idx <- vapply(inames, \(ix) sprintf("%s <- .um%d[.r, %dL]", ix, kk, index_col(dd, ix)), character(1))
           if (length(inames) > 0) assign(sprintf(".um%d", kk), dd$grid, envir = target)
-          body <- paste(c(set_idx, paste(deparse(stmt_row(dd, if (blk) "grp_row" else if (unit_mode) "unit_row" else "ll"), width.cutoff = 500),
-            collapse = " ")), collapse = "; ")
+          body <- paste(c(set_idx, paste(deparse(set_plain(stmt_row(dd, if (blk) "grp_row" else if (unit_mode) "unit_row" else "ll"), plain),
+            width.cutoff = 500), collapse = " ")), collapse = "; ")
           sprintf("if (.k == %dL) { %s }", kk, body)
         }, character(1))
         set_grp <- if (blk) sprintf(" .g <- %s$grp[.q];", tname) else if (unit_mode) sprintf(" .u <- %s$unit[.q];", tname) else ""
@@ -406,7 +410,8 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   model_vars <- c(setdiff(model_vars, names(lv)), link_name(lv_used, lv))
   assign(".init", init_vals, envir = cenv)
   assign(".idx", idx, envir = cenv)
-  head_lines <- vapply(model_vars, \(v) sprintf("%s <- RTMB::AD(.init[[\"%s\"]])", v, v), character(1))
+  head_lines <- vapply(model_vars, \(v) sprintf(if (v %in% plain) "%s <- .init[[\"%s\"]]" else "%s <- RTMB::AD(.init[[\"%s\"]])",
+    v, v), character(1))
   # fixed 變數的值空間變換（log、單純形、log-Cholesky）：ir_layer() 決定種類，函數在 transform.R，
   # 這裡只產生呼叫。函數的環境換成 cenv，才用得到 AD 版的 [<-
   tr_plan <- lay$transform
@@ -476,9 +481,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
       integrate = integ, map = map, silent = silent),
     error = function(e) {
       if (grepl("Comparison is generally unsafe", conditionMessage(e), fixed = TRUE)) {
-        stop("jaba.rtmb: the model compares unknowns, in pmax(), pmin(), ifelse() or `>` on a parameter ",
-          "or a latent variable. RTMB records one branch only, so such a model cannot be fitted here. Use cond_ecm() or ",
-          "cond_gibbs() of the package jaba, or write the formula without the comparison", call. = FALSE)
+        stop_compares("pmax(), pmin(), ifelse() or `>`")
       }
       message("jaba.rtmb: taping failed; generated code:\n", paste(code_text, collapse = "\n"))
     })
@@ -490,6 +493,9 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   # NA 的常數（例如沒建模的共變數）會讓目標函數變 NA：指出是哪個
   if (!is.finite(obj$fn(obj$par))) {
     na_const <- names(constants)[vapply(constants, \(x) is.numeric(x) && anyNA(x), logical(1))]
+      if (grepl("the model compares unknowns", conditionMessage(e), fixed = TRUE)) {
+        stop(sub(".*(jaba\\.rtmb: the model compares)", "\\1", conditionMessage(e)), call. = FALSE)
+      }
     na_const <- intersect(na_const, all.vars(code))
     if (length(na_const) > 0) {
       stop("jaba.rtmb: the objective is NA at the start, and constants ", paste(na_const, collapse = ", "),
@@ -529,6 +535,35 @@ put_random <- function(x, i, value) {
 peak_mb <- function() {
   if (!file.exists("/proc/self/status")) return(NA_real_)
   st <- readLines("/proc/self/status")
+# 決定性變數，它的上游沒有未知數：只有資料，或還有加總掉的類別（classes）
+plain_vars <- function(ir, vars_est, classes = character()) {
+  cand <- setdiff(names(ir$vars), c(vars_est, classes))
+  target_of <- vapply(ir$decls, `[[`, character(1), "target")
+  # 讀到估計參數的變數（直接或經過別的決定性變數）。沒寫先驗的參數在 IR 裡沒有列，只能看名稱
+  dep <- vars_est
+  repeat {
+    new <- unlist(lapply(ir$decls, \(d) if (d$type == "determ" && any(all.vars(d$code) %in% dep)) d$target))
+    if (all(new %in% dep)) break
+    dep <- union(dep, new)
+  }
+  ok <- vapply(setdiff(cand, dep), \(v) {
+    rows <- ir_var_rows(ir, v)
+    if (length(rows) == 0 || any(ir$row_stoch[rows])) return(FALSE)
+    # 只看直接讀到的隨機變數（經過決定性變數），類別自己的先驗不算
+    up <- ir_stoch_parents(ir, rows)
+    up <- up[!ir$row_obs[up]]
+    all(target_of[ir$row_decl[up]] %in% classes)
+  }, logical(1))
+  names(ok)[ok]
+}
+
+# plain 變數的指定改用 base 的 [<-：錄帶時 cenv 的 [<- 會把整個陣列變成 AD 值
+set_plain <- function(st, plain) {
+  tgt <- st[[2]]
+  if (!is.call(tgt) || !identical(tgt[[1]], as.name("[")) || !all.vars(tgt[[2]])[1] %in% plain) return(st)
+  call("<-", tgt[[2]], as.call(c(list(quote(base::`[<-`)), as.list(tgt)[-1], list(value = st[[3]]))))
+}
+
   kb <- as.numeric(gsub("[^0-9]", "", grep("^VmHWM", st, value = TRUE)))
   round(kb / 1024)
 }
@@ -878,7 +913,7 @@ join_classes <- function(ir, mz_list) {
   z <- names(mz_list)
   what <- paste(sprintf("`%s`", z), collapse = " and ")
   advice <- paste("Write one class variable that holds all the combinations, or binary attributes in one matrix:",
-    "alpha ~ bernoulli(p, dim = c(N, K)) |> enumerate(). cond_ecm() of the package jaba also sums over several variables")
+    "alpha ~ bernoulli(p, dim = c(N, K)) |> enumerate(). Or draw the classes with cond_gibbs() of the package jaba")
   fail <- \(why) stop("jaba.rtmb: ", what, " are summed over together, but ", why, ". ", advice, call. = FALSE)
   if (any(vapply(mz_list, \(m) isTRUE(m$is_markov), logical(1)))) fail("one of them is a Markov chain of classes")
   n_grp <- vapply(mz_list, `[[`, numeric(1), "n_grp")
