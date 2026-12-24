@@ -252,6 +252,13 @@ unit_grid <- function(model, par, q, max_points, caller, lap = NULL) {
     stop(caller, ": latent variables with `map` are not supported", call. = FALSE)
   }
 
+  # 後驗不只一個峰的模式（peaks.R）：每個單位用同一組固定格點
+  if (!is.null(model$wide_grid)) {
+    uq <- wide_quadrature(model$wide_grid, latent, eng_par_list(obj, par), ul$elem_unit, n_unit)
+    return(c(list(ul = ul, n_unit = n_unit, f_unit = f_unit, n_fallback = 0,
+      build_pars = casewise_par_builder(list(model = model, par = par), latent)), uq))
+  }
+
   # 中心與尺度：所有連續潛在變數都用 Laplace，取眾數與 Hessian
   mode <- numeric(0)
   hess <- NULL
@@ -375,7 +382,7 @@ unit_post <- function(g, par, vals = NULL) {
   }
   ll_grid <- matrix(vals, n_unit + 1, g$n_t)
   a <- g$log_c + ll_grid[seq_len(n_unit), , drop = FALSE]
-  a_ref <- a[cbind(seq_len(n_unit), g$ref)]
+  a_ref <- if (isTRUE(g$wide)) row_max(a) else a[cbind(seq_len(n_unit), g$ref)]
   log_sum <- log(rowSums(exp(a - a_ref)))
   list(loglik = g$log_det + a_ref + log_sum, post = exp(a - a_ref - log_sum), a_ref = a_ref,
     loglik_other = ll_grid[n_unit + 1, 1])
@@ -804,6 +811,7 @@ adaptive_obj <- function(model, par, q) {
 }
 
 # 固定格點的目標函數：sr 變數直接放在格點 grid 上（不置中、不縮放），同建模時的 sr_grid（TMB::SR）
+# grid：一個向量（所有 sr 變數共用）或以變數命名的清單
 fixed_grid_obj <- function(model, par, grid = seq(-7, 7, 0.2)) {
   lap <- model$obj
   lay <- model$layers
@@ -811,7 +819,7 @@ fixed_grid_obj <- function(model, par, grid = seq(-7, 7, 0.2)) {
   start <- eng_par_list(lap, par)
   for (v in sr) start[[v]][] <- 0
   obj <- RTMB::MakeADFun(model$f, start, random = c(lay$random, sr),
-    integrate = eng_sr_integrate(stats::setNames(rep(list(TMB::SR(grid)), length(sr)), sr), lengths(start[sr])),
+    integrate = eng_sr_integrate(lapply(stats::setNames(sr, sr), \(v) TMB::SR(sr_grid_of(grid, v))), lengths(start[sr])),
     map = eng_map(lap), silent = TRUE)
   obj$jaba_sr_dim <- max(lengths(sr_unit_info(model)$units))
   obj
@@ -1222,6 +1230,14 @@ adaptive_ml <- function(model, start = NULL, control = list(), max_rounds = 10, 
   }
   warn_negative_nll(model, fit$nll)
   unsettled <- !rounds_done && length(ll_path) == max_rounds
+  # 後驗不只一個峰（theta^2）：放在一個峰附近的點漏掉其他的峰（peaks.R）
+  if (is.finite(fit$nll)) {
+    wide <- peak_check(model, base, fit, start0, control)
+    if (!is.null(wide)) {
+      wide$sec_fit <- proc.time()[["elapsed"]] - t0
+      return(wide)
+    }
+  }
   # 固定點迭代正常時，第 2 輪起概似會上升或持平。輪數用完而概似反而一路下降（> 0.5）：中心跟著發散的估計值跑，
   # 例如某題的斜率跑向無限大（2PL 4 題、150 人：log a 到 8.9、b 到 −2035，−logLik 從 381 變 462）。
   # 改用不依賴中心的固定格點估一次，兩個估計值都用 2q 點、各自置中重算，取較好的（grid_fallback()）

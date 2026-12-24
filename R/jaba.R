@@ -684,6 +684,7 @@ jaba_ml <- function(model, data = NULL, ..., start = NULL, control = list(), che
   # 適應性求積的每一輪也呼叫這裡（skip_grid_check）：順序只在最後的結果檢查
   done <- function(fit) {
     if (!isTRUE(model$skip_grid_check)) check_ordered_fit(fit, "jaba_ml")
+    warn_laplace_peaks(fit)
     fit
   }
   if (n_starts > 1) return(done(multi_start_ml(model, start, control, check_grid, weights, n_starts)))

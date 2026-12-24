@@ -78,7 +78,13 @@ freeze_adaptive <- function(model, start = NULL, control = list()) {
     return(list(model = model, start = start))
   }
   fit <- adaptive_ml(model, start = start, control = control)
+  check_ordered_fit(fit, "jaba")
   frozen <- fit$model
+  # 固定格點（peaks.R）對每個外層值都一樣準，不用重新放點
+  if (!is.null(frozen$wide_grid)) {
+    frozen$skip_grid_check <- TRUE
+    return(list(model = frozen, start = fit$par))
+  }
   # fit$model$sr_adaptive 是實際用的點數（點數不夠時 adaptive_ml() 會加倍重估）
   q_used <- if (is.null(frozen$sr_adaptive)) model$sr_adaptive else frozen$sr_adaptive
   frozen$sr_frozen <- q_used

@@ -1,5 +1,26 @@
 # jaba.rtmb 0.9.3 (development)
 
+- Wrong estimates fixed: `method = "map"` and the samplers ignored the bounds of most priors. `normal(0, 1, lower = -0.2)`
+  could give -0.96. Scalar bounds, vector bounds (one per element) and bounds computed from the data are now kept, for every
+  distribution that takes `lower` and `upper`. `jaba(lower = , upper = )` can narrow the range of a prior but not widen
+  it. Starting values outside the range are moved inside.
+- The truncation constant is computed on the log scale, so it stays finite far in the tail. In BUGS code, `T()` on
+  `dlogis()`, `dweib()` and `dshash()` has it too. Censored rows of a truncated outcome now divide by it as well.
+- An outcome that is truncated at a data vector (`y ~ normal(mu, s, lower = cens, observed = TRUE)`) can be fitted. It stopped
+  with a message about starting values.
+- A bound that depends on an estimated parameter, a data value outside its range, and a range without any value stop with
+  the names. A latent variable with a range (`uniform()`, `exponential()`, `lower =`) stops, and the message gives the
+  formula to write instead. `theta ~ exponential(1)` with `quadrature()` gave -111.01 where the right value is -110.56.
+- `ordered()` is enforced. It was ignored, so the estimates could be in another order. A fit that ends on the edge, with
+  two equal values, stops.
+- Models in which `theta` has a distribution with two peaks given the data (`theta^2`, `abs(theta)`, unfolding models) give
+  the right log-likelihood: the quadrature moves from points around one peak to a fixed grid, with a message. It was
+  off by 0.1 to 0.7 without one. With several latent variables per person, or a Laplace layer, there is a warning.
+- `logLik()`, `AIC()` and `BIC()` no longer stop with "the priors are not finite at the estimate" for such models.
+- `step()`, `sign()`, `floor()`, `round()`, `max()` and `min()` of a parameter or a latent variable stop like `pmax()` and `ifelse()`
+  do. `step(theta[person] - b[item])` gave -121.84 where the right value is -121.50. They still work on data and on
+  classes, also when a line of its own computes the class term (`eta <- x1[person] * q1[item]`, then `ifelse(eta == 1, ...)`).
+- The message for classes with different units recommends `cond_gibbs()`. `cond_ecm()` does not fit those models.
 - Wrong estimates fixed: in a model with two or more `enumerate()` variables only the first was summed out, and the
   others stayed at their starting values. A DINA model with two attributes written as two variables gave -235.81 where
   the right log-likelihood is -231.39. The sum now runs over all combinations of the classes, also when the prior of one class
