@@ -37,7 +37,7 @@ anvl_coverage <- paste0(
   "and 30 densities including normal, bernoulli(logit/cloglog/3pl), binomial(logit), poisson(log), negbin(log), ",
   "zipois(logit), zinb, ordered_logit (GRM), partial_credit (dpcm_cols, dtppcm_cols), categorical_logit (dcatlogit_cols), ",
   "gamma, invgamma, beta, lognormal, exponential, logistic, student_t, uniform, pc_sd, pc_prec, flat, half_flat, dmnorm and ddirch. ",
-  "Not covered: control$laplace_is, options(jaba.rtmb.louis_shared)")
+  "control$laplace_is works too (that part is computed by RTMB). Not covered: options(jaba.rtmb.louis_shared)")
 
 anvl_stop <- function(why) {
   stop("jaba.rtmb: backend = \"anvl\" cannot be used here: ", why, ".\n", anvl_coverage, call. = FALSE)

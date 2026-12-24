@@ -98,3 +98,20 @@ numbers of values, so keep it to a few discrete parameters. For a discrete
 latent variable per person, use \verb{|> enumerate()} in \code{\link[=jaba_model]{jaba_model()}} instead.
 }
 }
+\examples{
+# A random-intercept model: 20 groups of 6 observations
+set.seed(1)
+g <- rep(1:20, each = 6)
+d <- list(y = 1 + rnorm(20)[g] + rnorm(120), g = g, G = 20)
+m <- jaba_model({
+  mu ~ normal(0, 10)
+  tau ~ half_normal(2)
+  sigma ~ half_normal(2)
+  u ~ normal(0, tau, dim = G) |> laplace()
+  y ~ normal(mu + u[g], sigma, observed = TRUE)
+})
+\donttest{
+fit <- jaba_mcmc(m, d, iter = 8000, warmup = 1000, chains = 2, seed = 1)
+fit
+}
+}

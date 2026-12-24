@@ -1,5 +1,14 @@
 # jaba.rtmb 0.9.3 (development)
 
+- `jaba_mcmc()` warns about short chains only when they are short: about 100 effective draws per chain or fewer, and it
+  says how many there are. It used to warn whenever the batch-means error had not levelled off, which happened in every
+  one of 500 runs of a 2PL whose MCSE was fine. When the error has not levelled off, the reported MCSE is now
+  extrapolated, which removes most of its downward bias.
+- `jaba_ml()` also finds mixtures where only some classes have the same parameters (two of three, say). It then tries
+  random starting points, or warns when the starting values are yours. Classes that the model cannot tell apart by
+  design, as with some Q matrices of a DINA model, are not reported.
+- `?jaba`, `?jaba_ml`, `?jaba_elgm` and `?jaba_mcmc` have examples.
+- `jaba_elgm(control = list(backend = "anvl", laplace_is = 400))` works. RTMB computes the correction, anvl the rest.
 - `?jaba_elgm` says that the interval of a standard deviation near zero is too narrow, with the coverage found by
   simulation-based calibration (`bench/sbc`). The same study found no miscalibration in `jaba_mcmc(method = "mh")`.
 - Two vignettes. `quickstart` fits the common models. `validation` compares 14 fits with `lm()`, lme4, glmmTMB, ordinal,

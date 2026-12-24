@@ -99,7 +99,8 @@ conditional mean. A quadratic in the outer parameters fitted to these
 2d + 1 values is added to the log posterior at every grid point. The
 constant is left out of \verb{$log_ml}, because it varies more between seeds
 than the slope does. It needs the structured Laplace layer
-(\code{laplace_engine = "louis"}). \verb{$checks$laplace_is} reports the slope,
+(\code{laplace_engine = "louis"} or \code{backend = "anvl"}, where RTMB
+computes the correction). \verb{$checks$laplace_is} reports the slope,
 the curvature, how far the correction moves the mode (in posterior SDs)
 and the smallest effective sample size per draw.}
 
@@ -181,4 +182,20 @@ For such a parameter use \code{jaba_mcmc()}. The study is in \code{bench/sbc} in
 The summary is on the scale of \code{model$obj$par}: \code{log_par} variables appear
 as \code{log(v)}; \verb{$summary_orig} (also printed) gives them on the original
 scale, with the posterior mean and SD of \code{v} itself. \verb{$log_ml} is the log evidence log p(y), priors included.
+}
+\examples{
+# A random-intercept model: 20 groups of 6 observations
+set.seed(1)
+g <- rep(1:20, each = 6)
+d <- list(y = 1 + rnorm(20)[g] + rnorm(120), g = g, G = 20)
+m <- jaba_model({
+  mu ~ normal(0, 10)
+  tau ~ half_normal(2)
+  sigma ~ half_normal(2)
+  u ~ normal(0, tau, dim = G) |> laplace()
+  y ~ normal(mu + u[g], sigma, observed = TRUE)
+})
+fit <- jaba_elgm(m, d)
+fit
+jaba_latent(fit, max_draws = 50)[1:3, ]    # posterior of the group effects
 }

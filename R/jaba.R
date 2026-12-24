@@ -97,6 +97,22 @@ jaba_register <- function(dist = list(), fun = list()) {
 #'   or `jaba_bayes`).
 #' @rawNamespace import(jaba.ir, except = c(jaba))
 #' @export jaba_model
+#' @examples
+#' # A random-intercept model: 20 groups of 6 observations
+#' set.seed(1)
+#' g <- rep(1:20, each = 6)
+#' d <- list(y = 1 + rnorm(20)[g] + rnorm(120), g = g, G = 20)
+#' m <- jaba_model({
+#'   mu ~ normal(0, 10)
+#'   tau ~ half_normal(2)
+#'   sigma ~ half_normal(2)
+#'   u ~ normal(0, tau, dim = G) |> laplace()
+#'   y ~ normal(mu + u[g], sigma, observed = TRUE)
+#' })
+#' model <- jaba(m, data = d)
+#' model                               # which method integrates which variable
+#' fit <- jaba(m, data = d, method = "ml")
+#' summary(fit)
 #' @export
 jaba <- function(code, data = list(), inits = list(), lower = NULL, upper = NULL, bayes = FALSE,
                  silent = TRUE, method = NULL, ...) {
@@ -525,10 +541,11 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
 #'   so the result is reproducible). The fit with the smallest -logLik is
 #'   returned, with all runs in `$starts`. The default starting values of a
 #'   mixture give every class the same parameters, often a saddle point where
-#'   the optimizer stops at the one-class solution. When that happens and you
+#'   the optimizer stops at the one-class solution, or at one where some of the
+#'   classes coincide. When that happens and you
 #'   gave neither `start` nor `inits`, four perturbed starts are tried
 #'   (with a message) as if `n_starts = 5`. Starting values you give are used as they
-#'   are, with a warning when the classes stay identical. A larger `n_starts`
+#'   are, with a warning when classes stay identical. A larger `n_starts`
 #'   is still advisable: mixtures often have several local maxima.
 #' @details Adaptive quadrature records every grid point in the tape. When
 #'   that would not fit in memory and the model has no Laplace layer, a
@@ -598,6 +615,21 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
 #' Hamiltonian Monte Carlo using an adjoint-differentiated Laplace
 #' approximation: Bayesian inference for latent Gaussian models and beyond.
 #' arXiv:2004.12550.
+#' @examples
+#' # A random-intercept model: 20 groups of 6 observations
+#' set.seed(1)
+#' g <- rep(1:20, each = 6)
+#' d <- list(y = 1 + rnorm(20)[g] + rnorm(120), g = g, G = 20)
+#' m <- jaba_model({
+#'   mu ~ normal(0, 10)
+#'   tau ~ half_normal(2)
+#'   sigma ~ half_normal(2)
+#'   u ~ normal(0, tau, dim = G) |> laplace()
+#'   y ~ normal(mu + u[g], sigma, observed = TRUE)
+#' })
+#' fit <- jaba_ml(m, d)
+#' summary(fit)
+#' logLik(fit)
 #' @export
 jaba_ml <- function(model, data = NULL, ..., start = NULL, control = list(), check_grid = NULL, weights = NULL,
                     n_starts = 1) {
@@ -617,9 +649,10 @@ jaba_ml <- function(model, data = NULL, ..., start = NULL, control = list(), che
   # 預設起始值讓每一類的參數都一樣，那是鞍點：使用者沒有自己給起始值時，換幾個打散的起點再估。
   # 自己給的起始值照用，只警告
   own_start <- !is.null(start) || is.null(model$input) || length(model$input$inits) > 0
-  if (!own_start && identical_classes(fit)) {
-    message("jaba_ml: the default starting values give every class the same parameters and the fit stopped at the ",
-      "one-class solution; trying 4 random starting points (set `n_starts` or `inits` to choose them)")
+  same <- if (own_start) NULL else identical_classes(fit)
+  if (!own_start && (same$all || length(same$groups) > 0)) {
+    message("jaba_ml: the default starting values give every class the same parameters and the fit stopped at a ",
+      if (same$all) "one-class solution" else "solution where some classes coincide", "; trying 4 random starting points (set `n_starts` or `inits` to choose them)")
     fit <- multi_start_ml(model, start, control, check_grid, weights, n_starts = 5, first = fit)
     return(fit)
   }
@@ -759,20 +792,57 @@ outer_nlminb <- function(par, fn, gr, lower, upper, control = list(), refine = T
   opt
 }
 
-# 混合模式：每個單位的類別後驗都一樣時，類別沒有分開（對稱起始值的鞍點，回報的是一類的解）
+# 混合模式裡參數重合的類別。類別 k、l 的參數相同時，每個單位的後驗比 p_ik / p_il 都等於類別比例的比。
+# 回傳 list(all, groups)：all 是全部重合（一類的解），groups 是重合的各組類別編號。
+# 有些模式本來就分不出某些類別（例如 DINA 的 Q 矩陣分不開兩種組型），和估計值無關：把參數打散後
+# 仍然重合的不算
+same_class_groups <- function(pc, tol = 1e-4) {
+  # 每一欄除以自己的平均：重合的兩欄變成相同。後驗幾乎全是 0 的類別不比
+  ok <- which(colMeans(pc) > 1e-8)
+  r <- sweep(pc[, ok, drop = FALSE], 2, colMeans(pc)[ok], "/")
+  group <- integer(ncol(pc))
+  for (k in seq_along(ok)) {
+    if (group[ok[k]] > 0) next
+    d <- apply(abs(r - r[, k]), 2, max)
+    group[ok[d < tol * max(1, max(r[, k]))]] <- ok[k]
+  }
+  unname(Filter(\(g) length(g) > 1, split(seq_along(group), ifelse(group == 0, -seq_along(group), group))))
+}
+
 identical_classes <- function(fit) {
-  if (length(fit$model$layers$marginalize) == 0 || isTRUE(fit$model$bayes)) return(FALSE)
+  none <- list(all = FALSE, groups = list())
+  if (length(fit$model$layers$marginalize) == 0 || isTRUE(fit$model$bayes)) return(none)
+  usable <- \(pc) is.matrix(pc) && nrow(pc) > 1 && ncol(pc) > 1 && all(is.finite(pc))
   pc <- tryCatch(post_class(fit), error = function(e) NULL)
-  if (is.null(pc) || !is.matrix(pc) || nrow(pc) < 2 || ncol(pc) < 2) return(FALSE)
-  spread <- max(apply(pc, 2, \(col) diff(range(col, na.rm = TRUE))))
-  is.finite(spread) && spread < 1e-4
+  if (!usable(pc)) return(none)
+  spread <- max(apply(pc, 2, \(col) diff(range(col))))
+  if (spread < 1e-4) return(list(all = TRUE, groups = list(seq_len(ncol(pc)))))
+  groups <- same_class_groups(pc)
+  if (length(groups) == 0) return(none)
+  local_seed(1)
+  other <- fit
+  other$par <- fit$par + stats::rnorm(length(fit$par), 0, 0.05 * pmax(1, abs(fit$par)))
+  other$par <- pmin(pmax(other$par, fit$model$lower), fit$model$upper)
+  pc2 <- tryCatch(post_class(other), error = function(e) NULL)
+  # post_class() 會移動 obj 最後一次求值的點，移回來
+  fit$model$obj$fn(fit$par)
+  by_design <- if (usable(pc2)) same_class_groups(pc2) else groups
+  pairs <- \(g) unlist(lapply(g, \(v) utils::combn(v, 2, paste, collapse = "-")))
+  keep <- vapply(groups, \(g) !all(pairs(list(g)) %in% pairs(by_design)), logical(1))
+  list(all = FALSE, groups = groups[keep])
 }
 
 warn_identical_classes <- function(fit) {
-  if (identical_classes(fit)) {
+  same <- identical_classes(fit)
+  if (same$all) {
     warning(paste0("jaba_ml: every unit has the same posterior class probabilities, so the classes are not ",
       "separated: this is the one-class solution, often a saddle point reached from starting values that give every ",
       "class the same parameters. Give `inits` that differ between classes, or use n_starts = 20"), call. = FALSE)
+  } else if (length(same$groups) > 0) {
+    warning(sprintf(paste0("jaba_ml: classes %s have the same parameters, so this is a solution with fewer classes. ",
+      "It is often a saddle point or a poor local maximum: use n_starts = 20, or give `inits` that differ between ",
+      "classes. If it stays, the data support fewer classes"),
+      paste(vapply(same$groups, paste, "", collapse = " and "), collapse = "; ")), call. = FALSE)
   }
   invisible()
 }

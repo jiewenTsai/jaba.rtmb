@@ -53,10 +53,11 @@ model's starting values); the others perturb it at random (a fixed seed,
 so the result is reproducible). The fit with the smallest -logLik is
 returned, with all runs in \verb{$starts}. The default starting values of a
 mixture give every class the same parameters, often a saddle point where
-the optimizer stops at the one-class solution. When that happens and you
+the optimizer stops at the one-class solution, or at one where some of the
+classes coincide. When that happens and you
 gave neither \code{start} nor \code{inits}, four perturbed starts are tried
 (with a message) as if \code{n_starts = 5}. Starting values you give are used as they
-are, with a warning when the classes stay identical. A larger \code{n_starts}
+are, with a warning when classes stay identical. A larger \code{n_starts}
 is still advisable: mixtures often have several local maxima.}
 }
 \value{
@@ -135,4 +136,20 @@ Margossian, C. C., Vehtari, A., Simpson, D., & Agrawal, R. (2020).
 Hamiltonian Monte Carlo using an adjoint-differentiated Laplace
 approximation: Bayesian inference for latent Gaussian models and beyond.
 arXiv:2004.12550.
+}
+\examples{
+# A random-intercept model: 20 groups of 6 observations
+set.seed(1)
+g <- rep(1:20, each = 6)
+d <- list(y = 1 + rnorm(20)[g] + rnorm(120), g = g, G = 20)
+m <- jaba_model({
+  mu ~ normal(0, 10)
+  tau ~ half_normal(2)
+  sigma ~ half_normal(2)
+  u ~ normal(0, tau, dim = G) |> laplace()
+  y ~ normal(mu + u[g], sigma, observed = TRUE)
+})
+fit <- jaba_ml(m, d)
+summary(fit)
+logLik(fit)
 }
