@@ -4,6 +4,8 @@
   give the same results as before: they build the model without the priors of the outer parameters. Only code that
   uses the objective of `jaba(model, data)` directly has to say `bayes = FALSE` for the likelihood.
 - `jaba(method = "map")` gives the posterior mode of the outer parameters, with the latent variables integrated out.
+- `logLik()`, `AIC()` and `BIC()` work for fits with priors: `method = "map"`, `"bayes"` and `jaba_mcmc()` results. The
+  value is the log-likelihood at the posterior mode without the priors (`?"jaba-logLik"`). They used to stop.
 - The `shash()` distribution works with RTMB 3.0, which no longer exports the density that it used.
 - `blavaan2bugs()` says that it needs the runjags package. Without runjags, blavaan writes no JAGS code.
 - `jaba_mcmc()` warns about short chains only when they are short: about 100 effective draws per chain or fewer, and it

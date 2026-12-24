@@ -1108,9 +1108,65 @@ derived_vars <- function(ir, model) {
   cand[ok]
 }
 
+# 外層參數的對數先驗在 par 的值。先驗只含外層參數，不影響內層的積分，所以在同一種積分下，有先驗與沒有先驗的
+# 目標函數相減就是先驗，和內層用哪一種積分無關（配適本身用適應性求積時也成立）
+outer_log_prior <- function(model, par, caller) {
+  if (is.null(model$input)) {
+    stop(caller, ": this model was not built from jaba_model() code, so its priors cannot be separated from the ",
+      "likelihood; fit it without priors", call. = FALSE)
+  }
+  nll <- function(bayes) {
+    m <- suppressWarnings(suppressMessages(do.call(jaba_build_code, c(model$input, list(bayes = bayes)), quote = TRUE)))
+    if (!identical(names(m$obj$par), names(model$obj$par))) {
+      stop(caller, ": the model without the priors has other parameters, so its likelihood is not comparable",
+        call. = FALSE)
+    }
+    as.numeric(m$obj$fn(as.numeric(par)))
+  }
+  out <- nll(FALSE) - nll(TRUE)
+  if (!is.finite(out)) stop(caller, ": the priors are not finite at the estimate", call. = FALSE)
+  out
+}
+
+#' Log-likelihood, AIC and BIC
+#'
+#' The marginal log-likelihood at the estimates, with the latent variables
+#' integrated out as in the fit. `AIC()` and `BIC()` use it, the number of
+#' outer parameters and the number of units ([nobs()]).
+#'
+#' With priors the value is the log-likelihood at the posterior mode, without
+#' the priors of the outer parameters. For `jaba(method = "map")` that is the
+#' estimate itself. For a `jaba_bayes` result ([jaba_elgm()], [jaba_mcmc()])
+#' the mode is found first, by a fit started at the posterior means, so
+#' `"bayes"` and `"map"` give the same AIC. The mode does not maximize the
+#' likelihood, so AIC and BIC are a little larger than after
+#' `method = "ml"`, and with strong priors the number of parameters
+#' overstates how flexible the model is. The model is built again to
+#' separate the priors, which takes about as long as `jaba()`.
+#'
+#' A [jaba_vi()] fit has a lower bound (`fit$elbo`), not a log-likelihood.
+#'
+#' @param object A `jaba_fit` or `jaba_bayes`.
+#' @param ... Not used.
+#' @return An object of class `logLik` with attributes `df` and `nobs`.
+#' @examples
+#' set.seed(1)
+#' g <- rep(1:20, each = 5)
+#' d <- list(y = 1 + rnorm(20)[g] + rnorm(100), g = g, G = 20)
+#' m <- jaba_model({
+#'   mu ~ normal(0, 2)
+#'   tau ~ half_normal(1)
+#'   sigma ~ half_normal(1)
+#'   u ~ normal(0, tau, dim = G) |> laplace()
+#'   y ~ normal(mu + u[g], sigma, observed = TRUE)
+#' })
+#' fit <- jaba(m, d, method = "map")
+#' logLik(fit)
+#' AIC(fit)
+#' BIC(fit)
+#' @name jaba-logLik
 #' @export
 logLik.jaba_fit <- function(object, ...) {
-  if (isTRUE(object$model$bayes)) stop("logLik: the model was built with bayes = TRUE; its objective is not a likelihood")
   if (inherits(object, "jaba_vi")) {
     stop("logLik: a jaba_vi() fit maximizes the ELBO, a lower bound on the log-likelihood (fit$elbo); ",
       "use jaba_ml() for logLik, AIC and likelihood-ratio tests", call. = FALSE)
@@ -1120,8 +1176,32 @@ logLik.jaba_fit <- function(object, ...) {
       call. = FALSE)
   }
   n_obs <- tryCatch(nobs(object), error = function(e) NA_integer_)
-  structure(-object$nll, df = length(object$par), nobs = n_obs, class = "logLik")
+  val <- -object$nll
+  if (isTRUE(object$model$bayes)) val <- val - outer_log_prior(object$model, object$par, "logLik")
+  structure(val, df = length(object$par), nobs = n_obs, class = "logLik")
 }
+
+#' @rdname jaba-logLik
+#' @export
+logLik.jaba_bayes <- function(object, ...) {
+  model <- object$model
+  if (is.null(model$input)) {
+    stop("logLik: this model was not built from jaba_model() code, so its priors cannot be separated from the ",
+      "likelihood", call. = FALSE)
+  }
+  # 後驗摘要裡的模型可能把求積格點固定住了：照原本的設定重建，再從後驗平均出發找眾數
+  fit <- suppressMessages({
+    m <- do.call(jaba_build_code, c(model$input, list(bayes = TRUE)), quote = TRUE)
+    jaba_ml(m, start = as.numeric(object$summary$mean))
+  })
+  if (fit$convergence != 0) {
+    warning("logLik: the search for the posterior mode did not converge (code ", fit$convergence, ")", call. = FALSE)
+  }
+  logLik(fit)
+}
+
+#' @export
+nobs.jaba_bayes <- function(object, ...) nobs.jaba_fit(object)
 
 #' Estimates of the outer parameters
 #'

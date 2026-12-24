@@ -53,7 +53,10 @@ anova.jaba_fit <- function(object, ...) {
   if (length(fits) < 2) stop("anova: give two or more nested jaba_ml() fits", call. = FALSE)
   for (f in fits) {
     if (!inherits(f, "jaba_fit")) stop("anova: every argument must be a jaba_ml() fit", call. = FALSE)
-    if (isTRUE(f$model$bayes)) stop("anova: a fit built with bayes = TRUE has no likelihood", call. = FALSE)
+    if (isTRUE(f$model$bayes)) {
+      stop("anova: a fit with priors does not maximize the likelihood, so the test does not apply; compare AIC() or ",
+        "BIC(), or fit with method = \"ml\"", call. = FALSE)
+    }
     if (!is.null(f$weights)) stop("anova: weighted fits give a pseudo-likelihood; the test does not apply", call. = FALSE)
     if (inherits(f, "jaba_vi")) stop("anova: a jaba_vi() fit has an ELBO, not a log-likelihood", call. = FALSE)
   }
