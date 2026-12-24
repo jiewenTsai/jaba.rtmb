@@ -1,5 +1,7 @@
 # jaba.rtmb 0.9.3 (development)
 
+- `smooth_curve(fit, basis)` gives a smooth curve with its band from a `method = "map"` or `"ml"` fit. `smooth_basis()`
+  and `smooth_curve()` are re-exported from jaba.ir; `?smooth_basis` shows how to write the model.
 - Wrong estimates fixed: in a model with two or more `enumerate()` variables only the first was summed out, and the
   others stayed at their starting values. A DINA model with two attributes written as two variables gave -235.81 where
   the right log-likelihood is -231.39. The sum now runs over all combinations of the classes, also when the prior of one class
