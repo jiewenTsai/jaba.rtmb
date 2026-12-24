@@ -1,5 +1,8 @@
 # jaba.rtmb 0.9.3 (development)
 
+- Two vignettes. `quickstart` fits the common models. `validation` compares 14 fits with `lm()`, lme4, glmmTMB, ordinal,
+  MASS, lavaan, mirt, quantreg and poLCA; every number is computed when the vignette is built, and a second table
+  tests the explanation of each difference.
 - A model that is not identified is now caught more often. The ridge check of `summary()` and `vcov()` runs when the
   smallest eigenvalue of the scaled Hessian is below 1e-3 (it was 1e-4, on the correlation matrix of the estimates).
   A 2PL with free slopes and a free standard deviation of the latent variable (N = 300, J = 5) gave 1e-8 to 8e-4

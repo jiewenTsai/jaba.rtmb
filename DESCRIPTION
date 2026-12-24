@@ -54,8 +54,11 @@ Suggests:
     MASS,
     ordinal,
     poLCA,
+    knitr,
+    rmarkdown,
     testthat (>= 3.0.0),
     withr
+VignetteBuilder: knitr
 Remotes:
     jiewenTsai/jaba.ir
 Config/testthat/edition: 3
