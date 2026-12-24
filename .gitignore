@@ -4,3 +4,4 @@
 *.Rcheck/
 jaba_*.tar.gz
 .claude/
+bench/sbc/results/*.rds
