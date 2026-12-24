@@ -1796,7 +1796,9 @@ report_sr_resolution <- function(res, check_range = TRUE) {
 #' @param fit A `jaba_fit` or `jaba_bayes` whose model used `marginalize`.
 #' @return An N x K matrix. For K binary attributes (`alpha[i, k] ~ dbern()`)
 #'   it is N x 2^K, with columns in `expand.grid(rep(list(0:1), K))` order
-#'   (the first attribute changes fastest).
+#'   (the first attribute changes fastest). With several `enumerate()`
+#'   variables the columns are all the combinations of their classes, named
+#'   like `z1=1,z2=2`, and the first variable changes fastest.
 #' @export
 post_class <- function(fit) {
   if (!inherits(fit, c("jaba_fit", "jaba_bayes"))) {
@@ -1813,6 +1815,7 @@ post_class <- function(fit) {
     stop("post_class: the classes depend on an `sr` variable (", paste(fit$model$layers$sr, collapse = ", "),
       "); their posterior needs a sum over the sr grid, which is not implemented yet", call. = FALSE)
   }
+  if (length(fit$model$layers$marginalize) > 1) colnames(pc) <- joint_class_names(fit$model$ir$layer$mz_list)
   pc
 }
 

@@ -1,5 +1,12 @@
 # jaba.rtmb 0.9.3 (development)
 
+- Wrong estimates fixed: in a model with two or more `enumerate()` variables only the first was summed out, and the
+  others stayed at their starting values. A DINA model with two attributes written as two variables gave -235.81 where
+  the right log-likelihood is -231.39. The sum now runs over all combinations of the classes, also when the prior of one class
+  depends on another (`z2 ~ categorical(A[z1, ])`). `post_class()` has one named column for each combination. Variables
+  with different units (persons and items) stop.
+- A data column named `pars` works. The message on `NA` in a modeled covariate says that the values are unknowns of the
+  model. A model that compares unknowns (`pmax()`, `ifelse()` on a parameter) stops with that reason.
 - `jaba()` builds a Bayesian model by default (`bayes = TRUE`; it was `FALSE`). `method = "ml"`, `jaba_ml()` and `jaba_vi()`
   give the same results as before: they build the model without the priors of the outer parameters. Only code that
   uses the objective of `jaba(model, data)` directly has to say `bayes = FALSE` for the likelihood.
@@ -49,8 +56,9 @@
   means, or at the mean of their distribution (`latent = "population"`). `predict()` takes `newdata` and
   `type = "prob"` for categories; `residuals()` has `"response"` and `"pearson"`. The tests compare them with `lm()`,
   `lme4::glmer()` and `MASS::polr()`.
-- `jaba()` says so when an observed variable has `NA`: one line with the count. Those rows are left out of the
-  likelihood, as before; there used to be no message.
+- `jaba()` says so when an observed variable has `NA`: one line with the count. Missing outcomes are left out
+  of the likelihood, as before; there used to be no message. Missing values that other statements read (a modeled
+  covariate) are unknowns of the model: they are integrated out, not left out.
 - `summary(fit, scale = "original")` no longer gives z and p for the variances on the diagonal of a covariance
   matrix (`Sigma[1, 1]`): 0 is on the boundary, where the Wald test does not hold. Covariances keep them.
 - Messages name `jaba_model()` code and the jaba.rtmb package where they said "BUGS code" and "jaba".
