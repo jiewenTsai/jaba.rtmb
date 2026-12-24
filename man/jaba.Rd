@@ -31,7 +31,10 @@ gives one bound each; a named vector such as \code{c(b1 = 0)} bounds only the
 named variables (all elements of each) and keeps the default bounds of
 the others. \code{NULL} derives them from the prior support (positive priors
 get a lower bound of 1e-8, a beta prior gets (1e-8, 1 - 1e-8), a uniform
-prior gets its range). Under ML these bounds constrain the estimate.}
+prior gets its range, a prior with \code{lower} or \code{upper} gets that range,
+element by element). Under ML these bounds constrain the estimate. With
+the priors in the model your bounds can narrow the range of a prior, not
+widen it.}
 
 \item{bayes}{If \code{TRUE} (default), the priors of the outer parameters and the
 Jacobians of their transformations are part of the objective, so

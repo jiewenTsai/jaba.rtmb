@@ -18,7 +18,7 @@ test_that("a truncated latent variable is not integrated outside its support", {
       fixed = c("mu", "s", "se"), ...)
   }
   expect_error(build(sr = "u"), "outside the support \\[0, Inf\\] .* with T\\(\\)")
-  expect_error(build(random = "u"), "truncated dnorm prior")
+  expect_error(build(random = "u"), "normal\\(\\) prior of `u` has the range \\[0, Inf\\]")
   md <- build(sr = "u", sr_grid = seq(0, 7, 0.01))
   # 正確值：每人 ∫_0^∞ 2 φ(u) φ(y | mu + s u, se) du
   par <- c(1, 0.8, 0.3)

@@ -75,7 +75,10 @@ jaba_register <- function(dist = list(), fun = list()) {
 #'   named variables (all elements of each) and keeps the default bounds of
 #'   the others. `NULL` derives them from the prior support (positive priors
 #'   get a lower bound of 1e-8, a beta prior gets (1e-8, 1 - 1e-8), a uniform
-#'   prior gets its range). Under ML these bounds constrain the estimate.
+#'   prior gets its range, a prior with `lower` or `upper` gets that range,
+#'   element by element). Under ML these bounds constrain the estimate. With
+#'   the priors in the model your bounds can narrow the range of a prior, not
+#'   widen it.
 #' @param bayes If `TRUE` (default), the priors of the outer parameters and the
 #'   Jacobians of their transformations are part of the objective, so
 #'   `-obj$fn` is the log posterior (up to a constant) of the outer
@@ -399,12 +402,16 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     if (!is.null(integrate)) stop("jaba.rtmb: give `sr_adaptive` or `integrate`, not both", call. = FALSE)
     if (length(sr_adaptive) != 1 || sr_adaptive < 1) stop("jaba.rtmb: `sr_adaptive` is the number of points per dimension", call. = FALSE)
   }
+  ir <- starts_in_range(ir, fixed, names(inits))
+  ordered <- if (!is.null(dsl_tr)) dsl_tr$ordered %||% list() else list()
+  check_ordered_start(ir, ordered, fixed)
   parsed$ir <- ir
   br <- jaba_build(code, constants = constants, data = data, inits = inits, fixed = fixed, random = random,
     sr = sr, log_par = log_par, sr_grid = sr_grid, integrate = integrate, map = map, silent = silent,
     marginalize = marginalize, pd_par = pd_par, bayes = bayes, dcat_sum_one = dcat_sum_one,
-    sr_adaptive = !is.null(sr_adaptive), parsed = parsed)
-  bounds <- default_bounds(br, fixed, c(log_par, br$simplex_par), pd_par)
+    sr_adaptive = !is.null(sr_adaptive), parsed = parsed, ordered = ordered)
+  bounds <- default_bounds(br, fixed, log_par, pd_par)
+  prior_bounds <- bounds
   n_par <- length(br$obj$par)
   for (b in c("lower", "upper")) {
     val <- get(b)
@@ -427,6 +434,14 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     }
     bounds[[b]] <- rep_len(val, n_par)
   }
+  # 先驗在目標函數裡時，使用者的界限只能縮小先驗的範圍：範圍外的後驗密度是 0
+  wider <- bounds$lower < prior_bounds$lower | bounds$upper > prior_bounds$upper
+  if (bayes && any(wider)) {
+    message(sprintf("jaba.rtmb: `lower`/`upper` for `%s` go beyond the range of its prior; the range of the prior is kept",
+      paste(unique(names(br$obj$par)[wider]), collapse = "`, `")))
+    bounds$lower <- pmax(bounds$lower, prior_bounds$lower)
+    bounds$upper <- pmin(bounds$upper, prior_bounds$upper)
+  }
   eff_rules <- if (!is.null(dsl_tr)) (dsl_tr$rules %||% list()) else list()
   for (v in setdiff(sr, names(eff_rules))) eff_rules[[v]] <- list(rule = "quadrature")
   for (v in setdiff(random, names(eff_rules))) eff_rules[[v]] <- list(rule = "laplace")
@@ -435,7 +450,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     jaba.ir::ir_graph_plan(br$ir,
       rules = eff_rules,
       fix = if (!is.null(dsl_tr)) dsl_tr$fix %||% list() else list(),
-      ordered = if (!is.null(dsl_tr)) dsl_tr$ordered %||% list() else list(),
+      ordered = ordered,
       prior = if (bayes) "map" else "ml"),
     error = \(e) NULL
   )
@@ -445,7 +460,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
       log_par = log_par),
     bayes = bayes, input = input, sr_adaptive = sr_adaptive, auto = auto,
     lower = bounds$lower, upper = bounds$upper, idx = br$idx, source = source_info,
-    graph_plan = gp,
+    graph_plan = gp, ordered = ordered,
     anvl_cache = new.env(parent = emptyenv()),
     timing = c(parse = br$sec_parse, generate = br$sec_gen, tape = br$sec_tape),
     size = c(nodes = br$n_nodes, vectorized = br$n_vec, row_loops = br$n_row)),
@@ -496,40 +511,33 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
   lower <- rep(-Inf, length(nm))
   upper <- rep(Inf, length(nm))
   ir <- br$ir
-  positive <- positive_dists
-  for (v in setdiff(fixed, c(log_par, pd_par))) {
-    if (!v %in% nm) next
-    # logit 轉換的參數（dbeta 先驗）已在無限制尺度上估計，不需要框
-    if (identical(ir$layer$transform[[v]]$kind, "logit")) next
+  for (v in setdiff(fixed, pd_par)) {
+    kind <- ir$layer$transform[[v]]$kind
+    if (!v %in% nm || identical(kind, "simplex")) next
     sel <- which(nm == v)
     pos <- free_positions(br$obj, v)
     el <- br$idx[[v]]
     if (length(pos) != length(sel) || max(pos) > length(el)) next
-    # 每個參數元素的隨機列（沒有先驗宣告的元素是 NA）
-    rows <- ir$def[[v]][el[pos]] %||% rep(NA_integer_, length(pos))
-    rows[!is.na(rows) & !ir$row_stoch[rows]] <- NA_integer_
-    dists <- rep(NA_character_, length(rows))
-    dists[!is.na(rows)] <- ir_row_dist(ir, rows[!is.na(rows)])
-    lower[sel] <- ifelse(dists %in% c(positive, "dbeta"), 1e-8, -Inf)
-    upper[sel] <- ifelse(dists %in% "dbeta", 1 - 1e-8, Inf)
-    # dunif(min, max)：支撐的兩端（min、max 是常數時）；貝氏外層因此走 logit 轉換
-    for (i in which(dists %in% "dunif")) {
-      lo <- ir_row_param(ir, rows[i], "min")
-      hi <- ir_row_param(ir, rows[i], "max")
-      if (is.finite(lo) && is.finite(hi)) {
-        width <- hi - lo
-        lower[sel[i]] <- lo + 1e-8 * width
-        upper[sel[i]] <- hi - 1e-8 * width
-      }
+    # 每個元素的支撐：分配本身、dunif 的 min／max、T(L, U)。以前只認得寫成數字的 T() 界：lower = -.2
+    # （語法樹是 -(.2)）與 lower = 資料向量都被忽略，log 與 logit 尺度的參數整個跳過
+    sp <- elem_support(ir, v, el[pos])
+    lo <- sp$lower
+    hi <- sp$upper
+    # 往裡面收一點，密度在界限上仍是有限的
+    at <- abs(ifelse(is.finite(lo), lo, ifelse(is.finite(hi), hi, 0)))
+    pad <- 1e-8 * ifelse(is.finite(lo) & is.finite(hi), pmin(1, hi - lo), pmax(1, at))
+    if (kind %in% c("log", "logit")) {
+      # 分配本身的範圍由轉換保證；截斷的界換到估計的尺度
+      to <- if (kind == "logit") stats::qlogis else log
+      top <- if (kind == "logit") 1 else Inf
+      s <- which(lo > 0)
+      lower[sel[s]] <- to((lo + pad)[s])
+      s <- which(hi < top)
+      upper[sel[s]] <- to((hi - pad)[s])
+      next
     }
-    # T(L, U) 的常數界（例如半 t 先驗 dt(0, 1, 3) T(0, )）
-    for (i in which(!is.na(rows))) {
-      d <- ir$decls[[ir$row_decl[rows[i]]]]
-      if (!isTRUE(d$truncated)) next
-      va <- as.list(d$rhs)
-      if (is.numeric(va$lower_) && is.finite(va$lower_)) lower[sel[i]] <- max(lower[sel[i]], va$lower_ + 1e-8)
-      if (is.numeric(va$upper_) && is.finite(va$upper_)) upper[sel[i]] <- min(upper[sel[i]], va$upper_ - 1e-8)
-    }
+    lower[sel] <- lo + pad
+    upper[sel] <- hi - pad
   }
   list(lower = lower, upper = upper)
 }
@@ -673,7 +681,12 @@ jaba_ml <- function(model, data = NULL, ..., start = NULL, control = list(), che
   if (!is.numeric(n_starts) || length(n_starts) != 1 || n_starts < 1) {
     stop("jaba_ml: `n_starts` must be one number, 1 or more", call. = FALSE)
   }
-  if (n_starts > 1) return(multi_start_ml(model, start, control, check_grid, weights, n_starts))
+  # 適應性求積的每一輪也呼叫這裡（skip_grid_check）：順序只在最後的結果檢查
+  done <- function(fit) {
+    if (!isTRUE(model$skip_grid_check)) check_ordered_fit(fit, "jaba_ml")
+    fit
+  }
+  if (n_starts > 1) return(done(multi_start_ml(model, start, control, check_grid, weights, n_starts)))
   fit <- ml_one(model, start, control, check_grid, weights)
   # 預設起始值讓每一類的參數都一樣，那是鞍點：使用者沒有自己給起始值時，換幾個打散的起點再估。
   # 自己給的起始值照用，只警告
@@ -683,10 +696,10 @@ jaba_ml <- function(model, data = NULL, ..., start = NULL, control = list(), che
     message("jaba_ml: the default starting values give every class the same parameters and the fit stopped at a ",
       if (same$all) "one-class solution" else "solution where some classes coincide", "; trying 4 random starting points (set `n_starts` or `inits` to choose them)")
     fit <- multi_start_ml(model, start, control, check_grid, weights, n_starts = 5, first = fit)
-    return(fit)
+    return(done(fit))
   }
   warn_identical_classes(fit)
-  fit
+  done(fit)
 }
 
 # 多個起始值：第一個是 start（或模式的起始值），其餘隨機擾動；回傳 -logLik 最小的。
@@ -704,7 +717,7 @@ multi_start_ml <- function(model, start, control, check_grid, weights, n_starts,
     x[lo] <- pmax(x[lo], lower[lo] + 0.1 * pmax(1, abs(lower[lo])))
     up <- is.finite(upper) & !both
     x[up] <- pmin(x[up], upper[up] - 0.1 * pmax(1, abs(upper[up])))
-    stats::setNames(x, names(base))
+    stats::setNames(sort_ordered(model, x), names(base))
   }
   starts <- c(list(base), lapply(seq_len(n_starts - 1), \(k) jitter_start()))
   one <- \(st) {
@@ -1070,9 +1083,7 @@ fit_values <- function(fit, internal = FALSE) {
   ir <- model$ir
   # 自由參數換回模式裡的值：和目標函數同一組變換（transform.R）。
   # 用 parList()：有 map 時 fit$par 少了固定住的元素，parList() 把它們補回來
-  par_list <- eng_par_list(model$obj, fit$par)
-  p_full <- unlist(lapply(names(par_list), \(v) setNames(as.vector(par_list[[v]]), rep(v, length(par_list[[v]])))))
-  tv <- transform_values(ir, p_full)
+  tv <- transform_values(ir, fit_full_par(fit))
   out <- tv$values[model$layers$fixed]
   # 有確定性宣告的元素（例如 lam[1, 2] <- 0，其餘元素估計），以及只由估計參數算出的確定性變數
   # （例如預設切點 cut[k] = c1 + 間距的累加）：把估計值代入，在 IR 上算這些列（和它們上游的決定性列）
@@ -1110,24 +1121,34 @@ derived_vars <- function(ir, model) {
   cand[ok]
 }
 
-# 外層參數的對數先驗在 par 的值。先驗只含外層參數，不影響內層的積分，所以在同一種積分下，有先驗與沒有先驗的
-# 目標函數相減就是先驗，和內層用哪一種積分無關（配適本身用適應性求積時也成立）
+# 外層參數的對數先驗在 par 的值。先驗只含外層參數，和潛在變數的值無關：把潛在變數固定在同一組值，
+# 有先驗與沒有先驗的聯合密度相減就是先驗。不經過 Laplace：後驗有兩個峰時（theta^2），中間的曲率是負的，
+# Laplace 的值不是有限值，但先驗照樣算得出來
 outer_log_prior <- function(model, par, caller) {
   if (is.null(model$input)) {
     stop(caller, ": this model was not built from jaba_model() code, so its priors cannot be separated from the ",
       "likelihood; fit it without priors", call. = FALSE)
   }
-  nll <- function(bayes) {
+  latent <- c(model$layers$random, model$layers$sr)
+  joint <- lapply(c(FALSE, TRUE), \(bayes) {
     m <- suppressWarnings(suppressMessages(do.call(jaba_build_code, c(model$input, list(bayes = bayes)), quote = TRUE)))
     if (!identical(names(m$obj$par), names(model$obj$par))) {
       stop(caller, ": the model without the priors has other parameters, so its likelihood is not comparable",
         call. = FALSE)
     }
-    as.numeric(m$obj$fn(as.numeric(par)))
+    function(u) {
+      p <- eng_par_list(m$obj, as.numeric(par))
+      for (v in latent) p[[v]][] <- u
+      o <- RTMB::MakeADFun(m$f, p, map = eng_map(m$obj), silent = TRUE)
+      as.numeric(o$fn(o$par))
+    }
+  })
+  # 潛在變數放在 0；那裡的密度不是有限值時（gamma、beta 的潛在變數）換一個點
+  for (u in c(0, 0.5, 1)) {
+    out <- tryCatch(joint[[1]](u) - joint[[2]](u), error = function(e) NA_real_)
+    if (is.finite(out)) return(out)
   }
-  out <- nll(FALSE) - nll(TRUE)
-  if (!is.finite(out)) stop(caller, ": the priors are not finite at the estimate", call. = FALSE)
-  out
+  stop(caller, ": the priors are not finite at the estimate", call. = FALSE)
 }
 
 #' Log-likelihood, AIC and BIC
@@ -1901,7 +1922,7 @@ bound_notes <- function(fit, at_b, edge) {
   ir <- model$ir
   prior_text <- function(k) {
     if (is.null(ir)) return("")
-    node <- sub("^log\\((.*)\\)$", "\\1", labels[k])
+    node <- sub("^(log|logit)\\((.*)\\)$", "\\2", labels[k])
     txt <- tryCatch({
       pe <- ir_parse_elem(ir, node)
       g <- ir$def[[pe$var]][pe$elem]

@@ -363,6 +363,7 @@ anvl_prepare <- function(model, plan) {
     lines[[li]] <- list(dens = NULL, unit = unit, glob = all(unit == n_unit + 1L), n = length(unit))
     lines[[li]]$dens <- rewrite(mm[[3]], li)
     nms <- all.names(lines[[li]]$dens)
+    if (any(startsWith(nms, ".lm_"))) anvl_stop("a truncated distribution is used")
     d_used <- unique(grep("^\\.d_", nms, value = TRUE))
     if (any(!d_used %in% known_d)) {
       anvl_stop(paste0("the densities ", paste(sub("^\\.d_", "", setdiff(d_used, known_d)), collapse = ", "),
@@ -1038,6 +1039,7 @@ anvl_schur_prepare <- function(model) {
     lines[[li]] <- list(dens = NULL, glob = TRUE, n = NA_integer_)
     lines[[li]]$dens <- rewrite(dens_expr, li)
     nms <- all.names(lines[[li]]$dens)
+    if (any(startsWith(nms, ".lm_"))) anvl_stop("a truncated distribution is used")
     d_used <- unique(grep("^\\.d_", nms, value = TRUE))
     if (any(!d_used %in% known_d)) {
       anvl_stop(paste0("the densities ", paste(sub("^\\.d_", "", setdiff(d_used, known_d)), collapse = ", "), " are used"))

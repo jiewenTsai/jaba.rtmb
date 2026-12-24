@@ -3,7 +3,7 @@
 jaba_build <- function(code, constants, data, inits, fixed, random = character(), sr = character(),
                      log_par = character(), bayes = FALSE, sr_grid = seq(-7, 7, 0.2), integrate = NULL,
                      map = list(), silent = TRUE, marginalize = character(), pd_par = character(),
-                     dcat_sum_one = FALSE, sr_adaptive = FALSE, parsed = NULL) {
+                     dcat_sum_one = FALSE, sr_adaptive = FALSE, parsed = NULL, ordered = list()) {
   # pd_par：fixed 裡的正定矩陣參數（例如 ibpsi[1:3, 1:3, 1] ~ dwish(...)），用 log-Cholesky 估計：
   #   每個 p × p 節點 p(p + 1)/2 個參數，M = L L'，L 下三角、對角在 log 尺度
   # sr_grid：一個格點向量（所有 sr 變數共用），或以變數名稱命名的格點清單
@@ -16,6 +16,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   # 層次（哪些元素估計、哪些列進目標函數、邊際化區塊）由 ir_layer() 在 IR 上決定，這裡只讀 ir$layer
   ir <- ir_layer(ir, data, fixed = fixed, random = random, sr = sr, marginalize = marginalize, log_par = log_par,
     pd_par = pd_par, bayes = bayes)
+  check_ranges(ir, fixed)
   lay <- ir$layer
   decls <- ir$decls
   n_decl <- length(decls)
@@ -39,6 +40,8 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   assign("diag<-", RTMB::ADoverload("diag<-"), envir = cenv)
   for (nm in names(vec_fun)) assign(nm, vec_fun[[nm]], envir = cenv)
   for (nm in names(vec_dist)) assign(paste0(".d_", nm), vec_dist[[nm]], envir = cenv)
+  # 截斷與設限的 log(F(U) - F(L))（truncation.R）
+  for (nm in names(log_mass_table)) assign(paste0(".lm_", nm), log_mass_fun(log_mass_table[[nm]]), envir = cenv)
   # log-sum-exp（softmax 改存 log 尺度時用，見 link_vars）
   assign(".lse", function(v) Reduce(RTMB::logspace_add, lapply(seq_along(v), \(i) v[i])), envir = cenv)
   # 逐項的 log-sum-exp（向量化版，見 expand_ranges）：每個引數是一個向量，逐元素相加
@@ -64,13 +67,13 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   }
 
   lv <- link_vars(decls, exclude = c(vars_est, names(data)))
-
-  # 每個宣告的一行程式（向量版與逐列版）
-  # acc："ll" 加進 .ll；"grp_vec" 用稀疏矩陣 g_name 按組加進 .lzk；"grp_row" 加進 .lzk[.g]
   # 只由資料與加總的類別算出的變數：保持一般數值，模式裡才能比較它們（ifelse(eta == 1, ...)）
   plain <- plain_vars(ir, vars_est, if (!is.null(mz)) mz$z)
   plain <- c(setdiff(plain, names(lv)), link_name(intersect(names(lv), plain), lv))
   line_text <- function(st, sub) paste(deparse(set_plain(vectorize_expr(st, sub), plain), width.cutoff = 500), collapse = " ")
+
+  # 每個宣告的一行程式（向量版與逐列版）
+  # acc："ll" 加進 .ll；"grp_vec" 用稀疏矩陣 g_name 按組加進 .lzk；"grp_row" 加進 .lzk[.g]
   stmt_row <- function(d, acc = "ll", g_name = NULL, dcat_dens = NULL) {
     value <- normalize_logistic(d$rhs)
     if (acc %in% c("grp_vec", "grp_row")) value <- subst_marg(value, mz)
@@ -86,7 +89,14 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
     if (dist == "dcat" && dcat_sum_one) dist <- "dcat_sum_one"
     if (!dist %in% names(vec_dist)) stop("distribution not supported: ", dist, " (add it with jaba_register(dist = list(", dist, " = function(x, ...) ...)))")
     args <- as.list(value)[-1]
-    trunc_term <- if (isTRUE(d$truncated)) trunc_log_mass(dist, args, d) else NULL
+    # T(L, U) 的 log(F(U) - F(L))；由資料算出的界限換成數值（.num_<變數>）
+    trunc_term <- NULL
+    if (isTRUE(d$truncated)) {
+      lo <- bound_numeric(ir, args$lower_, decl_index_names(d))
+      hi <- bound_numeric(ir, args$upper_, decl_index_names(d))
+      list2env(c(lo$values, hi$values), envir = cenv)
+      trunc_term <- log_mass_call(dist, args, lo$expr, hi$expr, d, "T()")
+    }
     drop <- names(args) %in% c("lower_", "upper_") | startsWith(names(args) %||% character(), ".")
     args <- args[!drop]
     # dunif 的密度是 -log(max - min)，不檢查 x 是否在範圍內（不可微）。資料的範圍含待估參數時
@@ -439,7 +449,12 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
     sprintf(".tr <- .tr_%s(%s[[\"%s\"]], %s, .tri[[\"%s\"]])\n  %s <- .tr$x\n  .jac <- .jac + .tr$jac",
       tr_plan[[v]]$kind, arg, v, v, v, v)
   }, character(1))
+  # ordered()：每個區塊要嚴格遞增，否則密度是 0（truncation.R 的 order_log()）
+  ordered <- ordered_index(ir, ordered, fixed)
+  assign(".ordb", ordered, envir = cenv)
+  ord_sum <- paste(sprintf("order_log(%s, .ordb[[\"%s\"]])", names(ordered), names(ordered)), collapse = " + ")
   tail_line <- if (bayes) "-.ll - .jac" else "-.ll"
+  if (length(ordered) > 0) tail_line <- sprintf("%s - (%s)", tail_line, ord_sum)
   # 觀測值標成 OBS()：obj$simulate() 依各列的 RTMB 密度重抽它們（隨機效果也從先驗重抽），
   # checkConsistency()、oneStepPredict() 也靠它。估計時 OBS() 原值傳回，目標函數不變。
   # 有缺失值的變數（缺的元素是參數）與 dinterval 的設限代碼不標
@@ -480,6 +495,9 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
     RTMB::MakeADFun(f, par0, random = if (length(c(random, sr)) > 0) c(random, sr) else NULL,
       integrate = integ, map = map, silent = silent),
     error = function(e) {
+      if (grepl("the model compares unknowns", conditionMessage(e), fixed = TRUE)) {
+        stop(sub(".*(jaba\\.rtmb: the model compares)", "\\1", conditionMessage(e)), call. = FALSE)
+      }
       if (grepl("Comparison is generally unsafe", conditionMessage(e), fixed = TRUE)) {
         stop_compares("pmax(), pmin(), ifelse() or `>`")
       }
@@ -493,9 +511,6 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   # NA 的常數（例如沒建模的共變數）會讓目標函數變 NA：指出是哪個
   if (!is.finite(obj$fn(obj$par))) {
     na_const <- names(constants)[vapply(constants, \(x) is.numeric(x) && anyNA(x), logical(1))]
-      if (grepl("the model compares unknowns", conditionMessage(e), fixed = TRUE)) {
-        stop(sub(".*(jaba\\.rtmb: the model compares)", "\\1", conditionMessage(e)), call. = FALSE)
-      }
     na_const <- intersect(na_const, all.vars(code))
     if (length(na_const) > 0) {
       stop("jaba.rtmb: the objective is NA at the start, and constants ", paste(na_const, collapse = ", "),
@@ -512,6 +527,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
     txt <- c(sprintf("function(%s) {", arg), "  .ll <- 0", "  .jac <- 0", sprintf("  .llu <- numeric(%dL)", n_unit + 1),
       paste0("  ", head_lines), paste0("  ", par_lines), paste0("  ", gu$lines),
       if (bayes) sprintf("  .llu[%dL] <- .llu[%dL] + .jac", n_unit + 1L, n_unit + 1L),
+      if (length(ordered) > 0) sprintf("  .llu[%dL] <- .llu[%dL] + %s", n_unit + 1L, n_unit + 1L, ord_sum),
       "  .llu", "}")
     eval(parse(text = txt), envir = uenv)
   }
@@ -519,22 +535,6 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
     sec_tape = sec_tape, n_nodes = sum(calc), n_vec = n_vec, n_row = n_row, idx = idx, simplex_par = simplex_par)
 }
 
-# 隨機效果寫進變數：x[i] <- value。obj$simulate() 時 value 是 simref（RTMB 依先驗重抽的參照），
-# 不能逐元素寫進 AD 向量：i 正好是整個變數（依序）時直接用它，否則說明不支援
-put_random <- function(x, i, value) {
-  if (inherits(value, "simref")) {
-    if (length(i) == length(x) && all(i == seq_along(x))) return(value)
-    stop("jaba.rtmb: simulate() needs every element of a random effect to be random (none fixed by data or inits)",
-      call. = FALSE)
-  }
-  x[i] <- value
-  x
-}
-
-# 這個 R 行程到目前為止的峰值記憶體（Linux）（MB，/proc 的 VmHWM）
-peak_mb <- function() {
-  if (!file.exists("/proc/self/status")) return(NA_real_)
-  st <- readLines("/proc/self/status")
 # 決定性變數，它的上游沒有未知數：只有資料，或還有加總掉的類別（classes）
 plain_vars <- function(ir, vars_est, classes = character()) {
   cand <- setdiff(names(ir$vars), c(vars_est, classes))
@@ -564,6 +564,22 @@ set_plain <- function(st, plain) {
   call("<-", tgt[[2]], as.call(c(list(quote(base::`[<-`)), as.list(tgt)[-1], list(value = st[[3]]))))
 }
 
+# 隨機效果寫進變數：x[i] <- value。obj$simulate() 時 value 是 simref（RTMB 依先驗重抽的參照），
+# 不能逐元素寫進 AD 向量：i 正好是整個變數（依序）時直接用它，否則說明不支援
+put_random <- function(x, i, value) {
+  if (inherits(value, "simref")) {
+    if (length(i) == length(x) && all(i == seq_along(x))) return(value)
+    stop("jaba.rtmb: simulate() needs every element of a random effect to be random (none fixed by data or inits)",
+      call. = FALSE)
+  }
+  x[i] <- value
+  x
+}
+
+# 這個 R 行程到目前為止的峰值記憶體（Linux）（MB，/proc 的 VmHWM）
+peak_mb <- function() {
+  if (!file.exists("/proc/self/status")) return(NA_real_)
+  st <- readLines("/proc/self/status")
   kb <- as.numeric(gsub("[^0-9]", "", grep("^VmHWM", st, value = TRUE)))
   round(kb / 1024)
 }
@@ -621,61 +637,30 @@ loop_size_names <- function(code) {
 latent_decls <- function(ir, v) unique(ir$row_decl[ir_latent_rows(ir, v)])
 
 # 一個隨機宣告的支撐（所有列共同的範圍）：分配本身（正值分配、dbeta、dunif）與 T(L, U) 的界
-# T() 的界不是常數時 lo/hi 是 NA（有界，但不知道在哪）
+# 界限讀到未知數時 lo/hi 是 NA（有界，但不知道在哪），unknown 是那些名稱
 decl_support <- function(ir, k) {
   d <- ir$decls[[k]]
-  dist <- d$dist
-  va <- as.list(d$rhs)
-  lo <- -Inf
-  hi <- Inf
-  if (dist %in% positive_dists) lo <- 0
-  if (dist == "dbeta") {
-    lo <- 0
-    hi <- 1
-  }
-  if (dist == "dunif") {
-    # 範圍式子在各列的值（用資料、常數與目前的值）；算不出來是 NA
-    env <- list2env(c(ir$inputs, ir$values), parent = list2env(vec_fun, parent = baseenv()))
-    at_rows <- function(e) {
-      v <- tryCatch(as.numeric(eval(e, as.list(as.data.frame(d$grid)), env)), error = function(err) NA_real_)
-      if (length(v) == 0) NA_real_ else v
-    }
-    lo <- max(at_rows(va$min))
-    hi <- min(at_rows(va$max))
-  }
-  truncated <- isTRUE(d$truncated)
-  if (truncated) {
-    bound_of <- function(b) {
-      if (is.null(b)) return(NULL)
-      if (is.numeric(b)) return(as.numeric(b))
-      NA_real_
-    }
-    tl <- bound_of(va$lower_)
-    tu <- bound_of(va$upper_)
-    if (!is.null(tl)) lo <- if (is.na(tl)) NA_real_ else max(lo, tl)
-    if (!is.null(tu)) hi <- if (is.na(tu)) NA_real_ else min(hi, tu)
-  }
-  list(dist = dist, lo = lo, hi = hi, truncated = truncated)
+  sp <- decl_row_support(ir, k)
+  list(dist = d$dist, lo = max(sp$lower), hi = min(sp$upper), truncated = isTRUE(d$truncated), unknown = sp$unknown)
 }
 
 # 潛在變數的支撐：
 # - 固定格點的 sr：格點要落在支撐內（含 T() 的界），否則格點加總在支撐外也加了密度
 #   （T(dnorm(0, 1), 0, ) 的密度式在負值也是正的：實測 -logLik 41.05，正確值 48.92）
-# - random（Laplace）與適應性求積：在整條實數線上積分。T() 截斷與 dunif 的密度式在支撐外不是 0，
-#   積出來是錯的：拒絕
+# - random（Laplace）與適應性求積：在整條實數線上積分。範圍有限的分配在邊界外還有求積點，
+#   積出來是錯的（指數分配實測 -111.01，正確值 -110.56）：拒絕，並告訴使用者怎麼改寫
 check_latent_support <- function(ir, sr, random, sr_grid, sr_adaptive) {
   whole_line <- c(random, if (sr_adaptive) sr)
   for (v in whole_line) {
     for (k in latent_decls(ir, v)) {
       sp <- decl_support(ir, k)
-      if (sp$truncated || sp$dist == "dunif") {
-        how <- if (v %in% random) "the Laplace approximation" else "adaptive quadrature"
-        what <- if (sp$truncated) sprintf("a truncated %s prior, T()", sp$dist) else "a dunif() prior"
-        stop(sprintf(paste0("jaba.rtmb: `%s` has %s; %s integrates over the whole real line, where this density is ",
-          "not zero outside its range, so the likelihood would be wrong. Put `%s` in `sr` with a fixed grid ",
-          "inside its range (latent = list(sr = \"%s\"), sr_grid = ...), or write it as a transformation of an ",
-          "unbounded variable"), v, what, how, v, v), call. = FALSE)
-      }
+      if (identical(c(sp$lo, sp$hi), c(-Inf, Inf))) next
+      # Laplace 只看眾數附近：密度在範圍外自己變成 -Inf 或 NaN 的分配（gamma、lognormal、beta），眾數留在範圍裡，
+      # 只要起始值（inits）在範圍裡就可以
+      cut_off <- sp$truncated || sp$dist %in% c("dunif", "dexp", "dhalfflat", "dpc_sd")
+      x0 <- as.numeric(ir$values[[v]])[which(ir$row_decl[ir$def[[v]]] == k)]
+      if (v %in% random && !cut_off && isTRUE(all(x0 > sp$lo & x0 < sp$hi))) next
+      stop(bounded_latent_message(ir$decls[[k]], sp, v %in% random), call. = FALSE)
     }
   }
   if (sr_adaptive) return(invisible(TRUE))
@@ -765,42 +750,6 @@ check_start <- function(par0, log_par) {
   invisible(TRUE)
 }
 
-# 截斷 T(L, U) 的 log(F(U) - F(L))。L、U 可以是常數或式子；F(-Inf) = 0、F(Inf) = 1 直接代入。
-# t 分配沒有 AD 版的累積分配函數，只接受以位置參數為界的半邊截斷（半 t 先驗），此時是 log(1/2)
-trunc_log_mass <- function(dist, args, d) {
-  lo <- args$lower_
-  hi <- args$upper_
-  is_const <- function(b, val) is.numeric(b) && length(b) == 1 && b == val
-  lo_none <- is_const(lo, -Inf) || (is_const(lo, 0) && dist %in% c("dgamma", "dexp", "dweib", "dlnorm", "dbeta"))
-  hi_none <- is_const(hi, Inf) || (is_const(hi, 1) && dist == "dbeta")
-  if (dist == "dt") {
-    if (lo_none && hi_none) return(NULL)
-    same_mu <- function(b) identical(b, args$mu)
-    if ((same_mu(lo) && hi_none) || (lo_none && same_mu(hi))) return(log(0.5))
-    stop("jaba.rtmb: T() on dt() is supported only as a half-t at its location (e.g. dt(0, 1, 3) T(0, )): ",
-      deparse(d$code)[1], call. = FALSE)
-  }
-  cdf <- function(q) dist_cdf(dist, args, q, d, "T()")
-  if (lo_none && hi_none) return(NULL)
-  mass <- if (lo_none) cdf(hi) else if (hi_none) call("-", 1, cdf(lo)) else call("-", cdf(hi), cdf(lo))
-  call("log", mass)
-}
-
-# 累積分配函數 F(q) 的式子（截斷與設限共用）
-dist_cdf <- function(dist, args, q, d, what) {
-  switch(dist,
-    dnorm = call("pnorm", q, args$mean, args$sd),
-    dlnorm = call("pnorm", call("log", q), args$meanlog, args$sdlog),
-    dlogis = call("plogis", q, args$location, args$scale),
-    dgamma = as.call(list(as.name("pgamma"), q, args$shape, scale = args$scale)),
-    dexp = call("pexp", q, args$rate),
-    dweib = call("pweibull", q, args$shape, args$scale),
-    dbeta = call("pbeta", q, args$shape1, args$shape2),
-    dshash = call("pnorm", call("sinh", call("-", call("*", args$tau, call("asinh",
-      call("/", call("-", q, args$mu), args$sigma))), args$nu))),
-    stop("jaba.rtmb: ", what, " is not supported for ", dist, ": ", deparse(d$code)[1], call. = FALSE))
-}
-
 # 設限資料（JAGS／nimble 的 dinterval）：
 #   y[i] ~ dnorm(mu[i], sd = s)
 #   c[i] ~ dinterval(y[i], cut[i, 1:2])
@@ -850,39 +799,49 @@ censor_lines <- function(ir, lv, cenv, mz, vars_est, unit_gid = NULL, unit_dim =
     lo <- vapply(rows[na_rows], \(r) if (r$cval == 0) -Inf else r$cuts[r$cval], numeric(1))
     hi <- vapply(rows[na_rows], \(r) if (r$cval >= length(r$cuts)) Inf else r$cuts[r$cval + 1], numeric(1))
     if (anyNA(c(lo, hi))) stop("jaba.rtmb: dinterval(): the observed `", all.vars(d$lhs)[1], "` must be data without NA where `", y_var, "` is missing", call. = FALSE)
+    # y 本身有截斷時：設限的區間和截斷的範圍取交集，再除以範圍內的機率
+    y_gid <- ir$def[[y_var]][vapply(rows[na_rows], `[[`, integer(1), "elem")]
+    trunc <- isTRUE(dy$truncated)
+    if (trunc) {
+      sp <- decl_row_support(ir, yk)
+      t_lo <- sp$lower[y_gid - ir$gid0[yk]]
+      t_hi <- sp$upper[y_gid - ir$gid0[yk]]
+      lo <- pmax(lo, t_lo)
+      hi <- pmin(hi, t_hi)
+      if (any(lo >= hi)) {
+        stop(sprintf("jaba.rtmb: `%s` is censored outside the range given by lower = and upper =: %s",
+          ir_row_name(ir, y_gid[which(lo >= hi)[1]]), stmt_text(dy)), call. = FALSE)
+      }
+    }
     # y 的分配與參數，y 的索引換成 dinterval 裡 t 的下標
     yv <- subst_link(normalize_logistic(dy$rhs), lv)
-    y_dist <- dy$dist
     sub_y <- setNames(as.list(t_expr)[-(1:2)], vapply(y_idx, as.character, character(1)))
     y_args <- lapply(as.list(yv)[-1], \(e) do.call(substitute, list(e, sub_y)))
-    group <- ifelse(is.infinite(lo), "left", ifelse(is.infinite(hi), "right", "interval"))
-    for (gname in unique(group)) {
-      sel <- na_rows[group == gname]
-      sub <- list()
-      for (ix in idx_names) {
-        cname <- sprintf(".ci%d_%s_%s", k, ix, gname)
-        assign(cname, as.integer(um[sel, index_col(d, ix)]), envir = cenv)
-        sub[[ix]] <- as.name(cname)
-      }
-      lo_name <- as.name(sprintf(".clo%d_%s", k, gname))
-      hi_name <- as.name(sprintf(".chi%d_%s", k, gname))
-      assign(as.character(lo_name), lo[group == gname], envir = cenv)
-      assign(as.character(hi_name), hi[group == gname], envir = cenv)
-      f_hi <- dist_cdf(y_dist, y_args, hi_name, dy, "dinterval()")
-      f_lo <- dist_cdf(y_dist, y_args, lo_name, dy, "dinterval()")
-      mass <- switch(gname, left = f_hi, right = call("-", 1, f_lo), interval = call("-", f_hi, f_lo))
-      st <- call("<-", as.name(".ll"), call("+", as.name(".ll"), call("sum", call("log", mass))))
-      if (!is.null(unit_gid)) {
-        u_name <- sprintf(".Uc%d_%s", k, gname)
-        y_gid <- ir$def[[y_var]][vapply(rows[sel], `[[`, integer(1), "elem")]
-        assign(u_name, Matrix::sparseMatrix(i = unit_gid[y_gid], j = seq_along(sel), x = 1,
-          dims = c(unit_dim, length(sel))), envir = cenv)
-        st <- call("<-", as.name(".llu"), call("+", as.name(".llu"),
-          call("as.vector", call("%*%", as.name(u_name), call("log", mass)))))
-      }
-      if (length(idx_names) > 0) st <- vectorize_expr(st, sub)
-      out <- c(out, paste(deparse(st, width.cutoff = 500), collapse = " "))
+    sub <- list()
+    for (ix in idx_names) {
+      cname <- sprintf(".ci%d_%s", k, ix)
+      assign(cname, as.integer(um[na_rows, index_col(d, ix)]), envir = cenv)
+      sub[[ix]] <- as.name(cname)
     }
+    # log(F(上界) - F(下界))：一端是無限大的列就是左設限或右設限
+    mass_of <- function(tag, lo, hi) {
+      nm <- paste0(".c", tag, c("lo", "hi"), k)
+      assign(nm[1], lo, envir = cenv)
+      assign(nm[2], hi, envir = cenv)
+      log_mass_call(dy$dist, y_args, as.name(nm[1]), as.name(nm[2]), dy, "dinterval()")
+    }
+    dens <- mass_of("", lo, hi)
+    if (trunc) dens <- call("-", dens, mass_of("t", t_lo, t_hi))
+    st <- if (is.null(unit_gid)) {
+      call("<-", as.name(".ll"), call("+", as.name(".ll"), call("sum", dens)))
+    } else {
+      u_name <- sprintf(".Uc%d", k)
+      assign(u_name, Matrix::sparseMatrix(i = unit_gid[y_gid], j = seq_along(y_gid), x = 1,
+        dims = c(unit_dim, length(y_gid))), envir = cenv)
+      call("<-", as.name(".llu"), call("+", as.name(".llu"), call("as.vector", call("%*%", as.name(u_name), dens))))
+    }
+    if (length(idx_names) > 0) st <- vectorize_expr(st, sub)
+    out <- c(out, paste(deparse(st, width.cutoff = 500), collapse = " "))
   }
   out
 }
