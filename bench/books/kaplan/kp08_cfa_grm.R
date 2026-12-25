@@ -1,9 +1,8 @@
 # Kaplan (2024) Ex 8.1：兩因素 CFA（常態），再改寫成兩維 GRM，jaba 版
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(tidyverse))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "kaplan/kp08_cfa_grm")
-out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/kaplan/kp08_cfa_grm.csv"
+out_csv <- "bench/books/kaplan/kp08_cfa_grm.csv"
 
 # 資料：和 model.R 的 load_cfa() 一樣（替代資料 PISA 2018 ST160/ST161，三題反向）
 item_cols <- c("ST160Q01IA", "ST160Q02IA", "ST160Q03IA", "ST160Q04IA",

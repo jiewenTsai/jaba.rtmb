@@ -7,12 +7,14 @@
 post_class(fit)
 }
 \arguments{
-\item{fit}{A \code{jaba_fit} or \code{jaba_bayes} whose model used \code{marginalize}.}
+\item{fit}{A \code{jaba_fit} or \code{jaba_bayes} whose model used \code{enumerate()}.}
 }
 \value{
 An N x K matrix. For K binary attributes (\code{alpha[i, k] ~ dbern()})
 it is N x 2^K, with columns in \code{expand.grid(rep(list(0:1), K))} order
-(the first attribute changes fastest).
+(the first attribute changes fastest). With several \code{enumerate()}
+variables the columns are all the combinations of their classes, named
+like \verb{z1=1,z2=2}, and the first variable changes fastest.
 }
 \description{
 Evaluated at the estimate of a \code{jaba_fit}, or at the mode used by a

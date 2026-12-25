@@ -567,6 +567,7 @@ anvl_mhrm_core <- function(model, ul, par_names, latent, mh_steps = 5L, device =
     lines[[li]] <- list(dens = NULL, unit = unit, glob = all(unit == n_unit + 1L), n = length(unit))
     lines[[li]]$dens <- rewrite(mm[[3L]], li)
     nms <- all.names(lines[[li]]$dens)
+    if (any(startsWith(nms, ".lm_"))) anvl_stop("MH-RM ANVL: a truncated distribution is used")
     d_used <- unique(grep("^\\.d_", nms, value = TRUE))
     if (any(!d_used %in% known_d)) {
       anvl_stop(paste0("MH-RM ANVL: unsupported densities ", paste(sub("^\\.d_", "", setdiff(d_used, known_d)), collapse = ", ")))

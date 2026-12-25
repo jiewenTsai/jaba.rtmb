@@ -1,7 +1,6 @@
 # Trolley（m12.5 + 13H3）改用 dordlogit：受試者截距用求積、story 截距用 Laplace（簡易介面自動分層）
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(tidyverse))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 raw <- read.csv2(file.path(book_dir, "data", "rethinking_Trolley.csv"))
 dat <- list(
   R = raw$response,

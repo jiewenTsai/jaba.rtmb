@@ -104,7 +104,7 @@ ir_moments_tnorm <- function(a, lo, hi) {
 # 回傳 values（含算好的決定性變數）、每個 target 的 m、v、（要機率時）prob
 ir_expect <- function(ir, values, targets, outer, place = character(), want_prob = FALSE) {
   plan <- ir_sim_plan(ir)
-  fun_env <- list2env(utils::modifyList(vec_fun, .jaba_reg$fun %||% list()), parent = baseenv())
+  fun_env <- value_fun_env(ir)
   env <- list2env(c(ir$inputs[setdiff(names(ir$inputs), names(values))], values), parent = fun_env)
   blank <- \(v) rep(NA_real_, length(values[[v]]))
   out_m <- lapply(stats::setNames(targets, targets), blank)

@@ -13,17 +13,17 @@
 
 ## 路徑
 
-- 書的例子：`~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb/<書>/<例子>/`（README.md、model.R、fit.R、report/）。資料在 `bayes_books_rtmb/data/`。**不要修改這個資料夾。**
-- jaba 套件（不要修改）：`~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate`
+- 書的例子：`$JABA_BOOKS/<書>/<例子>/`（README.md、model.R、fit.R、report/）。資料在 `$JABA_BOOKS/data/`。`JABA_BOOKS` 是指向 `bayes_books_rtmb` 的環境變數（見 `paths.R`）。**不要修改這個資料夾。**
+- jaba 套件（不要修改）：這個 repo，或環境變數 `JABA_SRC` 指定的原始碼資料夾
 - jaba 的說明：先讀 `tutorials/quickstart-zh.md`（簡易介面），進階的分層引數看 `README.md`。`?jaba` 等說明可以用 `Rscript -e 'devtools::load_all("<套件路徑>", quiet = TRUE); ...'` 查，也可以讀 `R/` 的原始碼。
-- 你的輸出：`~/.claude/jobs/0338e0c6/tmp/books/<書>/<例子>.R`，以及 `<例子>.log`（執行輸出）和 `<例子>.csv`。
+- 你的輸出：`bench/books/<書>/<例子>.R`，以及 `<例子>.log`（執行輸出）和 `<例子>.csv`。
 
 ## 執行 R（重要）
 
-同一時間只能有一個 R 在跑（記憶體）。**一律用這個包裝執行**，它會排隊、限制 20 GB 記憶體、超過 20 分鐘就停：
+都從套件最上層執行。同一時間只能有一個 R 在跑（記憶體）。**一律用這個包裝執行**，它會排隊、限制 20 GB 記憶體、超過 20 分鐘就停：
 
 ```
-~/.claude/jobs/0338e0c6/tmp/books/run_r.sh ~/.claude/jobs/0338e0c6/tmp/books/<書>/<例子>.R
+bench/books/run_r.sh bench/books/<書>/<例子>.R
 ```
 
 輸出會寫到同名的 `.log`。不要直接呼叫 Rscript。
@@ -31,8 +31,7 @@
 ## 每個腳本的寫法
 
 ```r
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
+source("bench/books/paths.R")
 # 讀資料（和 model.R 一樣的前處理）
 # BUGS 模式：quote({ ... })
 # fit <- jaba_ml(code, dat, latent = ...)

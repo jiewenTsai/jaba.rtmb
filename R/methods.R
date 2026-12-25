@@ -65,7 +65,7 @@ nobs.jaba_fit <- function(object, ...) {
 #' differ between the fits, and the test can then accept a spurious extra
 #' factor (Schilling & Bock, 2005, Tables 5-8). Before comparing adaptive-quadrature fits, check that
 #' `fit$quad_check` reports a shift well below 0.1 SEs for each fit (it is
-#' computed by default), or refit both with more points (`sr_adaptive`) and
+#' computed by default), or refit both with more points (`quadrature(points = )`) and
 #' confirm the log-likelihoods do not change.
 #'
 #' @param object A `jaba_fit`.
@@ -179,8 +179,8 @@ vcov.jaba_bayes <- function(object, ...) {
 #' Draws new data sets from the model at the estimate. Outer parameters stay
 #' at the estimate (the posterior mode for Bayesian fits); every latent
 #' variable is drawn again from its distribution for every data set:
-#' Laplace and grid-integrated (`sr`) effects, and discrete latent variables
-#' that are summed out (`marginalize`, e.g. latent classes).
+#' Laplace and grid-integrated effects, and discrete latent variables
+#' that are summed out (`enumerate()`, e.g. latent classes).
 #'
 #' Two engines draw the same thing:
 #' * `"rtmb"`: RTMB's `obj$simulate()`. The observed variables are marked

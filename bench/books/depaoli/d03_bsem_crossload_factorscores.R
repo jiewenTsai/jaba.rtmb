@@ -1,9 +1,8 @@
 # Depaoli (2021) 例 11.5：BSEM 近零交叉負荷，jaba 版的第一種寫法（因素分數當潛在變數；結果見報告，不採用）
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(tidyverse))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "depaoli/d03_bsem_crossload")
-out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/depaoli/d03_bsem_crossload_factorscores.csv"
+out_csv <- "bench/books/depaoli/d03_bsem_crossload_factorscores.csv"
 
 # 資料：和 model.R 的 simulate_bsem() 一樣（seed 20261130）
 main_factor <- rep(1:2, each = 10)

@@ -1,9 +1,8 @@
 # Wang, Ryan & Faraway §5：Ohio 兒童喘鳴，每名兒童 4 個時間點的 AR(1) 隨機效果
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(dplyr))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "inla_book/i05_ohio_ar1")
-out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/inla_book/i05_ohio_ar1.csv"
+out_csv <- "bench/books/inla_book/i05_ohio_ar1.csv"
 
 raw <- faraway::ohio
 dat <- list(y = raw$resp, tt = raw$age + 3, smoke = raw$smoke, child = raw$id + 1, N = nrow(raw),

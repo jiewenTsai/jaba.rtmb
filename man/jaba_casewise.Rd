@@ -58,8 +58,8 @@ variable qualifies;
 \description{
 Splits the marginal log-likelihood of a fitted model into one term per
 independent unit, and differentiates each term with respect to the outer
-parameters. A unit is the smallest group of latent variables (\code{random},
-\code{sr}, \code{marginalize}) that the data connect. With one latent variable per
+parameters. A unit is the smallest group of latent variables
+(integrated or summed out) that the data connect. With one latent variable per
 person the units are the persons; with students nested in schools they are
 the schools.
 }

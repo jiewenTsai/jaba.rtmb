@@ -1,9 +1,8 @@
 # BUGS Book Example 10.7.1 / 10.7.2：心臟手術死亡率的隨機效果模式（11 家、12 家，另加十分之一資料）
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(dplyr))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "bugs/b10_surgical")
-out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/bugs/b10_surgical.csv"
+out_csv <- "bench/books/bugs/b10_surgical.csv"
 
 raw <- read.csv(file.path(book_dir, "data/bugs_bristol.csv"))
 make_dat <- function(set) {

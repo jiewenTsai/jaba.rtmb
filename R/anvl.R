@@ -32,8 +32,8 @@
 anvl_coverage <- paste0(
   "control = list(backend = \"anvl\") covers the structured Laplace layer (laplace_engine = \"louis\") ",
   "and bipartite Schur-complement pure Laplace models (e.g. crossed random effects) ",
-  "of jaba_ml() and of the frozen grid in jaba_elgm()/jaba_mcmc(), for models with: at most one quadrature (`sr`) ",
-  "variable, no `marginalize`, all jaba.ir transforms (identity/log/logit/simplex/pd), outer parameters outside the Laplace blocks, ",
+  "of jaba_ml() and of the frozen grid in jaba_elgm()/jaba_mcmc(), for models with: at most one quadrature() ",
+  "variable, no enumerate(), all jaba.ir transforms (identity/log/logit/simplex/pd), outer parameters outside the Laplace blocks, ",
   "and 30 densities including normal, bernoulli(logit/cloglog/3pl), binomial(logit), poisson(log), negbin(log), ",
   "zipois(logit), zinb, ordered_logit (GRM), partial_credit (dpcm_cols, dtppcm_cols), categorical_logit (dcatlogit_cols), ",
   "gamma, invgamma, beta, lognormal, exponential, logistic, student_t, uniform, pc_sd, pc_prec, flat, half_flat, dmnorm and ddirch. ",
@@ -363,6 +363,7 @@ anvl_prepare <- function(model, plan) {
     lines[[li]] <- list(dens = NULL, unit = unit, glob = all(unit == n_unit + 1L), n = length(unit))
     lines[[li]]$dens <- rewrite(mm[[3]], li)
     nms <- all.names(lines[[li]]$dens)
+    if (any(startsWith(nms, ".lm_"))) anvl_stop("a truncated distribution is used")
     d_used <- unique(grep("^\\.d_", nms, value = TRUE))
     if (any(!d_used %in% known_d)) {
       anvl_stop(paste0("the densities ", paste(sub("^\\.d_", "", setdiff(d_used, known_d)), collapse = ", "),
@@ -1038,6 +1039,7 @@ anvl_schur_prepare <- function(model) {
     lines[[li]] <- list(dens = NULL, glob = TRUE, n = NA_integer_)
     lines[[li]]$dens <- rewrite(dens_expr, li)
     nms <- all.names(lines[[li]]$dens)
+    if (any(startsWith(nms, ".lm_"))) anvl_stop("a truncated distribution is used")
     d_used <- unique(grep("^\\.d_", nms, value = TRUE))
     if (any(!d_used %in% known_d)) {
       anvl_stop(paste0("the densities ", paste(sub("^\\.d_", "", setdiff(d_used, known_d)), collapse = ", "), " are used"))

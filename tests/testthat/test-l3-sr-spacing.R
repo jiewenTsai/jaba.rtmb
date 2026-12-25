@@ -30,5 +30,6 @@ test_that("a step of 0.5 warns for 40 items, not for 20", {
   r20 <- expect_no_warning(fit_one(20))
   expect_lt(check_sr_spacing(r20$md, r20$fit$par)$err, 1)
   # 40 題：後驗 SD 最小 0.24，上界 2.0；估計值移動 0.05 個 SE
-  expect_warning(fit_one(40), "coarse relative to the posterior SD of `theta`")
+  # 和細格點的積分比較，說明差多少
+  expect_warning(expect_warning(fit_one(40), "coarse relative to the posterior SD of `theta`"), "too coarse for the distribution of `theta`.*too (low|high)")
 })

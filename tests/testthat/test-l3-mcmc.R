@@ -48,7 +48,10 @@ test_that("Gibbs over a change point matches the closed-form posterior", {
   expect_match(fit$method, "Gibbs")
   expect_error(jaba_mcmc(md, gibbs = list(cp = 1:n_k), max_models = 5), "max_models")
   expect_error(jaba_mcmc(md, method = "gibbs"), "needs `gibbs`")
-  md_no_start <- jaba(code_cp, data = list(y = y), constants = list(T = n_t, K = n_k, pi = rep(1 / n_k, n_k)),
+  # cp 是未知數時 step() 的導數不對：建模時就停
+  no_start <- \(code) jaba(code, data = list(y = y), constants = list(T = n_t, K = n_k, pi = rep(1 / n_k, n_k)),
     inits = list(l1 = 2, l2 = 2, cp = 3), fixed = c("l1", "l2", "cp"))
+  expect_error(suppressMessages(no_start(code_cp)), "compares unknowns, in step\\(\\)")
+  md_no_start <- no_start(do.call(substitute, list(code_cp, list(step = quote(ilogit)))))
   expect_error(jaba_mcmc(md_no_start, gibbs = list(cp = 1:n_k)), "starting value of cp in `data`")
 })

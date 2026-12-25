@@ -1,71 +1,145 @@
 # jaba.rtmb 0.9.3 (development)
 
+## New
+
 - `jaba()` builds a Bayesian model by default (`bayes = TRUE`; it was `FALSE`). `method = "ml"`, `jaba_ml()` and `jaba_vi()`
   give the same results as before: they build the model without the priors of the outer parameters. Only code that
   uses the objective of `jaba(model, data)` directly has to say `bayes = FALSE` for the likelihood.
 - `jaba(method = "map")` gives the posterior mode of the outer parameters, with the latent variables integrated out.
 - `logLik()`, `AIC()` and `BIC()` work for fits with priors: `method = "map"`, `"bayes"` and `jaba_mcmc()` results. The
   value is the log-likelihood at the posterior mode without the priors (`?"jaba-logLik"`). They used to stop.
+- `smooth_curve(fit, basis)` gives a smooth curve with its band from a `method = "map"` or `"ml"` fit. `smooth_basis()`
+  and `smooth_curve()` are re-exported from jaba.ir; `?smooth_basis` shows how to write the model.
+- `fitted()`, `residuals()` and `predict()` work on ML and MAP fits (they stopped with "not implemented"). The value is
+  the mean of each observed variable at the estimates, with the latent variables at their conditional modes or posterior
+  means, or at the mean of their distribution (`latent = "population"`). `predict()` takes `newdata` and
+  `type = "prob"` for categories; `residuals()` has `"response"` and `"pearson"`. The tests compare them with `lm()`,
+  `lme4::glmer()` and `MASS::polr()`.
+- `jaba_mermaid()`, `jaba_dot()`, `jaba_plot_graph()` and `plot()` on a model draw the model graph (jaba.ir 0.6.0: DAG,
+  moral graph, inference plan). The structure report of a model (class `jaba_structure`) also has the nested tree, the
+  predictors, the B matrix of a linear Gaussian block and the number of shared subexpressions. These are reported, not
+  yet used by the engine.
+- `method = "variational"` is accepted as another name for `"vi"`, and `|> variational()` for `|> vi()`.
+- `jaba_elgm(control = list(backend = "anvl", laplace_is = 400))` works. RTMB computes the correction, anvl the rest.
+
+## Wrong results fixed
+
+- Bounds. `method = "map"` and the samplers ignored the bounds of most priors: `normal(0, 1, lower = -0.2)` could give
+  -0.96. Scalar bounds, vector bounds (one per element) and bounds computed from the data are now kept, for every
+  distribution that takes `lower` and `upper`. `jaba(lower = , upper = )` can narrow the range of a prior but not widen
+  it. Starting values outside the range are moved inside.
+- `fix()`. A value fixed on a bound of its prior was replaced by a value inside the range; it is now kept. A value outside the
+  range stops, with the element, the value and the range. A value whose log or logit is infinite, such as a slope
+  fixed at 0 under a lognormal prior, stops too. A `beta()` parameter fixed at 0 or 1 and a standard deviation fixed at 0
+  are named; the messages asked for other `inits`.
+- Truncation. The constant is computed on the log scale, so it stays finite far in the tail. In BUGS code, `T()` on
+  `dlogis()`, `dweib()` and `dshash()` has it too. Censored rows of a truncated outcome divide by it as well. An outcome
+  truncated at a data vector (`y ~ normal(mu, s, lower = cens, observed = TRUE)`) can be fitted.
+- `ordered()` is enforced. It was ignored, so the estimates could be in another order. A fit that ends on the edge, with
+  two equal values, stops.
+- Several `enumerate()` variables. Only the first was summed out, and the others stayed at their starting values. A DINA
+  model with two attributes written as two variables gave -235.81 where the right log-likelihood is -231.39. The sum
+  now runs over all combinations of the classes, also when the prior of one class depends on another
+  (`z2 ~ categorical(A[z1, ])`). `post_class()` has one named column for each combination. Variables with different units
+  (persons and items) stop, and the message recommends `cond_gibbs()`.
+- Two peaks. Models in which `theta` has a distribution with two peaks given the data (`theta^2`, `abs(theta)`, unfolding
+  models) move from points around one peak to a fixed grid, with a message. The log-likelihood was off by 0.1 to 0.7. With
+  several latent variables per person, or a Laplace layer, there is a warning.
+- Steep curves. After a fit with `quadrature()` and one latent variable per person, the integral is compared with a fine grid at
+  the estimate. When they differ by more than 0.02 (0.0002 per person with many persons, at most 0.5), the model is refitted on
+  a fixed grid, with a message. `1.5 * tanh(3 * theta)` with 500 persons was off by 12.7 and `2 * plogis(12 * theta)`
+  with 30 persons by 1.1. When the grid is not stable either, and with two latent variables per person, a warning gives the size of the error.
+  The check no longer stops when only the denser of its grids sees two peaks: `2 * plogis(20 * (theta - 0.6))` gave
+  -110.88 without a message where the integral is -110.55.
+- `grid()` with too few nodes for a steep curve. The same comparison now runs for `grid()` with one or two latent variables
+  per person, and a warning gives the size of the error. The nodes are yours, so the model is not refitted.
+- Bends. `max()`, `min()`, `pmax()`, `pmin()` and `abs()` of a parameter or a latent variable work, also inside your own
+  functions; `max(0, x - k)`, `pmax()` and `pmin()` used to stop. Change points (`max(x - k, 0)`) give the log-likelihood of the
+  integral by hand. A bend in the latent variable (`min(theta, b)`) goes through the same comparison with a fine grid; it was off by 0.10 without
+  a message. Where the comparison is not possible (a Laplace layer with several effects, `quadrature()` on top of one, many
+  latent variables per person), there is a warning. An estimate that ends exactly on a bend has no standard error (`NA`, with a warning).
+- A slope that runs to infinity under `method = "ml"`. The log-likelihood of a 2PL with 400 persons and 12 items was reported 9.6
+  too low. The same check repairs it, and a warning names the parameters.
+- `step()`, `sign()`, `floor()`, `ceiling()`, `trunc()`, `round()`, `signif()`, `as.integer()`, `%%` and `%/%` of
+  a parameter or a latent variable stop, like `ifelse()` does, also inside your own functions. Some gave wrong
+  numbers: `step(theta[person] - b[item])` gave -121.84 (right: -121.50), and `as.integer(theta[person])` -116.48 (right: -111.62).
+  They still work on data and on classes.
 - `nobs()`, which `BIC()` uses, counts only units with data, adds the observed rows that depend on no latent variable,
   and counts a censored row once. When a shared effect connects all data (random items), it is the number of persons.
   It was 1, so BIC had no penalty.
+- `jaba_mhrm()` reports the log-likelihood, AIC and BIC without the priors. `jaba_blrt()` stops for fits with priors.
 - For outcomes on a large raw scale (parameters above 1000), the optimizer rescales the parameters and runs again. It
   could stop before the mode and report convergence.
-- `jaba(method = "map")` leaves the one-class saddle of a mixture model with random starting points, as
-  `method = "ml"` does.
-- `jaba_mhrm()` reports the log-likelihood, AIC and BIC without the priors. `jaba_blrt()` stops for fits with priors.
-- The `shash()` distribution works with RTMB 3.0, which no longer exports the density that it used.
-- `blavaan2bugs()` says that it needs the runjags package. Without runjags, blavaan writes no JAGS code.
-- `jaba_mcmc()` warns about short chains only when they are short: about 100 effective draws per chain or fewer, and it
-  says how many there are. It used to warn whenever the batch-means error had not levelled off, which happened in every
-  one of 500 runs of a 2PL whose MCSE was fine. When the error has not levelled off, the reported MCSE is now
-  extrapolated, which removes most of its downward bias.
-- `jaba_ml()` also finds mixtures where only some classes have the same parameters (two of three, say). It then tries
-  random starting points, or warns when the starting values are yours. Classes that the model cannot tell apart by
-  design, as with some Q matrices of a DINA model, are not reported.
-- `?jaba`, `?jaba_ml`, `?jaba_elgm` and `?jaba_mcmc` have examples.
-- `jaba_elgm(control = list(backend = "anvl", laplace_is = 400))` works. RTMB computes the correction, anvl the rest.
-- `?jaba_elgm` says that the interval of a standard deviation near zero is too narrow, with the coverage found by
-  simulation-based calibration (`bench/sbc`). The same study found no miscalibration in `jaba_mcmc(method = "mh")`.
-- Two vignettes. `quickstart` fits the common models. `validation` compares 14 fits with `lm()`, lme4, glmmTMB, ordinal,
-  MASS, lavaan, mirt, quantreg and poLCA; every number is computed when the vignette is built, and a second table
-  tests the explanation of each difference.
-- A model that is not identified is now caught more often. The ridge check of `summary()` and `vcov()` runs when the
-  smallest eigenvalue of the scaled Hessian is below 1e-3 (it was 1e-4, on the correlation matrix of the estimates).
-  A 2PL with free slopes and a free standard deviation of the latent variable (N = 300, J = 5) gave 1e-8 to 8e-4
-  over 15 seeds and used to pass with convergence 0, finite SEs and no warning in most of them; all 15 are now
-  reported, with `NA` for the SEs on the ridge. Identified 2PL fits give 0.05 to 0.2 and are not affected.
 - Quantile regression (`asymmetric_laplace()`) and Laplace errors (`double_exponential()`) reach the exact solution.
   `nlminb()` stopped near the minimum with "false convergence" because the objective has kinks; a BFGS method for
   nonsmooth functions now takes over. Against `quantreg::rq()` on ten fits (engel, stackloss, simulated data with six
   predictors) the largest relative difference in a coefficient is 7.7e-11. It was 0.0065 in the old test case.
 - Those models have no standard errors any more. The Hessian misses the kinks; with priors in the objective it
   silently returned the prior SD. `summary()` and `vcov()` give `NA`, and `summary()` says why.
-- A mixture that stops at the one-class solution from the default starting values is refitted from four random
-  starting points, with a message. In 16 simulated data sets, 13 stopped there before (-logLik 38 to 320 too high);
-  all 16 now reach the best of eight starts. Starting values given by the user are kept, with the old warning.
-- `fitted()`, `residuals()` and `predict()` work on ML and MAP fits (they stopped with "not implemented"). The value is
-  the mean of each observed variable at the estimates, with the latent variables at their conditional modes or posterior
-  means, or at the mean of their distribution (`latent = "population"`). `predict()` takes `newdata` and
-  `type = "prob"` for categories; `residuals()` has `"response"` and `"pearson"`. The tests compare them with `lm()`,
-  `lme4::glmer()` and `MASS::polr()`.
-- `jaba()` says so when an observed variable has `NA`: one line with the count. Those rows are left out of the
-  likelihood, as before; there used to be no message.
+- A mixture that stops at the one-class solution from the default starting values, or at one where some of the classes
+  have the same parameters, is refitted from four random starting points, with a message (`"ml"` and `"map"`). In 16
+  simulated data sets, 13 stopped there before (-logLik 38 to 320 too high); all 16 now reach the best of eight starts.
+  Starting values given by the user are kept, with a warning. Classes that the model cannot tell apart by design, as with
+  some Q matrices of a DINA model, are not reported.
+
+## Crashes fixed
+
+- `grid(nodes = 21)` and `grid(nodes = 0)` ended R with a segmentation fault. `nodes` are the positions, not their number; anything
+  but two or more increasing numbers stops, and the message says what to write.
+- `ifelse()`, `max()` and `prod()` on classes with a `bernoulli()` prior, as in DINA and DINO models written with
+  `ifelse(eta == 1, 1 - s[item], g[item])`, stopped with "lost class attribute".
+- `logLik()`, `AIC()` and `BIC()` stopped with "the priors are not finite at the estimate" for models with `theta^2`.
+- `fitted()` and `predict()` work when the model uses your own function; they did not find it.
+- A data column named `pars` works.
+- The `shash()` distribution works with RTMB 3.0, which no longer exports the density that it used.
+
+## Warnings and messages
+
+- `laplace()` with little data for each element is not accurate. With one latent variable per unit, the integral at the estimate is
+  compared with a fine grid, and a warning gives the size of the error when it is above 0.1 (0.001 per unit with many
+  units, at most 1). It recommends `quadrature()`.
+- `laplace()` on a curve with a bend or two peaks (`sqrt(theta^2)`, `theta^2`) stops with that reason. It asked for other
+  starting values. `laplace()` together with classes stops and says to write `|> quadrature()`.
+- Advice names what you can write: `quadrature(points = )` and `grid(nodes = )`, not `sr_adaptive`, `sr_grid` or `sr`.
+- A model that RTMB cannot record stops with the functions to check. The generated code is printed only with
+  `options(jaba.rtmb.show_code = TRUE)`.
+- A guarded `log()` or `sqrt()` of the data, `ifelse(x > 0, log(x), 0)`, gives no "NaNs produced" warnings.
+- A bound that depends on an estimated parameter, a data value outside its range, and a range without any value stop with
+  the names. A latent variable with a range (`uniform()`, `exponential()`, `lower =`) stops, and the message gives the
+  formula to write instead. `theta ~ exponential(1)` with `quadrature()` gave -111.01 where the right value is -110.56.
+- `jaba()` says so when an observed variable has `NA`: one line with the count. Missing outcomes are left out
+  of the likelihood, as before; there used to be no message. Missing values that other statements read (a modeled
+  covariate) are unknowns of the model: they are integrated out, not left out.
+- `jaba_mcmc()` warns about short chains only when they are short: about 100 effective draws per chain or fewer, and it
+  says how many there are. It used to warn whenever the batch-means error had not levelled off, which happened in every
+  one of 500 runs of a 2PL whose MCSE was fine. When the error has not levelled off, the reported MCSE is now
+  extrapolated, which removes most of its downward bias.
+- A model that is not identified is now caught more often. The ridge check of `summary()` and `vcov()` runs when the
+  smallest eigenvalue of the scaled Hessian is below 1e-3 (it was 1e-4, on the correlation matrix of the estimates).
+  A 2PL with free slopes and a free standard deviation of the latent variable (N = 300, J = 5) gave 1e-8 to 8e-4
+  over 15 seeds and used to pass with convergence 0, finite SEs and no warning in most of them; all 15 are now
+  reported, with `NA` for the SEs on the ridge. Identified 2PL fits give 0.05 to 0.2 and are not affected.
 - `summary(fit, scale = "original")` no longer gives z and p for the variances on the diagonal of a covariance
   matrix (`Sigma[1, 1]`): 0 is on the boundary, where the Wald test does not hold. Covariances keep them.
-- Messages name `jaba_model()` code and the jaba.rtmb package where they said "BUGS code" and "jaba".
+- `blavaan2bugs()` says that it needs the runjags package. Without runjags, blavaan writes no JAGS code.
+
+## Documentation
+
+- `?jaba`, `?jaba_ml`, `?jaba_elgm` and `?jaba_mcmc` have examples.
+- `?jaba_elgm` says that the interval of a standard deviation near zero is too narrow, with the coverage found by
+  simulation-based calibration (`bench/sbc`). The same study found no miscalibration in `jaba_mcmc(method = "mh")`.
+- Two vignettes. `quickstart` fits the common models. `validation` compares 14 fits with `lm()`, lme4, glmmTMB, ordinal,
+  MASS, lavaan, mirt, quantreg and poLCA; every number is computed when the vignette is built, and a second table
+  tests the explanation of each difference.
 - The tutorials and `inst/examples` run again: observed statements have `observed = TRUE`, and the G-DINA tutorial
   uses `plogis()`.
+
+## Name
 
 - The package is renamed from jaba to jaba.rtmb. Load it with `library(jaba.rtmb)`. The functions and the
   classes keep their names (`jaba()`, `jaba_fit`). Messages start with `jaba.rtmb:`, and the options are
   `jaba.rtmb.quad_tape`, `jaba.rtmb.inner_rule`, `jaba.rtmb.sparse_rule`, `jaba.rtmb.vi_tape` and so on
   (they were `jaba.quad_tape`, ...). The name jaba goes to the package that was called jaba.cond.
-
-- `jaba_mermaid()`, `jaba_dot()`, `jaba_plot_graph()` and `plot()` on a model draw the model graph (jaba.ir 0.6.0: DAG, moral graph, inference plan).
-- `method = "variational"` is accepted as another name for `"vi"`, and `|> variational()` for `|> vi()`.
-- The structure report of a model (class `jaba_structure`) also has the nested tree, the predictors, the B matrix of
-  a linear Gaussian block and the number of shared subexpressions. These are reported, not yet used by the engine.
 
 # jaba 0.9.2
 

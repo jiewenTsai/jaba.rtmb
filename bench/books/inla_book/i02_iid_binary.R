@@ -1,9 +1,8 @@
 # Wang, Ryan & Faraway：二元反應加每筆觀測一個 iid 隨機效果（模擬資料；σ 幾乎無法辨識）
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(dplyr))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "inla_book/i02_iid_binary")
-out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/inla_book/i02_iid_binary.csv"
+out_csv <- "bench/books/inla_book/i02_iid_binary.csv"
 
 # 和 model.R 的 simulate_book_data() 一樣
 set.seed(1)

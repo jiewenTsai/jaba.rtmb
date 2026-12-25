@@ -115,8 +115,8 @@ aghq object (\verb{$quad}), the log evidence (\verb{$log_ml}) and the checks
 }
 \description{
 Following Stringer, Brown and Stafford (2023), the inner layers are
-integrated inside the objective (Laplace for \code{random}, a grid sum for \code{sr},
-an exact sum for \code{marginalize}), and the outer parameters are integrated by
+integrated inside the objective (Laplace for \code{laplace()}, a grid sum for \code{quadrature()} and \code{grid()},
+an exact sum for \code{enumerate()}), and the outer parameters are integrated by
 adaptive Gauss-Hermite quadrature (aghq package) on the unconstrained scale
 (bounded parameters are mapped by log or logit, with the Jacobian included).
 }
@@ -173,7 +173,7 @@ within 0.03 SD. When intervals matter at large \code{d}, use \code{quantiles = "
 
 When a standard deviation of a group effect may be close to zero, its interval is too narrow. In a
 simulation-based calibration (Poisson model with random intercepts, 15 groups of 6, prior \code{abs(N(0, 1))} on the
-SD, two sets of 1,000 data sets, k = 5), the 95\% interval of the SD covered 0.919 and 0.910; the exact posterior
+SD, two sets of 1,000 data sets, k = 5), the 95\\% interval of the SD covered 0.919 and 0.910; the exact posterior
 covered 0.943 and 0.954 on the same data. The error is at true values below 0.25 (coverage 0.815 and 0.773), where
 the lower limit is too high; above 0.25 the coverage was within 0.01 of the exact posterior. In nearly all of
 those cases the tail check reports a problem (\verb{$checks$tail_flagged}). \code{quantiles = "marginal"} gave 0.928 and 0.934 overall.

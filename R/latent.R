@@ -11,7 +11,7 @@
 #' Posterior of the latent variables, averaged over the outer posterior
 #'
 #' For a `jaba_elgm()` result, the posterior of each latent element (the
-#' `random` and `sr` variables) is the mixture over the quadrature nodes of the
+#' Laplace and quadrature variables) is the mixture over the quadrature nodes of the
 #' outer parameters, following Stringer, Brown and Stafford (2023): at each
 #' node, the conditional posterior of every unit is integrated by adaptive
 #' Gauss–Hermite quadrature (as in [jaba_casewise()]), and the node results are
@@ -54,7 +54,7 @@ jaba_latent <- function(fit, q = 7, max_draws = 200, cores = 1L, max_points = 20
   if (is.null(model$ir)) stop("jaba_latent: needs a model built from jaba_model() code", call. = FALSE)
   if (!is.null(fit$models)) stop("jaba_latent: Gibbs results (discrete outer parameters) are not supported", call. = FALSE)
   if (length(c(model$layers$random, model$layers$sr)) == 0) {
-    stop("jaba_latent: the model has no continuous latent variable (`random` or `sr`); for marginalized ",
+    stop("jaba_latent: the model has no continuous latent variable (quadrature(), grid() or laplace()); for marginalized ",
       "classes use post_class()", call. = FALSE)
   }
   nodes <- latent_nodes(fit, max_draws)
@@ -98,10 +98,12 @@ jaba_latent <- function(fit, q = 7, max_draws = 200, cores = 1L, max_points = 20
   one <- if (!is.null(ns)) one_nested else function(x) {
     names(x) <- names(model$obj$par)
     res <- tryCatch({
-      lap$fn(x)
-      mode <- eng_last_par(lap)[eng_random_index(lap)]
-      hess <- eng_inner_hessian(lap, eng_last_par(lap))
-      uq <- unit_quadrature(mode, hess, g0$ul$elem_unit, g0$n_unit, q)
+      uq <- if (isTRUE(g0$wide)) g0 else {
+        lap$fn(x)
+        mode <- eng_last_par(lap)[eng_random_index(lap)]
+        hess <- eng_inner_hessian(lap, eng_last_par(lap))
+        unit_quadrature(mode, hess, g0$ul$elem_unit, g0$n_unit, q)
+      }
       g <- utils::modifyList(g0, uq[c("u_mat", "log_c", "ref", "log_det", "n_t", "n_fallback")])
       pt <- unit_post(g, x, vals = ll_tape(c(x, as.vector(g$u_mat))))
       w <- pt$post[g$ul$elem_unit, , drop = FALSE]

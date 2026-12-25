@@ -104,13 +104,13 @@ check_iter <- function(iter, warmup, thin, caller) {
 #' Random-walk Metropolis-Hastings for the outer parameters
 #'
 #' Samples the outer parameters with the inner layers integrated inside the
-#' objective (Laplace for `random`, a grid sum for `sr`, an exact sum for
-#' `marginalize`), as in MCMC-INLA (Gómez-Rubio and Rue, 2018). Proposals are
+#' objective (Laplace for `laplace()`, a grid sum for `quadrature()` and `grid()`, an exact sum for
+#' `enumerate()`), as in MCMC-INLA (Gómez-Rubio and Rue, 2018). Proposals are
 #' Gaussian on the unconstrained scale with covariance equal to the inverse
 #' Hessian at the posterior mode; the step size is adapted during warmup
 #' towards an acceptance rate of 0.234 and then held fixed. Each step costs one
 #' evaluation of the objective (one inner optimization when there is a
-#' `random` layer).
+#' Laplace layer).
 #'
 #' The draws target the same approximate posterior as `jaba_aghq()`; MH only
 #' removes the Gaussian or quadrature approximation of the outer layer. For a
@@ -209,7 +209,7 @@ jaba_mh <- function(model, iter = 6000, warmup = 1000, thin = 1, start = NULL, s
 #' meant for a few discrete parameters with tens of values each. Building the
 #' models dominates the cost for small data. When one discrete parameter
 #' affects independent groups of the data (a latent class per person), use
-#' `marginalize` instead: it sums exactly in one evaluation.
+#' `enumerate()` instead: it sums exactly in one evaluation.
 #'
 #' @param code BUGS code (`quote({ ... })`).
 #' @param gibbs Named list: for each discrete parameter, its possible values.

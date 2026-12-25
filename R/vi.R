@@ -288,7 +288,7 @@ vi_setup <- function(model, start, method, q, S, seed, max_nodes) {
   lay <- model$layers
   latent <- c(lay$random, lay$sr)
   if (length(latent) == 0) {
-    stop("jaba_vi: the model has no continuous latent variables (`random` or `sr`) to approximate", call. = FALSE)
+    stop("jaba_vi: the model has no continuous latent variables to approximate", call. = FALSE)
   }
   obj <- model$obj
   map <- eng_map(obj)
@@ -546,7 +546,7 @@ vi_tape_choice <- function(model, n_eval) {
   atomic_ok <- length(model$layers$marginalize) == 0
   if (identical(opt, "atomic")) {
     if (atomic_ok) return("atomic")
-    warning("jaba_vi: options(jaba.rtmb.vi_tape = \"atomic\") is not available with `marginalize`; using the expanded ",
+    warning("jaba_vi: options(jaba.rtmb.vi_tape = \"atomic\") is not available with enumerate(); using the expanded ",
       "tape", call. = FALSE)
     return("expand")
   }

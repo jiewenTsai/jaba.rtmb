@@ -90,7 +90,7 @@ The statements are vectorized, in the style of PyMC and Stan. There are no `for`
 | `\|> enumerate()` | Exact sum over the values of a discrete unknown (latent classes, attribute profiles) |
 | `\|> variational(q = )` or `\|> vi(q = )` | Gaussian variational approximation |
 | `\|> cut(se = )` | Estimated from the measurement module only, then fixed (see below) |
-| `\|> fix(values)` | Some elements fixed at given values (`NA` leaves an element free) |
+| `\|> fix(values)` | Some elements fixed at given values (`NA` leaves an element free). The values must lie in the range of the prior |
 
 Distributions use the parameter names of PyMC and Stan: `normal(mu, sigma)`, `lognormal`, `half_normal`, `student_t(nu, mu, sigma)`, `logistic`, `exponential`, `gamma(alpha, beta)`, `weibull`, `beta`, `beta_proportion(mu, phi)`, `uniform(lower, upper)`, `bernoulli(p =, logit =, probit =)`, `binomial(n, ...)`, `poisson(mu =, log =)`, `negative_binomial`, `zero_inflated_poisson`, `categorical(p =, logit =)`, `ordered_logistic(eta, cutpoints)`, `ordered_probit`, `partial_credit(eta, steps, disc =)`, `shash`, `asymmetric_laplace`, `multi_normal(mu, cov =)`, `lkj_corr`, `dirichlet`, `wishart`, `inv_wishart`, `random_walk`, `ar1` and `loglik`. See `?jaba_model`.
 
@@ -110,11 +110,12 @@ Links that overflow in double precision (`logit`, `probit`, `exp`, softmax) are 
 
 Without `method`, `jaba()` returns the Bayesian model, and `jaba_elgm()`, `jaba_mcmc()` or `jaba_ml()` fits it. `jaba_ml()` leaves the priors out. `inits =` gives starting values, `control =` engine settings.
 
-Results: `print()`, `summary()` (with `scale = "original"`), `coef()`, `vcov()`, `logLik()`, `anova()`, `AIC()`, `BIC()`, `jaba_values()`, `jaba_delta()` and `jaba_wald()` (delta-method SEs and Wald tests of functions of the estimates), `jaba_fit_indices()`, `jaba_casewise()` (per-unit log-likelihoods, scores, EAPs and posterior SDs), `jaba_ipcr()`, `post_class()`, `jaba_rotate()`, `fitted()`, `residuals()`, `predict()` and `simulate()`. For Bayesian fits: `jaba_draws()`, `jaba_moment()` and the log marginal likelihood.
+Results: `print()`, `summary()` (with `scale = "original"`), `coef()`, `vcov()`, `logLik()`, `anova()`, `AIC()`, `BIC()`, `jaba_values()`, `smooth_curve()`, `jaba_delta()` and `jaba_wald()` (delta-method SEs and Wald tests of functions of the estimates), `jaba_fit_indices()`, `jaba_casewise()` (per-unit log-likelihoods, scores, EAPs and posterior SDs), `jaba_ipcr()`, `post_class()`, `jaba_rotate()`, `fitted()`, `residuals()`, `predict()` and `simulate()`. For Bayesian fits: `jaba_draws()`, `jaba_moment()` and the log marginal likelihood.
 
 jaba.rtmb also checks its own work and says so in `print()`:
 
 - The number of quadrature points. `jaba_ml()` computes how many joint SEs the estimate would move with more points, and refits with twice the points when the shift exceeds 0.1 SE.
+- The integral itself. With one latent variable per person, the log-likelihood at the estimate is compared with a fine grid. When `quadrature()` is off (steep curves, bends such as `min(theta, b)`, a posterior with two peaks, a slope running to infinity), the model is refitted on a fixed grid with a message. `laplace()` and `grid()` give a warning with the size of the error. With two latent variables per person, `quadrature()` also gives a warning only.
 - Convergence, by the Newton decrement (distance to the optimum in joint SEs).
 - Estimates on a bound, running off to infinity, or on a flat ridge. `summary()` gives their SEs as `NA` with a reason. The ridge check is numerical (the smallest eigenvalue of the scaled Hessian below 1e-3, then a step along that direction to see whether the likelihood really is flat), so it is a safeguard and not a proof that a model is identified.
 - Wald intervals that are too narrow (`attr(, "wald_ratio")` in `summary()`).
@@ -289,7 +290,7 @@ jaba.rtmb fits the measurement module first (here a Rasch model with a free SD o
 
 ## Tests
 
-`tests/testthat` is layered: structure, derivatives (AD against numerical), integration (grids and sums against closed forms), reference values (mirt, lavaan, lme4 and others, frozen in `testdata/`), and slow engine checks that run only with `JABA_TEST_LEVEL=5`. `bench/golden/` freezes the objective values of 449 model fits. It is a regression snapshot (jaba.rtmb against its own earlier results), not a comparison with other software.
+`tests/testthat` is layered: structure, derivatives (AD against numerical), integration (grids and sums against closed forms), reference values (mirt, lavaan, lme4 and others, frozen in `testdata/`), and slow engine checks that run only with `JABA_TEST_LEVEL=5`. `bench/golden/` freezes the objective values of 813 models. It is a regression snapshot (jaba.rtmb against its own earlier results), not a comparison with other software.
 
 ```sh
 Rscript -e 'testthat::test_local(".")'
@@ -300,7 +301,9 @@ JABA_TEST_LEVEL=5 Rscript -e 'testthat::test_local(".")'
 
 - A unit with many latent dimensions is costly: the quadrature grid has points^d nodes per unit.
 - A Laplace variable inside a block summed by `enumerate()` gives a multimodal integrand. jaba.rtmb stops with an error. Use `quadrature()` for it, or integrate it analytically.
-- One discrete unknown per unit for `enumerate()`. Two separate ones (a class and an attribute) must be written as one `categorical()` over the combined states. A Markov chain of classes over many time points is not implemented.
+- Several `enumerate()` variables with the same unit are summed over all their combinations, so the number of terms grows fast. Variables with different units (classes of persons and of items) stop. A Markov chain of classes over many time points is not implemented.
+- RTMB records one branch of a comparison. A model that compares or rounds a parameter or a latent variable (`step()`, `floor()`, `%%`, `ifelse(theta > 0, ...)`) stops, also when your own function does it. Comparisons of data and of classes work, and so do `max()`, `min()`, `pmax()`, `pmin()` and `abs()`, which have a bend but no jump.
+- With three or more latent variables per person, or `quadrature()` on top of a Laplace layer, the integral is not compared with a fine grid; the comparison with fewer points still runs. A model with `max()`, `min()` or `abs()` of such a variable gives a warning.
 - With a Laplace layer, the outer Hessian comes from differences of the AD gradient, which is slow when there are many outer parameters.
 - WLSMV and other least-squares estimators are not likelihoods and are not in jaba.
 - `asymmetric_laplace()` (quantile regression) and `double_exponential()` likelihoods have a kink at every observation. The estimates are exact (they match `quantreg::rq()` to 1e-7 in the tests), but there are no standard errors: the Hessian misses the kinks, so `summary()` gives `NA`. Use a bootstrap. With a Laplace layer (random effects integrated by Laplace) the nonsmooth method is not used, because that layer needs second derivatives; do not rely on such a fit.

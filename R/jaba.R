@@ -75,7 +75,10 @@ jaba_register <- function(dist = list(), fun = list()) {
 #'   named variables (all elements of each) and keeps the default bounds of
 #'   the others. `NULL` derives them from the prior support (positive priors
 #'   get a lower bound of 1e-8, a beta prior gets (1e-8, 1 - 1e-8), a uniform
-#'   prior gets its range). Under ML these bounds constrain the estimate.
+#'   prior gets its range, a prior with `lower` or `upper` gets that range,
+#'   element by element). Under ML these bounds constrain the estimate. With
+#'   the priors in the model your bounds can narrow the range of a prior, not
+#'   widen it.
 #' @param bayes If `TRUE` (default), the priors of the outer parameters and the
 #'   Jacobians of their transformations are part of the objective, so
 #'   `-obj$fn` is the log posterior (up to a constant) of the outer
@@ -104,7 +107,6 @@ jaba_register <- function(dist = list(), fun = list()) {
 #' @return An object of class `jaba_model`; with `method`, the fit (`jaba_fit`
 #'   or `jaba_bayes`).
 #' @rawNamespace import(jaba.ir, except = c(jaba))
-#' @export jaba_model
 #' @examples
 #' # A random-intercept model: 20 groups of 6 observations
 #' set.seed(1)
@@ -202,6 +204,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     sr_adaptive = sr_adaptive, latent = latent)
   source_info <- list(type = "bugs")
   dsl_tr <- NULL
+  fun_env <- if (inherits(code, "jaba_dsl")) code$env
   # |> cut()：模組化估計，內部分兩步（cut.R；讀書筆記 doc3 §4）
   if (inherits(code, "jaba_dsl") && dsl_has_cut(code)) {
     return(jaba_cut(code, data, constants, inits, method, est_args, silent))
@@ -356,7 +359,9 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     } else {
       ""
     }
-    stop("jaba.rtmb: there is nothing to estimate: name at least one variable in `fixed`.", hint, call. = FALSE)
+    stop("jaba.rtmb: there is nothing to estimate: ", if (is.null(dsl_tr)) "name at least one variable in `fixed`." else
+      "the model needs at least one unknown parameter that is not integrated out (no pipe such as |> quadrature()).",
+      if (is.null(dsl_tr)) hint, call. = FALSE)
   }
   if (!is.null(sr_adaptive) && !identical(sr_grid, seq(-7, 7, 0.2))) {
     message(sprintf(paste0("jaba.rtmb: `sr_grid` is not used: the sr variables are integrated by adaptive quadrature ",
@@ -399,12 +404,17 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     if (!is.null(integrate)) stop("jaba.rtmb: give `sr_adaptive` or `integrate`, not both", call. = FALSE)
     if (length(sr_adaptive) != 1 || sr_adaptive < 1) stop("jaba.rtmb: `sr_adaptive` is the number of points per dimension", call. = FALSE)
   }
+  check_fixed_values(ir, dsl_tr$fix)
+  ir <- starts_in_range(ir, fixed, names(inits), dsl_tr$fix)
+  ordered <- if (!is.null(dsl_tr)) dsl_tr$ordered %||% list() else list()
+  check_ordered_start(ir, ordered, fixed)
   parsed$ir <- ir
   br <- jaba_build(code, constants = constants, data = data, inits = inits, fixed = fixed, random = random,
     sr = sr, log_par = log_par, sr_grid = sr_grid, integrate = integrate, map = map, silent = silent,
     marginalize = marginalize, pd_par = pd_par, bayes = bayes, dcat_sum_one = dcat_sum_one,
-    sr_adaptive = !is.null(sr_adaptive), parsed = parsed)
-  bounds <- default_bounds(br, fixed, c(log_par, br$simplex_par), pd_par)
+    sr_adaptive = !is.null(sr_adaptive), parsed = parsed, ordered = ordered, fun_env = fun_env)
+  bounds <- default_bounds(br, fixed, log_par, pd_par)
+  prior_bounds <- bounds
   n_par <- length(br$obj$par)
   for (b in c("lower", "upper")) {
     val <- get(b)
@@ -427,6 +437,14 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     }
     bounds[[b]] <- rep_len(val, n_par)
   }
+  # 先驗在目標函數裡時，使用者的界限只能縮小先驗的範圍：範圍外的後驗密度是 0
+  wider <- bounds$lower < prior_bounds$lower | bounds$upper > prior_bounds$upper
+  if (bayes && any(wider)) {
+    message(sprintf("jaba.rtmb: `lower`/`upper` for `%s` go beyond the range of its prior; the range of the prior is kept",
+      paste(unique(names(br$obj$par)[wider]), collapse = "`, `")))
+    bounds$lower <- pmax(bounds$lower, prior_bounds$lower)
+    bounds$upper <- pmin(bounds$upper, prior_bounds$upper)
+  }
   eff_rules <- if (!is.null(dsl_tr)) (dsl_tr$rules %||% list()) else list()
   for (v in setdiff(sr, names(eff_rules))) eff_rules[[v]] <- list(rule = "quadrature")
   for (v in setdiff(random, names(eff_rules))) eff_rules[[v]] <- list(rule = "laplace")
@@ -435,7 +453,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     jaba.ir::ir_graph_plan(br$ir,
       rules = eff_rules,
       fix = if (!is.null(dsl_tr)) dsl_tr$fix %||% list() else list(),
-      ordered = if (!is.null(dsl_tr)) dsl_tr$ordered %||% list() else list(),
+      ordered = ordered,
       prior = if (bayes) "map" else "ml"),
     error = \(e) NULL
   )
@@ -445,7 +463,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
       log_par = log_par),
     bayes = bayes, input = input, sr_adaptive = sr_adaptive, auto = auto,
     lower = bounds$lower, upper = bounds$upper, idx = br$idx, source = source_info,
-    graph_plan = gp,
+    graph_plan = gp, ordered = ordered, fix = dsl_tr$fix,
     anvl_cache = new.env(parent = emptyenv()),
     timing = c(parse = br$sec_parse, generate = br$sec_gen, tape = br$sec_tape),
     size = c(nodes = br$n_nodes, vectorized = br$n_vec, row_loops = br$n_row)),
@@ -496,40 +514,33 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
   lower <- rep(-Inf, length(nm))
   upper <- rep(Inf, length(nm))
   ir <- br$ir
-  positive <- positive_dists
-  for (v in setdiff(fixed, c(log_par, pd_par))) {
-    if (!v %in% nm) next
-    # logit 轉換的參數（dbeta 先驗）已在無限制尺度上估計，不需要框
-    if (identical(ir$layer$transform[[v]]$kind, "logit")) next
+  for (v in setdiff(fixed, pd_par)) {
+    kind <- ir$layer$transform[[v]]$kind
+    if (!v %in% nm || identical(kind, "simplex")) next
     sel <- which(nm == v)
     pos <- free_positions(br$obj, v)
     el <- br$idx[[v]]
     if (length(pos) != length(sel) || max(pos) > length(el)) next
-    # 每個參數元素的隨機列（沒有先驗宣告的元素是 NA）
-    rows <- ir$def[[v]][el[pos]] %||% rep(NA_integer_, length(pos))
-    rows[!is.na(rows) & !ir$row_stoch[rows]] <- NA_integer_
-    dists <- rep(NA_character_, length(rows))
-    dists[!is.na(rows)] <- ir_row_dist(ir, rows[!is.na(rows)])
-    lower[sel] <- ifelse(dists %in% c(positive, "dbeta"), 1e-8, -Inf)
-    upper[sel] <- ifelse(dists %in% "dbeta", 1 - 1e-8, Inf)
-    # dunif(min, max)：支撐的兩端（min、max 是常數時）；貝氏外層因此走 logit 轉換
-    for (i in which(dists %in% "dunif")) {
-      lo <- ir_row_param(ir, rows[i], "min")
-      hi <- ir_row_param(ir, rows[i], "max")
-      if (is.finite(lo) && is.finite(hi)) {
-        width <- hi - lo
-        lower[sel[i]] <- lo + 1e-8 * width
-        upper[sel[i]] <- hi - 1e-8 * width
-      }
+    # 每個元素的支撐：分配本身、dunif 的 min／max、T(L, U)。以前只認得寫成數字的 T() 界：lower = -.2
+    # （語法樹是 -(.2)）與 lower = 資料向量都被忽略，log 與 logit 尺度的參數整個跳過
+    sp <- elem_support(ir, v, el[pos])
+    lo <- sp$lower
+    hi <- sp$upper
+    # 往裡面收一點，密度在界限上仍是有限的
+    at <- abs(ifelse(is.finite(lo), lo, ifelse(is.finite(hi), hi, 0)))
+    pad <- 1e-8 * ifelse(is.finite(lo) & is.finite(hi), pmin(1, hi - lo), pmax(1, at))
+    if (kind %in% c("log", "logit")) {
+      # 分配本身的範圍由轉換保證；截斷的界換到估計的尺度
+      to <- if (kind == "logit") stats::qlogis else log
+      top <- if (kind == "logit") 1 else Inf
+      s <- which(lo > 0)
+      lower[sel[s]] <- to((lo + pad)[s])
+      s <- which(hi < top)
+      upper[sel[s]] <- to((hi - pad)[s])
+      next
     }
-    # T(L, U) 的常數界（例如半 t 先驗 dt(0, 1, 3) T(0, )）
-    for (i in which(!is.na(rows))) {
-      d <- ir$decls[[ir$row_decl[rows[i]]]]
-      if (!isTRUE(d$truncated)) next
-      va <- as.list(d$rhs)
-      if (is.numeric(va$lower_) && is.finite(va$lower_)) lower[sel[i]] <- max(lower[sel[i]], va$lower_ + 1e-8)
-      if (is.numeric(va$upper_) && is.finite(va$upper_)) upper[sel[i]] <- min(upper[sel[i]], va$upper_ - 1e-8)
-    }
+    lower[sel] <- lo + pad
+    upper[sel] <- hi - pad
   }
   list(lower = lower, upper = upper)
 }
@@ -546,20 +557,22 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
 #'   [jaba_model()].
 #' @param start Optional start vector for `model$obj$par`.
 #' @param control Extra `nlminb()` control settings.
-#' @param check_grid Check the range of the `sr` grid by rebuilding the model
+#' @param check_grid Check the range of a `grid()` by rebuilding the model
 #'   with each grid widened by half its range on both sides and comparing the
 #'   objective at the estimate (warns if it changes by more than 0.01). `NULL`
 #'   (default) does this when the model took less than 10 s to build and the
 #'   prior puts more than 1e-10 of its mass outside the grid (or the prior is not
 #'   `dnorm`); otherwise only the prior mass outside the grid is checked (warns
-#'   above 1e-4).
+#'   above 1e-4). Whatever `check_grid` is, the log-likelihood of a model that took
+#'   less than 10 s to build is compared with a much finer grid (one or two latent
+#'   variables per unit), and a warning gives the size of the error.
 #' @param weights Optional unit (cluster) weights, such as level-2 sampling
 #'   weights: one non-negative number per unit, the smallest group of latent
 #'   variables that the data connect (with one random effect per school, the
 #'   schools, in the order of the latent elements; [jaba_casewise()]`$units`
 #'   lists them). Each unit's marginal log-likelihood is multiplied by its
 #'   weight (pseudo-maximum likelihood). The integrals use adaptive
-#'   Gauss–Hermite quadrature per unit (`sr_adaptive` points per dimension, 7 by
+#'   Gauss–Hermite quadrature per unit (`quadrature(points = )` per dimension, 7 by
 #'   default) whose centers are updated in rounds, and the standard errors are
 #'   the sandwich `H^{-1} (sum_b w_b^2 s_b s_b') H^{-1}` (`vcov()`; the
 #'   model-based `H^{-1}` is in `$cov_model`). Data that belong to no unit enter
@@ -673,7 +686,13 @@ jaba_ml <- function(model, data = NULL, ..., start = NULL, control = list(), che
   if (!is.numeric(n_starts) || length(n_starts) != 1 || n_starts < 1) {
     stop("jaba_ml: `n_starts` must be one number, 1 or more", call. = FALSE)
   }
-  if (n_starts > 1) return(multi_start_ml(model, start, control, check_grid, weights, n_starts))
+  # 適應性求積的每一輪也呼叫這裡（skip_grid_check）：順序只在最後的結果檢查
+  done <- function(fit) {
+    if (!isTRUE(model$skip_grid_check)) check_ordered_fit(fit, "jaba_ml")
+    check_laplace_integral(fit)
+    fit
+  }
+  if (n_starts > 1) return(done(multi_start_ml(model, start, control, check_grid, weights, n_starts)))
   fit <- ml_one(model, start, control, check_grid, weights)
   # 預設起始值讓每一類的參數都一樣，那是鞍點：使用者沒有自己給起始值時，換幾個打散的起點再估。
   # 自己給的起始值照用，只警告
@@ -683,10 +702,10 @@ jaba_ml <- function(model, data = NULL, ..., start = NULL, control = list(), che
     message("jaba_ml: the default starting values give every class the same parameters and the fit stopped at a ",
       if (same$all) "one-class solution" else "solution where some classes coincide", "; trying 4 random starting points (set `n_starts` or `inits` to choose them)")
     fit <- multi_start_ml(model, start, control, check_grid, weights, n_starts = 5, first = fit)
-    return(fit)
+    return(done(fit))
   }
   warn_identical_classes(fit)
-  fit
+  done(fit)
 }
 
 # 多個起始值：第一個是 start（或模式的起始值），其餘隨機擾動；回傳 -logLik 最小的。
@@ -704,7 +723,7 @@ multi_start_ml <- function(model, start, control, check_grid, weights, n_starts,
     x[lo] <- pmax(x[lo], lower[lo] + 0.1 * pmax(1, abs(lower[lo])))
     up <- is.finite(upper) & !both
     x[up] <- pmin(x[up], upper[up] - 0.1 * pmax(1, abs(upper[up])))
-    stats::setNames(x, names(base))
+    stats::setNames(sort_ordered(model, x), names(base))
   }
   starts <- c(list(base), lapply(seq_len(n_starts - 1), \(k) jitter_start()))
   one <- \(st) {
@@ -915,6 +934,9 @@ ml_one <- function(model, start, control, check_grid, weights) {
     if (nc$accepted) {
       opt$message_nlminb <- opt$message
       opt$convergence <- 0L
+    } else if (has_bend(model)) {
+      # max()、abs() 的折角：Newton 也走不動時，改用不需要可微的 BFGS 走完
+      opt <- nonsmooth_refine(opt, par0, obj$fn, obj$gr, model$lower, model$upper)
     }
   }
   # 格點檢查要讀 BUGS 的先驗並重建模式：jaba_rtmb() 的模式沒有這些，跳過
@@ -935,12 +957,15 @@ ml_one <- function(model, start, control, check_grid, weights) {
   if (has_sr && sum(model$timing) < 10) {
     sp <- tryCatch(check_sr_spacing(model, opt$par), error = function(e) NULL)
     if (length(sp$msgs) > 0) {
-      warning(paste0("jaba_ml: the sr grid is coarse relative to the posterior SD of ", paste(sp$msgs, collapse = ", "),
+      warning(paste0("jaba_ml: the grid is coarse relative to the posterior SD of ", paste(sp$msgs, collapse = ", "),
         ". The error of an evenly spaced grid sum does not shrink with more data, it adds up over units. Use a finer ",
-        "`sr_grid`, or adaptive quadrature (`sr_adaptive = 10`)"), call. = FALSE)
+        "grid, |> grid(nodes = ), or adaptive quadrature, |> quadrature()"), call. = FALSE)
     }
   }
-  if (check_grid) check_sr_range(model, opt$par)
+  outside <- if (check_grid) check_sr_range(model, opt$par) else NA
+  if (has_sr && sum(model$timing) < 10) {
+    check_grid_integral(model, opt$par, opt$objective, if (isTRUE(abs(outside) > 0.01)) outside else 0)
+  }
   new_fit(model, opt, sec, extra = list(refine_convergence = refine_code, n_nan_eval = n_nan_eval))
 }
 
@@ -963,7 +988,7 @@ check_sr_range <- function(model, par, widen = 0.5, tol = 0.01) {
   md_wide <- tryCatch(suppressWarnings(do.call(jaba_build_code, args, quote = TRUE)), error = function(e) e)
   if (inherits(md_wide, "error")) {
     # 例如加寬後的格點超出先驗的支撐（dgamma 等）：說明沒做，不中斷估計
-    message("jaba_ml: the sr grid range check was skipped (", conditionMessage(md_wide), ")")
+    message("jaba_ml: the grid range check was skipped (", conditionMessage(md_wide), ")")
     return(invisible(NA_real_))
   }
   nll <- as.numeric(model$obj$fn(par))
@@ -974,10 +999,10 @@ check_sr_range <- function(model, par, widen = 0.5, tol = 0.01) {
     rng <- function(g) sprintf("[%g, %g]", min(g), max(g))
     old_rng <- if (is.list(sr_grid)) paste(vapply(sr_grid, rng, ""), collapse = ", ") else rng(sr_grid)
     new_rng <- if (is.list(wide)) paste(vapply(wide, rng, ""), collapse = ", ") else rng(wide)
-    warning(sprintf(paste0("jaba_ml: the sr grid range is too narrow: at the estimate, -logLik changes by %.3g ",
+    warning(sprintf(paste0("jaba_ml: the grid range is too narrow: at the estimate, -logLik changes by %.3g ",
       "when the grid is widened from %s to %s. Mass outside the grid (prior or posterior, e.g. many all-correct ",
-      "or all-wrong response patterns) is dropped. Widen `sr_grid`, or write the effect non-centered ",
-      "(z ~ dnorm(0, 1) in `sr` and u <- mu + sigma * z)."), diff, old_rng, new_rng), call. = FALSE)
+      "or all-wrong response patterns) is dropped. Give a wider grid, |> grid(nodes = ), use |> quadrature(), or write ",
+      "the effect non-centered (z ~ normal(0, 1) |> grid() and u <- mu + sigma * z)."), diff, old_rng, new_rng), call. = FALSE)
   }
   invisible(diff)
 }
@@ -993,7 +1018,7 @@ nan_message <- function(caller, e) {
     " (for example ordered cut points that cross); try other `inits` (closer to the data scale) or tighter",
     " `lower`/`upper`.")
   cause_mem <- paste0(" Memory may have run out (ulimit or the system limit); TMB then returns NaN instead of an",
-    " error. Use a coarser `sr_grid`, a narrower grid range, or more memory.")
+    " error. Use fewer points, quadrature(points = ) or grid(nodes = ), or more memory.")
   paste0(caller, ": ", msg, ". The objective or its gradient became NaN.", peak_txt,
     if (big) paste0(cause_mem, " Or:", cause_par) else cause_par)
 }
@@ -1003,7 +1028,7 @@ warn_negative_nll <- function(model, nll) {
   if (!isTRUE(model$bayes) && is.finite(nll) && nll < -1e-6 && all_discrete_data(model)) {
     warning(sprintf(paste0("jaba_ml: -logLik is %.4g, but with discrete data it cannot be negative: the ",
       "integral over the latent variables failed at the estimate (for example a grid that is too coarse, or a ",
-      "correlation that ran to 1). Do not use this fit; give other `inits`, bounds, or a finer `sr_grid`."),
+      "correlation that ran to 1). Do not use this fit; give other `inits`, bounds, or more points (quadrature(points = ), grid(nodes = ))."),
       nll), call. = FALSE)
   }
   invisible()
@@ -1029,6 +1054,18 @@ all_discrete_data <- function(model) {
   all(dists %in% c("dbern", "dbin", "dpois", "dcat", "dnegbin", "dmulti", "dgeom", "dzipois"))
 }
 
+# 密度本身在起始值是有限的，壞的是 Laplace 的那一步（眾數在折角上，或曲率是 0）：換起始值沒有用
+stop_if_no_laplace <- function(model, par, caller) {
+  latent <- c(model$layers$random, model$layers$sr)
+  if (is.null(model$f) || length(model$layers$random) == 0) return(invisible())
+  joint <- tryCatch(as.numeric(model$f(eng_par_list(model$obj, par))), error = function(e) NA_real_)
+  if (!isTRUE(is.finite(joint))) return(invisible())
+  v <- paste(latent, collapse = "`, `")
+  stop(sprintf(paste0("%s: the density is finite at the starting values, but its Laplace approximation is not. laplace() ",
+    "needs one smooth peak for `%s`; a bend or two peaks, as with abs(), sqrt(x^2) or x^2 of `%s`, have none. Write ",
+    "|> quadrature() for `%s`"), caller, v, v, v), call. = FALSE)
+}
+
 # 起始值的目標函數不是有限值：先說清楚是哪些起始值，而不是讓 nlminb 第一步就停在 NaN
 check_start_objective <- function(model, par, caller, stop_on_fail = TRUE) {
   obj <- model$obj
@@ -1039,6 +1076,8 @@ check_start_objective <- function(model, par, caller, stop_on_fail = TRUE) {
   }
   if (!is.finite(val)) stop_if_tape_open(caller)
   if (is.finite(val) || !stop_on_fail) return(invisible(val))
+  stop_if_no_laplace(model, par, caller)
+  stop_if_fixed_edge(model, caller, val)
   labs <- outer_labels(model)
   shown <- paste(sprintf("%s = %.3g", labs, par)[seq_len(min(12, length(par)))], collapse = ", ")
   stop(sprintf(paste0("%s: the objective is %s at the starting values (%s%s). Give `inits` closer to the data ",
@@ -1070,9 +1109,7 @@ fit_values <- function(fit, internal = FALSE) {
   ir <- model$ir
   # 自由參數換回模式裡的值：和目標函數同一組變換（transform.R）。
   # 用 parList()：有 map 時 fit$par 少了固定住的元素，parList() 把它們補回來
-  par_list <- eng_par_list(model$obj, fit$par)
-  p_full <- unlist(lapply(names(par_list), \(v) setNames(as.vector(par_list[[v]]), rep(v, length(par_list[[v]])))))
-  tv <- transform_values(ir, p_full)
+  tv <- transform_values(ir, fit_full_par(fit))
   out <- tv$values[model$layers$fixed]
   # 有確定性宣告的元素（例如 lam[1, 2] <- 0，其餘元素估計），以及只由估計參數算出的確定性變數
   # （例如預設切點 cut[k] = c1 + 間距的累加）：把估計值代入，在 IR 上算這些列（和它們上游的決定性列）
@@ -1110,24 +1147,34 @@ derived_vars <- function(ir, model) {
   cand[ok]
 }
 
-# 外層參數的對數先驗在 par 的值。先驗只含外層參數，不影響內層的積分，所以在同一種積分下，有先驗與沒有先驗的
-# 目標函數相減就是先驗，和內層用哪一種積分無關（配適本身用適應性求積時也成立）
+# 外層參數的對數先驗在 par 的值。先驗只含外層參數，和潛在變數的值無關：把潛在變數固定在同一組值，
+# 有先驗與沒有先驗的聯合密度相減就是先驗。不經過 Laplace：後驗有兩個峰時（theta^2），中間的曲率是負的，
+# Laplace 的值不是有限值，但先驗照樣算得出來
 outer_log_prior <- function(model, par, caller) {
   if (is.null(model$input)) {
     stop(caller, ": this model was not built from jaba_model() code, so its priors cannot be separated from the ",
       "likelihood; fit it without priors", call. = FALSE)
   }
-  nll <- function(bayes) {
+  latent <- c(model$layers$random, model$layers$sr)
+  joint <- lapply(c(FALSE, TRUE), \(bayes) {
     m <- suppressWarnings(suppressMessages(do.call(jaba_build_code, c(model$input, list(bayes = bayes)), quote = TRUE)))
     if (!identical(names(m$obj$par), names(model$obj$par))) {
       stop(caller, ": the model without the priors has other parameters, so its likelihood is not comparable",
         call. = FALSE)
     }
-    as.numeric(m$obj$fn(as.numeric(par)))
+    function(u) {
+      p <- eng_par_list(m$obj, as.numeric(par))
+      for (v in latent) p[[v]][] <- u
+      o <- RTMB::MakeADFun(m$f, p, map = eng_map(m$obj), silent = TRUE)
+      as.numeric(o$fn(o$par))
+    }
+  })
+  # 潛在變數放在 0；那裡的密度不是有限值時（gamma、beta 的潛在變數）換一個點
+  for (u in c(0, 0.5, 1)) {
+    out <- tryCatch(joint[[1]](u) - joint[[2]](u), error = function(e) NA_real_)
+    if (is.finite(out)) return(out)
   }
-  out <- nll(FALSE) - nll(TRUE)
-  if (!is.finite(out)) stop(caller, ": the priors are not finite at the estimate", call. = FALSE)
-  out
+  stop(caller, ": the priors are not finite at the estimate", call. = FALSE)
 }
 
 #' Log-likelihood, AIC and BIC
@@ -1346,6 +1393,11 @@ summary.jaba_fit <- function(object, scale = c("estimation", "original"), level 
       "or asymmetric Laplace), so its Hessian does not measure the information in the data. Refit on resampled rows ",
       "(bootstrap), or use quantreg::summary.rq() for a linear quantile regression."), call. = FALSE)
   }
+  if (length(fc$on_bend) > 0) {
+    warning(sprintf(paste0("summary.jaba_fit: no standard errors for %s: the estimate is on a bend of max(), min() or abs(), ",
+      "where the log-likelihood has no curvature to measure. Use jaba_mcmc() for intervals."),
+      paste(labels[fc$on_bend], collapse = ", ")), call. = FALSE)
+  }
   if (length(boundary) > 0) {
     warning(sprintf(paste0("summary.jaba_fit: the Hessian is singular in the direction of %s (estimates at or near a ",
       "boundary, e.g. a probability of 0 or 1, a variance of 0, or not identified, e.g. an intercept and a full set ",
@@ -1421,8 +1473,17 @@ fit_cov <- function(object) {
     ridge <- fb$ridge
     collinear <- fb$collinear
   }
+  # 估計值剛好在 max()、abs() 的折角上（max(b1, b2) 而 b1 = b2）：梯度不是 0，Hessian 看不到折角
+  on_bend <- none
+  if (!is.null(h) && all(is.finite(h)) && has_bend(model)) {
+    g <- abs(as.numeric(model$obj$gr(object$par)))
+    on_bend <- setdiff(which(g > 0.05 * sqrt(pmax(diag(h), 0))), at_b)
+    se[on_bend] <- NA_real_
+    cov[on_bend, ] <- NA_real_
+    cov[, on_bend] <- NA_real_
+  }
   dimnames(cov) <- list(labels, labels)
-  list(cov = cov, se = se, at_bound = setdiff(at_b, edge), edge = edge, boundary = boundary, ridge = ridge,
+  list(cov = cov, se = se, on_bend = on_bend, at_bound = setdiff(at_b, edge), edge = edge, boundary = boundary, ridge = ridge,
     collinear = collinear, bad_hessian = bad_hessian, pd_hess = isTRUE(sdr$pdHess))
 }
 
@@ -1652,7 +1713,8 @@ scaled_hessian <- function(gr, x, start = 1e-3, max_shrink = 8, rel_tol = 0.01, 
 # 有 Laplace 層（obj$jaba_laplace）時也不呼叫：一定失敗，而且失敗前會先做一大段工作、留下
 # 「restarting interrupted promise evaluation」的警告（TPPCM 題目參數 Laplace、500 人 10 題：SE 49–55 秒）
 ad_hessian <- function(obj, par) {
-  if (isTRUE(obj$jaba_sr_dim >= 3) || isTRUE(obj$jaba_laplace)) return(NULL)
+  # 很密的固定格點（peaks.R）也不呼叫：二階導數的磁帶隨點數成長（4800 筆 × 2404 點超過 3.5 GB）
+  if (isTRUE(obj$jaba_sr_dim >= 3) || isTRUE(obj$jaba_laplace) || isTRUE(obj$jaba_grid_evals > 1e6)) return(NULL)
   h <- tryCatch(obj$he(par), error = function(e) NULL)
   if (is.null(h) || !all(is.finite(h))) return(NULL)
   h <- real_matrix(h)
@@ -1776,14 +1838,15 @@ check_sr_resolution <- function(model, par, n_probe = 50, tol_outside = 1e-4) {
 report_sr_resolution <- function(res, check_range = TRUE) {
   if (is.null(res)) return(invisible(NULL))
   if (length(res$msgs) > 0) {
-    warning(paste0("jaba_ml: the sr grid is coarse relative to the prior SD of ", paste(res$msgs, collapse = ", "),
+    warning(paste0("jaba_ml: the grid is coarse relative to the prior SD of ", paste(res$msgs, collapse = ", "),
       ". The grid sum is then inaccurate and can create a spurious optimum. Write the effect non-centered ",
-      "(z ~ dnorm(0, 1) in `sr` and u <- sigma * z), use a finer `sr_grid`, or move it to `random`."), call. = FALSE)
+      "(z ~ normal(0, 1) |> grid() and u <- sigma * z), use a finer grid, |> grid(nodes = ), or |> quadrature()."), call. = FALSE)
   }
   if (check_range && length(res$msgs_range) > 0) {
-    warning(paste0("jaba_ml: the sr grid range is too narrow for ", paste(res$msgs_range, collapse = ", "),
+    warning(paste0("jaba_ml: the grid range is too narrow for ", paste(res$msgs_range, collapse = ", "),
       ". The grid sum drops that mass, which biases the likelihood and pulls the SD estimate down. Write the effect ",
-      "non-centered (z ~ dnorm(0, 1) in `sr` and u <- mu + sigma * z), or widen `sr_grid`."), call. = FALSE)
+      "non-centered (z ~ normal(0, 1) |> grid() and u <- mu + sigma * z), give a wider grid, |> grid(nodes = ), or use ",
+      "|> quadrature()."), call. = FALSE)
   }
   invisible(NULL)
 }
@@ -1793,10 +1856,12 @@ report_sr_resolution <- function(res, check_range = TRUE) {
 #' Evaluated at the estimate of a `jaba_fit`, or at the mode used by a
 #' `jaba_bayes` (a plug-in value, not averaged over the outer posterior).
 #'
-#' @param fit A `jaba_fit` or `jaba_bayes` whose model used `marginalize`.
+#' @param fit A `jaba_fit` or `jaba_bayes` whose model used `enumerate()`.
 #' @return An N x K matrix. For K binary attributes (`alpha[i, k] ~ dbern()`)
 #'   it is N x 2^K, with columns in `expand.grid(rep(list(0:1), K))` order
-#'   (the first attribute changes fastest).
+#'   (the first attribute changes fastest). With several `enumerate()`
+#'   variables the columns are all the combinations of their classes, named
+#'   like `z1=1,z2=2`, and the first variable changes fastest.
 #' @export
 post_class <- function(fit) {
   if (!inherits(fit, c("jaba_fit", "jaba_bayes"))) {
@@ -1810,9 +1875,10 @@ post_class <- function(fit) {
   obj$fn(par)
   pc <- obj$report(eng_last_par(obj))$post_class
   if (anyNA(pc) && length(fit$model$layers$sr) > 0) {
-    stop("post_class: the classes depend on an `sr` variable (", paste(fit$model$layers$sr, collapse = ", "),
-      "); their posterior needs a sum over the sr grid, which is not implemented yet", call. = FALSE)
+    stop("post_class: the classes depend on a quadrature() variable (", paste(fit$model$layers$sr, collapse = ", "),
+      "); their posterior needs a sum over the grid, which is not implemented yet", call. = FALSE)
   }
+  if (length(fit$model$layers$marginalize) > 1) colnames(pc) <- joint_class_names(fit$model$ir$layer$mz_list)
   pc
 }
 
@@ -1898,7 +1964,7 @@ bound_notes <- function(fit, at_b, edge) {
   ir <- model$ir
   prior_text <- function(k) {
     if (is.null(ir)) return("")
-    node <- sub("^log\\((.*)\\)$", "\\1", labels[k])
+    node <- sub("^(log|logit)\\((.*)\\)$", "\\2", labels[k])
     txt <- tryCatch({
       pe <- ir_parse_elem(ir, node)
       g <- ir$def[[pe$var]][pe$elem]

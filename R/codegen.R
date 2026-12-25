@@ -138,8 +138,9 @@ eval_index_expr <- function(e, env) {
   if (identical(e[[1]], as.name("["))) {
     idx <- lapply(as.list(e)[-(1:2)], \(ix) {
       vars <- all.vars(ix)
-      if (".kz" %in% vars) {
-        if (!identical(vars, ".kz")) stop("index mixes .kz and row values")
+      is_class <- grepl("^[.]kz[0-9]*$", vars)
+      if (any(is_class)) {
+        if (!all(is_class)) stop("index mixes .kz and row values")
         return(ix)
       }
       v <- eval(ix, env)
@@ -343,13 +344,14 @@ log_pos_arg <- function(e) {
 # 組別：從 z[i] 沿圖往下標記，經過決定性節點繼續傳，遇到隨機節點就停；一個節點收到兩個不同組別就報錯。
 
 # 把式子裡的 z[...] 換成 .kz。多屬性（mz$multi）時 z[i, k] 換成狀態表的 .zA[.kz, k]：
-# 第 .kz 個聯合狀態下，第 k 個屬性的值
+# 第 .kz 個聯合狀態下，第 k 個屬性的值。好幾個類別變數（mz$parts）時依序換成 .kz1、.kz2…（join_classes()）
 subst_marg <- function(e, mz) {
+  if (!is.null(mz$parts)) return(Reduce(subst_marg, mz$parts, e))
   if (!is.call(e)) return(e)
   if (identical(e[[1]], as.name("[")) && identical(e[[2]], as.name(mz$z))) {
-    if (!isTRUE(mz$multi)) return(as.name(".kz"))
+    if (!isTRUE(mz$multi)) return(as.name(paste0(".kz", mz$sfx)))
     k_expr <- if (length(e) == 3) 1L else subst_marg(e[[4]], mz)
-    return(call("[", as.name(".zA"), as.name(".kz"), k_expr))
+    return(call("[", as.name(paste0(".zA", mz$sfx)), as.name(paste0(".kz", mz$sfx)), k_expr))
   }
   as.call(c(list(e[[1]]), lapply(as.list(e)[-1], subst_marg, mz = mz)))
 }

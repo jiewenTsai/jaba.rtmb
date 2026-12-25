@@ -27,7 +27,7 @@ the outer parameters is \code{1 - sd_mode^2 / sd^2} (roughly).
 }
 \description{
 For a \code{jaba_elgm()} result, the posterior of each latent element (the
-\code{random} and \code{sr} variables) is the mixture over the quadrature nodes of the
+Laplace and quadrature variables) is the mixture over the quadrature nodes of the
 outer parameters, following Stringer, Brown and Stafford (2023): at each
 node, the conditional posterior of every unit is integrated by adaptive
 Gauss–Hermite quadrature (as in \code{\link[=jaba_casewise]{jaba_casewise()}}), and the node results are

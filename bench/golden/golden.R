@@ -62,7 +62,7 @@ wrapped <- function(...) {
 }
 # load_all() 把匯出的函數複製到搜尋路徑上的 package:jaba.rtmb；測試從那裡呼叫，命名空間裡的內部呼叫從命名空間
 set_jaba <- function(f) {
-  assignInNamespace("jaba_build_code", f, "jaba")
+  assignInNamespace("jaba_build_code", f, "jaba.rtmb")
   pkg_env <- as.environment("package:jaba.rtmb")
   unlockBinding("jaba_build_code", pkg_env)
   assign("jaba_build_code", f, envir = pkg_env)

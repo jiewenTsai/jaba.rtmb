@@ -189,6 +189,48 @@ vec_dist <- list(
 )
 
 # ---- 決定性函數（BUGS 的名稱 → AD 可用的 R 函數）----
+# 比較未知數的大小、把未知數變成整數：錄下來的只有一個分支。訊息是同一句，what 是使用者寫的函數。
+# jump：函數值會跳（ecm 的格點也不可靠），只建議 cond_gibbs()
+stop_compares <- function(what, jump = TRUE) {
+  stop("jaba.rtmb: the model compares unknowns, in ", what, " on a parameter or a latent variable. RTMB ",
+    "records one branch only (also for rounding), so such a model cannot be fitted here. Use ",
+    if (!jump) "cond_ecm() or ", "cond_gibbs() of the package jaba, or write the formula without ", if (jump) "the jump" else "the comparison", call. = FALSE)
+}
+is_ad <- function(...) any(vapply(list(...), inherits, logical(1), "advector"))
+
+# 只收數值（資料與類別）的函數：碰到未知數停下來說明。f(...) 其餘照舊
+data_only <- function(f, what) {
+  force(f)
+  force(what)
+  function(...) if (is_ad(...)) stop_compares(what) else f(...)
+}
+
+# max()、min()：RTMB 錄的是函數本身，不是錄帶那一點選到的分支，換到別的值也對。函數值連續，只有折角。
+# 先全部接成一個 AD 向量：第一個引數是一般數字時（max(0, x - k)），base::max 不會轉到 AD 的版本
+ad_extreme <- function(f) {
+  force(f)
+  function(..., na.rm = FALSE) {
+    if (!is_ad(...)) return(f(..., na.rm = na.rm))
+    f(do.call(c, lapply(list(...), \(v) RTMB::AD(as.vector(v)))), na.rm = na.rm)
+  }
+}
+
+# pmax()、pmin()：base 的版本用比較，RTMB 不收；逐元素用上面的 max()、min()
+ad_pextreme <- function(f, pf) {
+  force(f)
+  force(pf)
+  function(..., na.rm = FALSE) {
+    if (!is_ad(...)) return(pf(..., na.rm = na.rm))
+    x <- lapply(list(...), \(v) RTMB::AD(as.vector(v)))
+    if (any(lengths(x) == 0)) return(x[[which(lengths(x) == 0)[1]]])
+    out <- do.call(c, lapply(seq_len(max(lengths(x))), \(i) {
+      f(do.call(c, lapply(x, \(v) v[(i - 1) %% length(v) + 1])), na.rm = na.rm)
+    }))
+    if (length(out) == length(..1)) dim(out) <- dim(..1)
+    out
+  }
+}
+
 vec_fun <- list(
   expit = function(x) 1 / (1 + exp(-x)),
   ilogit = function(x) 1 / (1 + exp(-x)),
@@ -207,9 +249,26 @@ vec_fun <- list(
   tanh = function(x) base::tanh(x),
   atanh = function(x) 0.5 * log((1 + x) / (1 - x)),
   inverse = function(x) solve(x),
-  # step(x) = 1(x ≥ 0)：AD 不能比較大小，改用 (1 + sign(x)) / 2（只有 x 恰好 0 時給 0.5，JAGS 給 1）
-  step = function(x) if (inherits(x, "advector")) (1 + sign(x)) / 2 else as.numeric(x >= 0),
-  nimStep = function(x) if (inherits(x, "advector")) (1 + sign(x)) / 2 else as.numeric(x >= 0),
+  # step(x) = 1(x ≥ 0)、sign(x)、取整數：未知數的函數值在某一點跳一下，那裡的導數不存在，
+  # 求積和 Laplace 都會不聲不響地算錯。只收數值（資料與類別），未知數停下來說明
+  step = data_only(\(x) as.numeric(x >= 0), "step()"),
+  nimStep = data_only(\(x) as.numeric(x >= 0), "step()"),
+  sign = data_only(base::sign, "sign()"),
+  floor = data_only(base::floor, "floor()"),
+  ceiling = data_only(base::ceiling, "ceiling()"),
+  trunc = data_only(base::trunc, "trunc()"),
+  round = data_only(base::round, "round()"),
+  signif = data_only(base::signif, "signif()"),
+  as.integer = data_only(base::as.integer, "as.integer()"),
+  `%%` = data_only(base::`%%`, "%%"),
+  `%/%` = data_only(base::`%/%`, "%/%"),
+  # ifelse() 沒選到的那一邊也會算：資料的 log(-1) 不必每錄一次警告一次（整個目標函數不是有限值時另有說明）
+  log = \(x, ...) suppressWarnings(base::log(x, ...)),
+  sqrt = \(x) suppressWarnings(base::sqrt(x)),
+  max = ad_extreme(base::max),
+  min = ad_extreme(base::min),
+  pmax = ad_pextreme(base::max, base::pmax),
+  pmin = ad_pextreme(base::min, base::pmin),
   # diag(向量) → 對角矩陣（AD 也可）；diag(矩陣) → 對角元素
   diag = function(x) {
     if (length(dim(x)) == 2) return(base::diag(x))
@@ -230,6 +289,68 @@ vec_fun <- list(
     acc
   }
 )
+
+# ---- 使用者自己的函數 ----
+# 它們的環境看不到上面的版本，裡面的 floor()、%% 之類碰到 AD 值會不聲不響地算錯。包一層環境，
+# 把這些名稱（使用者自己沒有重新定義的）換成上面的版本（會停下來說明，或 max() 這幾個算得對的）；它呼叫的其他自訂函數一起換
+own_guards <- c(vec_fun[c("step", "sign", "floor", "ceiling", "trunc", "round", "signif", "as.integer", "%%", "%/%", "max", "min",
+  "pmax", "pmin")],
+  list(ifelse = RTMB::ifelse), lapply(c(findInterval = "findInterval()", cut = "cut()", as.logical = "as.logical()", order = "order()",
+  sort = "sort()", rank = "rank()", which.max = "which.max()", which.min = "which.min()"), \(w) {
+  data_only(get(sub("()", "", w, fixed = TRUE), envir = baseenv()), w)
+}))
+
+is_own_fun <- function(f) {
+  if (!is.function(f) || is.primitive(f)) return(FALSE)
+  # RTMB 的泛型函數有自己的環境，要看最上層；jaba.rtmb 只看函數本身的環境（測試裡定義的函數，上層也是這個套件）
+  !environmentName(topenv(environment(f))) %in% c("base", "stats", "utils", "methods", "RTMB", "TMB", "Matrix", "jaba.ir") &&
+    !identical(environment(f), topenv())
+}
+
+# 式子裡被呼叫的函數名稱（和函數同名的變數不算，例如索引叫 it）
+called_funs <- function(e) {
+  if (!is.call(e) && !is.pairlist(e)) return(character())
+  unique(c(if (is.call(e) && is.name(e[[1]])) as.character(e[[1]]), unlist(lapply(as.list(e), \(x) {
+    if (!missing(x)) called_funs(x)
+  }))))
+}
+
+# seen：已經換過的函數（互相呼叫、遞迴時不重做）
+guard_own_fun <- function(f, name, seen = new.env(parent = emptyenv())) {
+  from <- environment(f)
+  env <- new.env(parent = from)
+  environment(f) <- env
+  assign(name, f, envir = seen)
+  for (nm in called_funs(body(f))) {
+    g <- get0(nm, envir = from, mode = "function")
+    if (!is.null(seen[[nm]])) {
+      assign(nm, seen[[nm]], envir = env)
+    } else if (is_own_fun(g)) {
+      assign(nm, guard_own_fun(g, nm, seen), envir = env)
+    } else if (!is.null(own_guards[[nm]])) {
+      assign(nm, own_guards[[nm]], envir = env)
+    }
+  }
+  f
+}
+
+# 模式裡呼叫的自訂函數：options(jaba.ir.custom_funs = )、jaba_register()，或寫模式的地方看得到的函數
+own_functions <- function(decls, fun_env) {
+  # T() 是截斷，不是函數；查名稱 T 也會碰到 R CMD check 對 T 的檢查
+  called <- setdiff(unique(unlist(lapply(decls, \(d) called_funs(d$code)))), c("T", "~", "<-", names(vec_dist)))
+  reg <- utils::modifyList(.jaba_reg$fun, getOption("jaba.ir.custom_funs", list()))
+  out <- lapply(stats::setNames(called, called), \(nm) {
+    f <- reg[[nm]]
+    if (is.null(f) && is.null(vec_fun[[nm]]) && is.environment(fun_env)) f <- get0(nm, envir = fun_env, mode = "function")
+    if (is_own_fun(f)) guard_own_fun(f, nm)
+  })
+  Filter(Negate(is.null), out)
+}
+
+# 用數值逐列求值時的函數：內建的、登記的，和模式用到的自訂函數
+value_fun_env <- function(ir) {
+  list2env(c(utils::modifyList(vec_fun, .jaba_reg$fun %||% list()), ir$own_funs), parent = baseenv())
+}
 
 # 自動將所有 vec_dist 綁定為 lpdf_<dist>（供 jaba.ir mixture() 展開式使用）
 for (.dn in names(vec_dist)) {
