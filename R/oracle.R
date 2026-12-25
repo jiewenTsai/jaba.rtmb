@@ -40,7 +40,7 @@ oracle_values <- function(model, p) {
 oracle_logdens <- function(ir, rows, values) {
   up <- ir_ancestors(ir, rows)
   values <- ir_calculate(ir, up[!ir$row_stoch[up]], values)
-  fun_env <- list2env(utils::modifyList(vec_fun, .jaba_reg$fun %||% list()), parent = baseenv())
+  fun_env <- value_fun_env(ir)
   env <- list2env(c(ir$inputs[setdiff(names(ir$inputs), names(values))], values), parent = fun_env)
   dists <- utils::modifyList(vec_dist, .jaba_reg$dist %||% list())
   elems_of <- list()

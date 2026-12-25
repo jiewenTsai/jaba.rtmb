@@ -83,3 +83,26 @@ test_that("advice names what the user can write", {
     }))
   expect_no_match(paste(src, collapse = " "), "sr_adaptive to|sr_adaptive =|`sr_grid`|latent = list")
 })
+
+test_that("the lookup of own functions leaves T() of a truncated prior alone", {
+  env <- new.env()
+  makeActiveBinding("T", \() stop("T used instead of TRUE"), env)
+  decls <- list(list(code = quote(s ~ T(dnorm(0, sd = 1), 0, ))))
+  expect_length(jaba.rtmb:::own_functions(decls, env), 0)
+})
+
+test_that("fitted(), predict() and simulate() see a function defined next to the model", {
+  soft <- function(x) log1p(exp(x))
+  set.seed(1)
+  d <- list(x = rnorm(60), y = rnorm(60), g = rep(1:12, 5), G = 12L)
+  m <- jaba.ir::jaba_model({
+    b ~ normal(0, 1)
+    s ~ half_normal(1)
+    u ~ normal(0, 1, dim = G) |> laplace()
+    y ~ normal(soft(b * x) + u[g], s, observed = TRUE)
+  })
+  f <- jaba(m, data = d, method = "map")
+  expect_equal(predict(f, latent = "population"), soft(jaba_values(f)$b * d$x))
+  expect_length(fitted(f), 60)
+  expect_length(simulate(f, 1, seed = 1)[[1]]$y, 60)
+})

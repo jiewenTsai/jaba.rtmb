@@ -77,6 +77,7 @@
 - `ifelse()`, `max()` and `prod()` on classes with a `bernoulli()` prior, as in DINA and DINO models written with
   `ifelse(eta == 1, 1 - s[item], g[item])`, stopped with "lost class attribute".
 - `logLik()`, `AIC()` and `BIC()` stopped with "the priors are not finite at the estimate" for models with `theta^2`.
+- `fitted()` and `predict()` work when the model uses your own function; they did not find it.
 - A data column named `pars` works.
 - The `shash()` distribution works with RTMB 3.0, which no longer exports the density that it used.
 

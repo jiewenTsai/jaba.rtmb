@@ -138,7 +138,7 @@ ir_sim_truncate <- function(draw, n, lo, hi) {
 # 順向抽一組資料。values：各變數現值（外層參數已放估計值）；outer：不抽的隨機變數（外層參數）
 ir_simulate_once <- function(ir, values, outer) {
   plan <- ir_sim_plan(ir)
-  fun_env <- list2env(utils::modifyList(vec_fun, .jaba_reg$fun %||% list()), parent = baseenv())
+  fun_env <- value_fun_env(ir)
   env <- list2env(c(ir$inputs[setdiff(names(ir$inputs), names(values))], values), parent = fun_env)
   for (gs in plan$groups) {
     k <- ir$row_decl[gs[1]]

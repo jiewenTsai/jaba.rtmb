@@ -93,7 +93,7 @@ jaba_casewise <- function(fit, q = NULL, max_points = 2000) {
   post_sd <- sqrt(pmax(rowSums(post[elem_unit, , drop = FALSE] * u_mat^2) - eap^2, 0))
   names(eap) <- names(post_sd) <- g$ul$elem_name
   lm <- tryCatch(latent_moments(fit, eap, post_sd), error = function(e) NULL)
-  v2 <- eap_outer_var(fit, g, pt$a_ref, cov_fit)
+  v2 <- eap_outer_var(fit, g, pt$a_ref, post, cov_fit)
   names(v2) <- g$ul$elem_name
   list(loglik = pt$loglik, loglik_other = pt$loglik_other, loglik_total = sum(pt$loglik) + pt$loglik_other,
     loglik_fit = -fit$nll, scores = scores, score_other = sc[n_unit + 1, ], ipc = ipc, eap = eap,
@@ -106,7 +106,7 @@ jaba_casewise <- function(fit, q = NULL, max_points = 2000) {
 # 格點凍結在 ψ̂（節點與 log_c 不動），EAP_e(ψ) = Σ_t π_bt(ψ) u_et 是 ψ 的光滑函數，δ 由 AD 一次取得。
 # 凍結格點只忽略「格點跟著 ψ 移動」的效果；求積準時，那是求積誤差的量級。
 # Cov(ψ̂) 用 ipc_of() 的同一個矩陣；沒有 SE 的參數當成固定（那一欄不算）
-eap_outer_var <- function(fit, g, a_ref, cov = casewise_cov(fit)) {
+eap_outer_var <- function(fit, g, a_ref, post, cov = casewise_cov(fit)) {
   ok <- which(apply(cov, 1, \(r) all(is.finite(r[is.finite(diag(cov))]))) & is.finite(diag(cov)))
   k_lat <- nrow(g$u_mat)
   if (length(ok) == 0 || k_lat == 0) return(rep(0, k_lat))
@@ -126,7 +126,19 @@ eap_outer_var <- function(fit, g, a_ref, cov = casewise_cov(fit)) {
     num / s[eu]
   }
   # δ 是 k_lat × p；wide_jacobian() 用兩次反向，p 次掃描（2PL 1000 人：14 秒 → 3 秒）
-  delta <- wide_jacobian(eap_fun, fit$par, k_lat)[, ok, drop = FALSE]
+  delta <- if (g$n_t <= 200) {
+    wide_jacobian(eap_fun, fit$par, k_lat)
+  } else {
+    # 點很多時分段：∂EAP_e = Σ_t π_t (u_et - EAP_e) ∂ll_t，對 ll 是線性的
+    p_e <- post[eu, , drop = FALSE]
+    w <- p_e * (g$u_mat - rowSums(p_e * g$u_mat))
+    Reduce(`+`, by_chunks(g$n_t, \(k) wide_jacobian(function(th) {
+      acc <- 0
+      for (t in k) acc <- acc + w[, t] * g$f_unit(g$build_pars(th, g$u_mat[, t]))[eu]
+      acc
+    }, fit$par, k_lat)))
+  }
+  delta <- delta[, ok, drop = FALSE]
   pmax(rowSums((delta %*% cov[ok, ok, drop = FALSE]) * delta), 0)
 }
 
@@ -369,16 +381,25 @@ note_fallback <- function(n, caller) {
   invisible()
 }
 
+# 固定格點可以有幾千點（曲線很陡時，peaks.R）：一段一段錄，記憶體才不會隨點數成長
+# f(k)：一段點 k 的結果。磁帶不在 R 的記憶體裡，R 不會自己回收，所以每段之後收一次
+by_chunks <- function(n_t, f, size = 200) {
+  if (n_t <= size) return(list(f(seq_len(n_t))))
+  lapply(split(seq_len(n_t), (seq_len(n_t) - 1) %/% (size / 2)), \(k) {
+    out <- f(k)
+    gc(FALSE)
+    out
+  })
+}
+
 # 每個格點的逐單位對數概似 → 單位的邊際對數概似與格點上的後驗權重。
 # vals：已算好的逐單位對數概似（(單位數 + 1) × 點，見 unit_ll_tape()），否則在這裡錄磁帶算
 unit_post <- function(g, par, vals = NULL) {
   n_unit <- g$n_unit
   if (is.null(vals)) {
-    val_tape <- RTMB::MakeTape(function(th) {
-      out <- lapply(seq_len(g$n_t), \(t) g$f_unit(g$build_pars(th, g$u_mat[, t])))
-      do.call(c, out)
-    }, par)
-    vals <- val_tape(par)
+    # 只要數值：錄一次「潛在值 → 逐單位的值」，逐點代入
+    tape <- RTMB::MakeTape(function(u) g$f_unit(g$build_pars(par, u)), g$u_mat[, 1])
+    vals <- vapply(seq_len(g$n_t), \(t) tape(g$u_mat[, t]), numeric(n_unit + 1))
   }
   ll_grid <- matrix(vals, n_unit + 1, g$n_t)
   a <- g$log_c + ll_grid[seq_len(n_unit), , drop = FALSE]
@@ -405,11 +426,11 @@ unit_ll_tape <- function(g, par) {
 # 回傳 (單位數 + 1) × 外層參數，最後一列是不屬於任何單位的部分
 unit_scores <- function(g, par, post) {
   w_all <- rbind(post, c(1, rep(0, g$n_t - 1)))
-  wide_jacobian(function(th) {
+  Reduce(`+`, by_chunks(g$n_t, \(k) wide_jacobian(function(th) {
     acc <- 0
-    for (t in seq_len(g$n_t)) acc <- acc + w_all[, t] * g$f_unit(g$build_pars(th, g$u_mat[, t]))
+    for (t in k) acc <- acc + w_all[, t] * g$f_unit(g$build_pars(th, g$u_mat[, t]))
     acc
-  }, par)
+  }, par)))
 }
 
 # f: R^p -> R^m 在 par 的 Jacobian（m × p）。磁帶的 $jacobian() 每個輸出做一次反向掃描、每次掃整條磁帶，
@@ -822,6 +843,7 @@ fixed_grid_obj <- function(model, par, grid = seq(-7, 7, 0.2)) {
     integrate = eng_sr_integrate(lapply(stats::setNames(sr, sr), \(v) TMB::SR(sr_grid_of(grid, v))), lengths(start[sr])),
     map = eng_map(lap), silent = TRUE)
   obj$jaba_sr_dim <- max(lengths(sr_unit_info(model)$units))
+  obj$jaba_grid_evals <- sum(model$ir$row_obs) * max(lengths(if (is.list(grid)) grid else list(grid)))
   obj
 }
 

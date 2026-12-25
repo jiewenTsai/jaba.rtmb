@@ -308,7 +308,8 @@ guard_own_fun <- function(f, name, seen = new.env(parent = emptyenv())) {
 
 # 模式裡呼叫的自訂函數：options(jaba.ir.custom_funs = )、jaba_register()，或寫模式的地方看得到的函數
 own_functions <- function(decls, fun_env) {
-  called <- unique(unlist(lapply(decls, \(d) called_funs(d$code))))
+  # T() 是截斷，不是函數；查名稱 T 也會碰到 R CMD check 對 T 的檢查
+  called <- setdiff(unique(unlist(lapply(decls, \(d) called_funs(d$code)))), c("T", "~", "<-", names(vec_dist)))
   reg <- utils::modifyList(.jaba_reg$fun, getOption("jaba.ir.custom_funs", list()))
   out <- lapply(stats::setNames(called, called), \(nm) {
     f <- reg[[nm]]
@@ -316,6 +317,11 @@ own_functions <- function(decls, fun_env) {
     if (is_own_fun(f)) guard_own_fun(f, nm)
   })
   Filter(Negate(is.null), out)
+}
+
+# 用數值逐列求值時的函數：內建的、登記的，和模式用到的自訂函數
+value_fun_env <- function(ir) {
+  list2env(c(utils::modifyList(vec_fun, .jaba_reg$fun %||% list()), ir$own_funs), parent = baseenv())
 }
 
 # 自動將所有 vec_dist 綁定為 lpdf_<dist>（供 jaba.ir mixture() 展開式使用）

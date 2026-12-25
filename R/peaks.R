@@ -295,9 +295,7 @@ box_integral <- function(model, par, scan) {
 # 估計值上 q 點求積的對數概似，一次算一個點（不佔記憶體）
 quadrature_ll <- function(model, par, q) {
   g <- unit_grid(model, par, q, Inf, "jaba_ml")
-  tape <- RTMB::MakeTape(function(u) g$f_unit(g$build_pars(par, u)), g$u_mat[, 1])
-  vals <- vapply(seq_len(g$n_t), \(t) tape(g$u_mat[, t]), numeric(g$n_unit + 1))
-  p <- unit_post(g, par, vals)
+  p <- unit_post(g, par)
   sum(p$loglik) + p$loglik_other
 }
 

@@ -54,6 +54,10 @@ smooth_curve.jaba_fit <- function(fit, basis, slope = "slope", w = "w", at = NUL
   smooth_curve(list(estimate = stats::setNames(unname(part$par), names_of), vcov = part$V), basis, slope = slope, w = w, at = at, level = level)
 }
 
+#' @importFrom jaba.ir jaba_model
+#' @export
+jaba.ir::jaba_model
+
 #' @importFrom jaba.ir smooth_basis
 #' @export
 jaba.ir::smooth_basis

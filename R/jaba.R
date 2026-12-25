@@ -107,7 +107,6 @@ jaba_register <- function(dist = list(), fun = list()) {
 #' @return An object of class `jaba_model`; with `method`, the fit (`jaba_fit`
 #'   or `jaba_bayes`).
 #' @rawNamespace import(jaba.ir, except = c(jaba))
-#' @export jaba_model
 #' @examples
 #' # A random-intercept model: 20 groups of 6 observations
 #' set.seed(1)
@@ -1691,7 +1690,8 @@ scaled_hessian <- function(gr, x, start = 1e-3, max_shrink = 8, rel_tol = 0.01, 
 # 有 Laplace 層（obj$jaba_laplace）時也不呼叫：一定失敗，而且失敗前會先做一大段工作、留下
 # 「restarting interrupted promise evaluation」的警告（TPPCM 題目參數 Laplace、500 人 10 題：SE 49–55 秒）
 ad_hessian <- function(obj, par) {
-  if (isTRUE(obj$jaba_sr_dim >= 3) || isTRUE(obj$jaba_laplace)) return(NULL)
+  # 很密的固定格點（peaks.R）也不呼叫：二階導數的磁帶隨點數成長（4800 筆 × 2404 點超過 3.5 GB）
+  if (isTRUE(obj$jaba_sr_dim >= 3) || isTRUE(obj$jaba_laplace) || isTRUE(obj$jaba_grid_evals > 1e6)) return(NULL)
   h <- tryCatch(obj$he(par), error = function(e) NULL)
   if (is.null(h) || !all(is.finite(h))) return(NULL)
   h <- real_matrix(h)

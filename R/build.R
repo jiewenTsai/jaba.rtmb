@@ -41,7 +41,9 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   assign("[<-", RTMB::ADoverload("[<-"), envir = cenv)
   assign("diag<-", RTMB::ADoverload("diag<-"), envir = cenv)
   for (nm in names(vec_fun)) assign(nm, vec_fun[[nm]], envir = cenv)
-  list2env(own_functions(decls, fun_env), envir = cenv)
+  # 也記在 IR 上：predict()、simulate() 與逐列對照要用（value_fun_env()）
+  ir$own_funs <- own_functions(decls, fun_env)
+  list2env(ir$own_funs, envir = cenv)
   for (nm in names(vec_dist)) assign(paste0(".d_", nm), vec_dist[[nm]], envir = cenv)
   # 截斷與設限的 log(F(U) - F(L))（truncation.R）
   for (nm in names(log_mass_table)) assign(paste0(".lm_", nm), log_mass_fun(log_mass_table[[nm]]), envir = cenv)

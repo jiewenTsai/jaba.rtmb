@@ -3,6 +3,7 @@
 \docType{import}
 \name{reexports}
 \alias{reexports}
+\alias{jaba_model}
 \alias{smooth_basis}
 \alias{smooth_curve}
 \title{Objects exported from other packages}
@@ -12,6 +13,6 @@ These objects are imported from other packages. Follow the links
 below to see their documentation.
 
 \describe{
-  \item{jaba.ir}{\code{\link[jaba.ir]{smooth_basis}}, \code{\link[jaba.ir]{smooth_curve}}}
+  \item{jaba.ir}{\code{\link[jaba.ir]{jaba_model}}, \code{\link[jaba.ir]{smooth_basis}}, \code{\link[jaba.ir]{smooth_curve}}}
 }}
 

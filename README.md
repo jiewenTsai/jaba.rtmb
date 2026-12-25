@@ -290,7 +290,7 @@ jaba.rtmb fits the measurement module first (here a Rasch model with a free SD o
 
 ## Tests
 
-`tests/testthat` is layered: structure, derivatives (AD against numerical), integration (grids and sums against closed forms), reference values (mirt, lavaan, lme4 and others, frozen in `testdata/`), and slow engine checks that run only with `JABA_TEST_LEVEL=5`. `bench/golden/` freezes the objective values of 449 model fits. It is a regression snapshot (jaba.rtmb against its own earlier results), not a comparison with other software.
+`tests/testthat` is layered: structure, derivatives (AD against numerical), integration (grids and sums against closed forms), reference values (mirt, lavaan, lme4 and others, frozen in `testdata/`), and slow engine checks that run only with `JABA_TEST_LEVEL=5`. `bench/golden/` freezes the objective values of 813 models. It is a regression snapshot (jaba.rtmb against its own earlier results), not a comparison with other software.
 
 ```sh
 Rscript -e 'testthat::test_local(".")'

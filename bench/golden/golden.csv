@@ -1,23 +1,30 @@
 "file","test","call","n_par","fn_start","fn_moved"
-"test-l1-dsl-partly-data.R","a missing covariate is still integrated out, and matches the closed form",1,5,477.604964250365,474.621620705549
-"test-l1-dsl-partly-data.R","a missing covariate is still integrated out, and matches the closed form",2,3,466.917787412993,464.510454483004
-"test-l1-dsl-partly-data.R","an outer vector partly in data stays an outer parameter",1,6,246.209935148423,246.23744559102
-"test-l1-dsl-partly-data.R","theta partly in data is integrated adaptively, with or without quadrature()",1,10,278.7854000599,279.097186024744
-"test-l1-dsl-partly-data.R","theta partly in data is integrated adaptively, with or without quadrature()",2,10,278.7854000599,279.097186024744
-"test-l1-dsl.R","2PL in the embedded syntax gives the same fit as the wide BUGS model (LSAT7)",1,10,2658.8059310527,2658.87639176244
-"test-l1-dsl.R","2PL in the embedded syntax gives the same fit as the wide BUGS model (LSAT7)",2,10,2658.80593105253,2658.87639176227
+"test-graph-plan-ir06.R","jaba integrates jaba.ir 0.6.0 ir_graph_plan, positive ordered() inits, and dcatlogit auto-layering",1,8,126.404616684901,126.63746267302
+"test-graph-plan-ir06.R","jaba integrates jaba.ir 0.6.0 ir_graph_plan, positive ordered() inits, and dcatlogit auto-layering",2,5,123.772890142164,123.766655379455
+"test-jaba-ir-interop.R","a single jaba.ir model runs identically in jaba_ml(), tmbstan, and jaba.torch",1,5,76.4662732496064,76.4674204010773
+"test-jaba-ir-interop.R","a single jaba.ir model runs identically in jaba_ml(), tmbstan, and jaba.torch",2,5,86.7430863092188,86.7442469987453
+"test-jaba-ir-interop.R","a three-component mixture() (log_mix_k) fits on jaba RTMB and matches the closed form",1,6,673.696420980045,669.651917729151
+"test-jaba-ir-interop.R","jaba.ir mixture() syntax works on jaba RTMB (jaba_ml) and matches jaba.torch",1,5,101.229629734193,100.94960418431
+"test-l1-dsl-partly-data.R","a missing covariate is still integrated out, and matches the closed form",1,5,491.078413659119,488.099360736303
+"test-l1-dsl-partly-data.R","a missing covariate is still integrated out, and matches the closed form",2,5,477.604964250365,474.621620705549
+"test-l1-dsl-partly-data.R","a missing covariate is still integrated out, and matches the closed form",3,3,475.263041930469,472.85779757828
+"test-l1-dsl-partly-data.R","an outer vector partly in data stays an outer parameter",1,6,254.839729458191,254.867495456345
+"test-l1-dsl-partly-data.R","theta partly in data is integrated adaptively, with or without quadrature()",1,10,291.440521294746,291.75261975959
+"test-l1-dsl-partly-data.R","theta partly in data is integrated adaptively, with or without quadrature()",2,10,291.440521294746,291.75261975959
+"test-l1-dsl.R","2PL in the embedded syntax gives the same fit as the wide BUGS model (LSAT7)",1,10,2658.8059310529,2658.87639224179
+"test-l1-dsl.R","2PL in the embedded syntax gives the same fit as the wide BUGS model (LSAT7)",2,10,2658.80593105288,2658.87639224178
 "test-l1-dsl.R","a discrete latent class (categorical |> enumerate()) gives the same fit as BUGS",1,4,411.167844333229,411.894216895841
 "test-l1-dsl.R","a discrete latent class (categorical |> enumerate()) gives the same fit as BUGS",2,4,411.167844333229,411.894216895841
-"test-l1-dsl.R","a matrix of latent variables (dim = c(n, 2)) gives the same fit as BUGS and mirt",1,16,2048.93032568946,2048.97216925129
-"test-l1-dsl.R","a matrix of latent variables (dim = c(n, 2)) gives the same fit as BUGS and mirt",2,16,2048.93032568947,2048.97216925145
+"test-l1-dsl.R","a matrix of latent variables (dim = c(n, 2)) gives the same fit as BUGS and mirt",1,16,2048.93032568952,2048.97216925166
+"test-l1-dsl.R","a matrix of latent variables (dim = c(n, 2)) gives the same fit as BUGS and mirt",2,16,2048.93032568947,2048.97216925129
 "test-l1-dsl.R","ar1() with measurement error matches arima's ARMA(1, 1)",1,4,261.483892672454,259.568109006972
-"test-l1-dsl.R","fix() and a three-factor CFA match lavaan (Holzinger-Swineford)",1,30,3890.22283383471,3874.05533669543
-"test-l1-dsl.R","jaba() takes only jaba_model() models from users; BUGS code points to jabaBugs",1,2,3.96675859998936,3.94855932099941
+"test-l1-dsl.R","fix() and a three-factor CFA match lavaan (Holzinger-Swineford)",1,30,3890.2228338347,3874.05533669543
+"test-l1-dsl.R","jaba() takes only jaba_model() models from users; BUGS code points to jabaBugs",1,2,9.03243597126691,9.01468844632495
 "test-l1-dsl.R","jaba() takes only jaba_model() models from users; BUGS code points to jabaBugs",2,2,3.96675859998936,3.94855932099941
 "test-l1-dsl.R","loglik() gives the same fit as the built-in distribution (Poisson)",1,2,152.589095422141,151.460031590502
 "test-l1-dsl.R","loglik() gives the same fit as the built-in distribution (Poisson)",2,2,152.589095422141,151.460031590502
-"test-l1-dsl.R","lower = truncates data and parameters",1,2,70.780211671945,68.3671629633222
-"test-l1-dsl.R","method pipes carry their settings: quadrature(points =), grid(nodes =), integrate() alias",1,5,9.42764981240333,9.42774002886539
+"test-l1-dsl.R","lower = truncates data and parameters",1,2,70.780211671945,68.3671629633221
+"test-l1-dsl.R","method pipes carry their settings: quadrature(points =), grid(nodes =), integrate() alias",1,5,17.4880783812264,17.4882310976885
 "test-l1-dsl.R","min() and max() with two arguments are elementwise; pow() outside a reducer is indexed (review findings)",1,3,561.901853177103,550.90226632687
 "test-l1-dsl.R","multi_normal random intercepts and slopes match lme4 (sleepstudy)",1,6,876.296341113662,876.087431655722
 "test-l1-dsl.R","Seeds in the embedded syntax gives the same fit as BUGS",1,5,66.6884832050789,66.8633503022422
@@ -43,15 +50,15 @@
 "test-l1-ir-layer.R","the rows of a marginalized variable get the role marginalize",1,14,75.9282170696246,75.9158689514854
 "test-l1-ir.R","a data matrix indexed by loop variables is read row by row, not as a cross product",1,5,445.650138528271,445.558745046696
 "test-l1-ir.R","generated quantities get role gen and stay out of the objective",1,2,4.42575413281869,4.43933679345374
-"test-l1-model-structure.R","2PL: one sr level of persons, items in the outer layer",1,10,218.640415038446,218.787418040285
-"test-l1-model-structure.R","latent classes are an enumerated level",1,6,222.867366886391,222.86511753449
-"test-l1-model-structure.R","persons crossed with items: two level-1 groups, flagged as crossed",1,3,220.360181763811,220.81020409617
-"test-l1-model-structure.R","three-level model: students nested in schools",1,8,223.425779874896,223.851984656662
-"test-l1-model-structure.R","two factors per person form one two-dimensional unit",1,10,226.96789984814,227.226107435654
+"test-l1-model-structure.R","2PL: one sr level of persons, items in the outer layer",1,10,231.295536273293,231.442851775131
+"test-l1-model-structure.R","latent classes are an enumerated level",1,6,232.539881168979,232.537706817077
+"test-l1-model-structure.R","persons crossed with items: two level-1 groups, flagged as crossed",1,3,224.976435275859,225.436559608218
+"test-l1-model-structure.R","three-level model: students nested in schools",1,8,240.683915615138,241.120232396904
+"test-l1-model-structure.R","two factors per person form one two-dimensional unit",1,10,242.123021082987,242.4822911705
 "test-l1-oracle.R","a point where the probability scale saturates is skipped, not reported as a difference",1,1,2.77258872223978,3000
 "test-l1-oracle.R","the oracle agrees with the generated objective (ML, Laplace layer)",1,3,56.6762893081979,56.5889869211217
 "test-l1-oracle.R","the oracle includes the log Jacobian of log, simplex and pd parameters (Bayes)",1,1,60.9912910785487,60.6531993718532
-"test-l1-oracle.R","the oracle includes the log Jacobian of log, simplex and pd parameters (Bayes)",2,3,84.0010165196829,83.8718406612175
+"test-l1-oracle.R","the oracle includes the log Jacobian of log, simplex and pd parameters (Bayes)",2,3,84.001016519683,83.8718406612175
 "test-l1-oracle.R","the oracle includes the log Jacobian of log, simplex and pd parameters (Bayes)",3,3,80.0645271646055,80.0050999661132
 "test-l1-oracle.R","the oracle includes the log Jacobian of log, simplex and pd parameters (Bayes)",4,3,102.466676002916,102.544339436646
 "test-l1-oracle.R","unsupported models return a reason instead of a comparison",1,14,132.481423732151,132.48924267071
@@ -64,6 +71,12 @@
 "test-l1-review.R","T() divides by F(U) - F(L), for data and for a half-t prior",1,1,4.35316541057891,4.34115361459023
 "test-l1-review.R","T() divides by F(U) - F(L), for data and for a half-t prior",2,2,11.2303835729845,11.1536263565281
 "test-l1-review.R","the Gibbs prior of a discrete parameter is added (non-uniform dcat)",1,2,6.44939320908484,6.44544460417327
+"test-l1-rounding.R","a guarded log() of the data gives no NaN warning",1,5,44.3160733622058,44.3163451822224
+"test-l1-rounding.R","an index with the name of a function is not taken for a function",1,4,43.4509597186115,43.451209328614
+"test-l1-rounding.R","fitted(), predict() and simulate() see a function defined next to the model",1,2,88.0595665548861,88.1830045834859
+"test-l1-rounding.R","own functions that cut, round or compare are refused; smooth ones are fitted",1,4,56.3341605642346,56.3354433356594
+"test-l1-rounding.R","own functions that cut, round or compare are refused; smooth ones are fitted",2,4,48.2242641846944,48.2245899408343
+"test-l1-rounding.R","the same functions on data still work",1,4,43.3727636311509,43.3731018362848
 "test-l1-structure.R","2PL objective is finite at the start and has one parameter per item",1,10,3162.44587143323,3166.38693419297
 "test-l1-structure.R","a coarse sr grid on a centered effect with a small SD is flagged",1,2,442.50676940113,443.001222729931
 "test-l1-structure.R","a large-scale covariate is not mistaken for a runaway estimate",1,3,1982.58689823542,238423612.210934
@@ -111,16 +124,104 @@
 "test-l1-structure.R","the outer Hessian is exact AD for sr-only models and matches numerical differences",1,5,695.418687814739,695.930352147527
 "test-l1-structure.R","unplaced, duplicated, misspelled and unstarted variables are refused with a clear message",1,10,161.568644817162,161.159024771106
 "test-l1-structure.R","unplaced, duplicated, misspelled and unstarted variables are refused with a clear message",2,10,161.568644817162,161.159024771106
-"test-l1-transform.R","ir_layer() picks the transform from the prior and the layers",1,3,84.0010165196829,83.8718406612175
+"test-l1-transform.R","ir_layer() picks the transform from the prior and the layers",1,3,84.001016519683,83.8718406612175
 "test-l1-transform.R","ir_layer() picks the transform from the prior and the layers",2,1,60.9912910785487,60.6531993718532
+"test-l2-bayes-loglik.R","2PL by adaptive quadrature: logLik at the mode agrees with direct integration",1,10,461.818090852453,461.846029381208
+"test-l2-bayes-loglik.R","2PL by adaptive quadrature: logLik at the mode agrees with direct integration",2,10,518.419641824897,518.4513383359
+"test-l2-bayes-loglik.R","2PL by adaptive quadrature: logLik at the mode agrees with direct integration",3,10,524.143291254144,524.176237765147
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",1,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",2,3,261.27201669247,262.300228775107
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",3,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",4,3,261.27201669247,262.300228775107
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",5,3,261.27201669247,262.300228775107
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",6,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",7,3,261.27201669247,262.300228775107
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",8,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",9,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",10,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",11,3,261.27201669247,262.300228775107
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",12,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",13,3,261.27201669247,262.300228775107
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",14,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",15,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",16,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",17,3,261.27201669247,262.300228775107
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",18,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",19,3,261.27201669247,262.300228775107
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",20,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",21,3,261.27201669247,262.300228775107
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",22,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",23,3,261.27201669247,262.300228775107
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",24,3,265.078085111525,266.168095934161
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",25,3,261.27201669247,262.300228775107
+"test-l2-bayes-loglik.R","random intercept model: logLik at the mode is the exact normal log-likelihood",26,3,265.078085111525,266.168095934161
+"test-l2-bayes-nobs.R","discrete parameters have no single likelihood",1,3,44.8001183880481,44.6244815332012
+"test-l2-bayes-nobs.R","discrete parameters have no single likelihood",2,3,44.8001183880481,44.6244815332012
+"test-l2-bayes-nobs.R","discrete parameters have no single likelihood",3,3,44.8001183880481,44.6244815332012
+"test-l2-bayes-nobs.R","discrete parameters have no single likelihood",4,3,44.8001183880481,44.6244815332012
+"test-l2-bayes-nobs.R","discrete parameters have no single likelihood",5,3,44.8001183880481,44.6244815332012
+"test-l2-bayes-nobs.R","discrete parameters have no single likelihood",6,3,44.8001183880481,44.6244815332012
+"test-l2-bayes-nobs.R","discrete parameters have no single likelihood",7,3,44.8001183880481,44.6244815332012
+"test-l2-bayes-nobs.R","discrete parameters have no single likelihood",8,3,44.8001183880481,44.6244815332012
+"test-l2-bayes-nobs.R","discrete parameters have no single likelihood",9,3,44.8001183880481,44.6244815332012
+"test-l2-bayes-nobs.R","discrete parameters have no single likelihood",10,3,44.8001183880481,44.6244815332012
+"test-l2-bayes-nobs.R","jaba_mhrm on a model with priors: logLik without the priors",1,3,178.39232387015,179.036660669174
+"test-l2-bayes-nobs.R","jaba_mhrm on a model with priors: logLik without the priors",2,3,174.368655451096,174.94520375012
+"test-l2-bayes-nobs.R","latent classes: map leaves the one-class saddle, and the counts follow logLik()",1,13,844.527396961089,844.48304689588
+"test-l2-bayes-nobs.R","latent classes: map leaves the one-class saddle, and the counts follow logLik()",2,13,831.776616671936,831.731616609436
+"test-l2-bayes-nobs.R","latent classes: map leaves the one-class saddle, and the counts follow logLik()",3,13,831.776616671936,831.731616609436
+"test-l2-bayes-nobs.R","latent classes: map leaves the one-class saddle, and the counts follow logLik()",4,13,844.527396961089,844.48304689588
+"test-l2-bayes-nobs.R","latent classes: map leaves the one-class saddle, and the counts follow logLik()",5,13,844.527396961089,844.48304689588
+"test-l2-bayes-nobs.R","latent classes: map leaves the one-class saddle, and the counts follow logLik()",6,13,844.527396961089,844.48304689588
+"test-l2-bayes-nobs.R","latent classes: map leaves the one-class saddle, and the counts follow logLik()",7,13,831.776616671936,831.731616609436
+"test-l2-bayes-nobs.R","latent classes: map leaves the one-class saddle, and the counts follow logLik()",8,13,844.527396961089,844.48304689588
+"test-l2-bayes-nobs.R","latent classes: map leaves the one-class saddle, and the counts follow logLik()",9,13,844.527396961089,844.48304689588
+"test-l2-bayes-nobs.R","latent classes: map leaves the one-class saddle, and the counts follow logLik()",10,13,831.776616671936,831.731616609436
+"test-l2-bayes-nobs.R","latent classes: map leaves the one-class saddle, and the counts follow logLik()",11,13,844.527396961089,844.48304689588
+"test-l2-bayes-nobs.R","nobs counts persons when shared effects connect all data, and only units with data",1,2,178.173651242017,178.176027995462
+"test-l2-bayes-nobs.R","nobs counts persons when shared effects connect all data, and only units with data",2,2,177.42497573949,177.392022115524
+"test-l2-bayes-nobs.R","nobs counts persons when shared effects connect all data, and only units with data",3,2,179.06970562534,179.057002001374
+"test-l2-bayes-nobs.R","nobs counts persons when shared effects connect all data, and only units with data",4,2,177.42497573949,177.392022115524
+"test-l2-bayes-nobs.R","nobs counts persons when shared effects connect all data, and only units with data",5,2,179.06970562534,179.057002001374
+"test-l2-bayes-nobs.R","nobs counts persons when shared effects connect all data, and only units with data",6,3,109.387265171488,109.877312873542
+"test-l2-bayes-nobs.R","nobs counts persons when shared effects connect all data, and only units with data",7,3,109.387265171488,109.877312873542
+"test-l2-bayes-nobs.R","nobs counts persons when shared effects connect all data, and only units with data",8,3,105.191996752434,105.609594794488
+"test-l2-bayes-nobs.R","nobs counts persons when shared effects connect all data, and only units with data",9,3,109.387265171488,109.877312873542
+"test-l2-bayes-nobs.R","nobs counts persons when shared effects connect all data, and only units with data",10,3,105.191996752434,105.609594794488
+"test-l2-bayes-nobs.R","nobs counts persons when shared effects connect all data, and only units with data",11,3,109.387265171488,109.877312873542
+"test-l2-bayes-nobs.R","nobs: ridge weights, a missing covariate and censoring",1,3,69.2878927440659,69.5723139615163
+"test-l2-bayes-nobs.R","nobs: ridge weights, a missing covariate and censoring",2,3,144.761739241978,144.800434501608
+"test-l2-bayes-nobs.R","nobs: ridge weights, a missing covariate and censoring",3,2,87.7539133225778,86.6264166011335
+"test-l2-bayes-nobs.R","outcomes on a large raw scale: map and bayes reach the mode",1,3,1578.24777332523,1578.56782854756
+"test-l2-bayes-nobs.R","outcomes on a large raw scale: map and bayes reach the mode",2,3,1578.24777332523,1578.56782854756
+"test-l2-bayes-nobs.R","outcomes on a large raw scale: map and bayes reach the mode",3,3,1578.24777332523,1578.56782854756
+"test-l2-bayes-nobs.R","outcomes on a large raw scale: map and bayes reach the mode",4,3,1533.02065387116,1533.33375102506
+"test-l2-bayes-nobs.R","outcomes on a large raw scale: map and bayes reach the mode",5,3,1578.24777332523,1578.56782854756
+"test-l2-bayes-nobs.R","outcomes on a large raw scale: map and bayes reach the mode",6,3,1533.02065387116,1533.33375102506
+"test-l2-bayes-nobs.R","outcomes on a large raw scale: map and bayes reach the mode",7,3,1578.24777332523,1578.56782854756
 "test-l2-bayes.R","bayes objective adds the priors of the fixed variables",1,1,60.9912910785487,60.6531993718532
 "test-l2-bayes.R","ELGM and MCMC rebuild a likelihood-only model with its priors",1,1,57.76976745235,57.4316752456545
 "test-l2-bayes.R","ELGM and MCMC rebuild a likelihood-only model with its priors",2,1,60.9912910785487,60.6531993718532
 "test-l2-bayes.R","ELGM and MCMC rebuild a likelihood-only model with its priors",3,1,60.9912910785487,60.6531993718532
-"test-l2-bayes.R","pd_par Jacobian matches the numerical Jacobian of theta -> vech(W)",1,3,84.0010165196829,83.8718406612175
+"test-l2-bayes.R","pd_par Jacobian matches the numerical Jacobian of theta -> vech(W)",1,3,84.001016519683,83.8718406612175
 "test-l2-bayes.R","pd_par Jacobian matches the numerical Jacobian of theta -> vech(W)",2,3,80.0645271646055,80.0050999661132
 "test-l2-converge.R","jaba_elgm() names the parameters of a flat direction (a distribution without arguments parses)",1,2,13.9475853320467,13.7927103320467
 "test-l2-converge.R","jaba_elgm() reports the distance to the mode in joint SEs",1,1,17.2575433987853,17.2845169670181
+"test-l2-default-bayes.R","|> variational() and method = 'variational' are the same as vi",1,3,146.148401416022,146.525950007102
+"test-l2-default-bayes.R","|> variational() and method = 'variational' are the same as vi",2,3,146.148401416022,146.525950007102
+"test-l2-default-bayes.R","|> variational() and method = 'variational' are the same as vi",3,3,146.148401416022,146.525950007102
+"test-l2-default-bayes.R","jaba_ml() and jaba_vi() drop priors that were added by default, and keep those that were asked for",1,3,148.983022654516,149.414591655596
+"test-l2-default-bayes.R","jaba_ml() and jaba_vi() drop priors that were added by default, and keep those that were asked for",2,3,146.148401416022,146.525950007102
+"test-l2-default-bayes.R","jaba_ml() and jaba_vi() drop priors that were added by default, and keep those that were asked for",3,3,146.148401416022,146.525950007102
+"test-l2-default-bayes.R","jaba_ml() and jaba_vi() drop priors that were added by default, and keep those that were asked for",4,3,146.148401416022,146.525950007102
+"test-l2-default-bayes.R","jaba_ml() and jaba_vi() drop priors that were added by default, and keep those that were asked for",5,3,146.148401416022,146.525950007102
+"test-l2-default-bayes.R","jaba_ml() and jaba_vi() drop priors that were added by default, and keep those that were asked for",6,3,148.983022654516,149.414591655596
+"test-l2-default-bayes.R","jaba_ml() and jaba_vi() drop priors that were added by default, and keep those that were asked for",7,3,148.983022654516,149.414591655596
+"test-l2-default-bayes.R","jaba() builds the posterior by default, and method = 'ml' and 'vi' leave the priors out",1,3,148.983022654516,149.414591655596
+"test-l2-default-bayes.R","jaba() builds the posterior by default, and method = 'ml' and 'vi' leave the priors out",2,3,148.983022654516,149.414591655596
+"test-l2-default-bayes.R","jaba() builds the posterior by default, and method = 'ml' and 'vi' leave the priors out",3,3,146.148401416022,146.525950007102
+"test-l2-default-bayes.R","jaba() builds the posterior by default, and method = 'ml' and 'vi' leave the priors out",4,3,146.148401416022,146.525950007102
+"test-l2-default-bayes.R","jaba() builds the posterior by default, and method = 'ml' and 'vi' leave the priors out",5,3,146.148401416022,146.525950007102
 "test-l2-densities.R","univariate densities match nimble's calculate()",1,1,17.9963086896282,18.1583540877149
 "test-l2-densities.R","univariate densities match nimble's calculate()",2,1,17.1878528515595,17.2768225383161
 "test-l2-densities.R","univariate densities match nimble's calculate()",3,1,22.2227865100576,22.0533480748295
@@ -130,12 +231,26 @@
 "test-l2-densities.R","univariate densities match nimble's calculate()",7,1,21.9562486163467,22.3910146262285
 "test-l2-densities.R","univariate densities match nimble's calculate()",8,1,28.6865084697045,28.5077283524422
 "test-l2-densities.R","univariate densities match nimble's calculate()",9,1,30.0893819886569,29.8816273109814
-"test-l2-densities.R","univariate densities match nimble's calculate()",10,1,20.7401101329787,20.463583031911
+"test-l2-densities.R","univariate densities match nimble's calculate()",10,1,22.1672264886189,22.1353931779965
 "test-l2-densities.R","univariate densities match nimble's calculate()",11,1,19.1736393513571,19.3127087650856
 "test-l2-densities.R","univariate densities match nimble's calculate()",12,1,20.6739455880851,20.5790526226774
-"test-l2-densities.R","univariate densities match nimble's calculate()",13,1,12.2480975817677,12.2629697120035
+"test-l2-densities.R","univariate densities match nimble's calculate()",13,1,13.8087453300323,13.8079952881877
 "test-l2-derivative.R","AD gradient matches numerical gradient (2PL, SR layer)",1,10,3162.44587143323,3166.38693419297
 "test-l2-derivative.R","AD gradient matches numerical gradient (LCA, marginalized index)",1,14,789.264357142341,789.534967380445
+"test-l2-fixed-bounds.R","a value fixed on or inside the range of the prior is kept",1,5,110.989393862485,110.935360481687
+"test-l2-fixed-bounds.R","a value fixed on or inside the range of the prior is kept",2,5,118.98821946928,118.944509204167
+"test-l2-fixed-bounds.R","a value fixed on or inside the range of the prior is kept",3,5,114.816862399175,114.773214634061
+"test-l2-fixed-bounds.R","a value fixed on or inside the range of the prior is kept",4,5,115.126801840985,115.071100730158
+"test-l2-fixed-bounds.R","a value fixed on or inside the range of the prior is kept",5,5,112.319091104039,112.258045671335
+"test-l2-fixed-bounds.R","a value fixed on or inside the range of the prior is kept",6,5,120.403972926868,120.35180987212
+"test-l2-fixed-bounds.R","a value fixed on or inside the range of the prior is kept",7,5,116.228865856762,116.176765302014
+"test-l2-fixed-bounds.R","a value fixed on or inside the range of the prior is kept",8,5,116.459594491391,116.396817623412
+"test-l2-fixed-bounds.R","a value fixed on or inside the range of the prior is kept",9,5,113.491544147633,113.425812885613
+"test-l2-fixed-bounds.R","a value fixed on or inside the range of the prior is kept",10,5,121.625112649605,121.567335024837
+"test-l2-fixed-bounds.R","a value fixed on or inside the range of the prior is kept",11,5,117.460005579499,117.402290454731
+"test-l2-fixed-bounds.R","a value fixed on or inside the range of the prior is kept",12,5,117.621298457373,117.553793407911
+"test-l2-fixed-bounds.R","a value fixed outside the range of the prior stops with the element, the value and the range",1,11,119.689654780706,119.692816206977
+"test-l2-fixed-bounds.R","the engine checks fixed values too",1,5,112.319091104039,112.258045671335
 "test-l2-log-edge.R","log_edge() still finds an SD whose MLE is 0 after the curvature prescreen",1,3,137.510247177453,137.474937417702
 "test-l2-mcse.R","jaba_mcmc() reports MCSE, tau and the log-posterior check",1,1,17.2575433987853,17.2845169670181
 "test-l2-mcse.R","tmbstan chains start apart (chain 1 at the mode)",1,2,18.17648193199,18.175343720362
@@ -144,7 +259,102 @@
 "test-l2-shash-ald.R","dshash matches gamlss.dist SHASHo (density, regression ML, censoring CDF)",2,5,1610.43311871381,1588.13165423237
 "test-l2-simplex.R","a ddirch probability vector in fixed is estimated on the simplex",1,2,219.722457733622,220.148010813889
 "test-l2-simplex.R","a ddirch probability vector in fixed is estimated on the simplex",2,2,221.490272078677,221.925925047557
-"test-l3-anvl.R","control$backend is checked without anvl",1,1,26.6650715313254,26.6279667560941
+"test-l2-truncation.R","`lower` and `upper` of jaba() can narrow the range of a prior, not widen it",1,6,98.9311440154884,100.433301392287
+"test-l2-truncation.R","`lower` and `upper` of jaba() can narrow the range of a prior, not widen it",2,6,98.9311440154884,100.433301392287
+"test-l2-truncation.R","a bound computed from the data, and starting values outside the range, work",1,6,99.4591027700641,101.044515788705
+"test-l2-truncation.R","a bound computed from the data, and starting values outside the range, work",2,6,99.4591027700641,101.044515788705
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",1,6,119.413137607729,119.416463352229
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",2,6,129.545006857372,129.403039988899
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",3,6,135.0586380566,134.916971188127
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",4,6,117.364565534156,117.36613217889
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",5,6,121.706752111253,121.774084205379
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",6,6,127.220383310482,127.288015404607
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",7,6,117.281145353074,117.283212536322
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",8,6,124.876193491666,124.838566204148
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",9,6,130.389824690894,130.352497403376
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",10,6,119.982125800103,119.986746141202
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",11,6,128.429178055118,128.226416500217
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",12,6,133.942809254347,133.740347699445
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",13,6,122.385474381491,122.392680158258
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",14,6,141.678231121139,141.31749312698
+"test-l2-truncation.R","a latent variable with a range stops, and the advised formula gives the right likelihood",15,6,147.191862320368,146.831424326208
+"test-l2-truncation.R","an outcome truncated at a vector of the data has the likelihood of the truncated density",1,7,188.794060847367,188.856083295695
+"test-l2-truncation.R","an outcome truncated at a vector of the data has the likelihood of the truncated density",2,7,248.050513844794,248.099329046153
+"test-l2-truncation.R","an outcome truncated at a vector of the data has the likelihood of the truncated density",3,7,258.598619480026,258.672134661385
+"test-l2-truncation.R","bounded parameters with an estimated scale use the right constant",1,7,60.3373375772497,60.5385545036098
+"test-l2-truncation.R","censored rows of a truncated outcome divide by the truncation mass too",1,1,4.93746238829146,4.92805629273
+"test-l2-truncation.R","draws and the ELGM summary respect the bounds and have the moments of the bounded posterior",1,1,4.21593698818519,4.25209261318519
+"test-l2-truncation.R","draws and the ELGM summary respect the bounds and have the moments of the bounded posterior",2,1,4.21593698818519,4.25209261318519
+"test-l2-truncation.R","ordered() is enforced: a fit in the right order is unchanged, one that needs another order stops",1,6,94.9208395008702,94.9236224225103
+"test-l2-truncation.R","ordered() is enforced: a fit in the right order is unchanged, one that needs another order stops",2,6,94.9208395008435,94.9236223302201
+"test-l2-truncation.R","ordered() is enforced: a fit in the right order is unchanged, one that needs another order stops",3,6,90.1161979391495,89.9933197882346
+"test-l2-truncation.R","ordered() is enforced: a fit in the right order is unchanged, one that needs another order stops",4,6,100.138712221737,100.022944070822
+"test-l2-truncation.R","ordered() is enforced: a fit in the right order is unchanged, one that needs another order stops",5,6,110.158987007947,110.159784082149
+"test-l2-truncation.R","ordered() is enforced: a fit in the right order is unchanged, one that needs another order stops",6,6,119.831501290535,119.832373364737
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",1,6,61.7830018975202,61.6491208045194
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",2,6,66.011470131502,65.8772890385013
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",3,6,61.7830018975202,61.6491208045194
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",4,6,57.4527130118391,57.5877084317696
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",5,6,62.7473870496354,62.8430388758159
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",6,6,57.4527130118391,57.5877084317696
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",7,6,98.9311440154884,100.433301392287
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",8,6,93.9301171113978,95.228946488196
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",9,6,98.9311440154884,100.433301392287
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",10,6,69.9222498170355,69.7884437193473
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",11,6,66.011470131502,65.8772890385013
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",12,6,69.9222498170355,69.7884437193473
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",13,6,61.2126936661887,61.3769723121481
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",14,6,64.6004690275192,64.7647476734786
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",15,6,61.2126936661887,61.3769723121481
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",16,6,78.6734197667002,79.0215978917207
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",17,6,76.3533608314276,76.7009267115502
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",18,6,78.6734197667002,79.0215978917207
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",19,6,69.3660720440074,69.4913705549308
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",20,6,64.2398482714872,64.2448150002401
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",21,6,69.3660720440074,69.4913705549308
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",22,6,62.4865847498051,62.4715099773453
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",23,6,62.7473870496354,62.7360930270223
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",24,6,62.4865847498051,62.4715099773453
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",25,6,79.3533608314276,79.7012277140552
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",26,6,76.3533608314276,76.7009267115502
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",27,6,79.3533608314276,79.7012277140552
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",28,6,63.1821442726356,63.1902328091037
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",29,6,64.3882264114723,64.3961876478436
+"test-l2-truncation.R","the posterior mode stays inside the bounds of the prior, for every distribution that takes them",30,6,63.1821442726356,63.1902328091037
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",1,2,-0.210657598869066,-0.207079971442491
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",2,2,-2.4387220546328,-2.43819519964803
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",3,2,4.24658331576091,4.37350894693649
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",4,2,1.00641998788371,1.05469986772581
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",5,2,0.265936249503951,0.18510559970741
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",6,2,-1.96821412625733,-2.0221579429483
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",7,2,9.5214586308892,9.43735525239751
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",8,2,-1.7428181870117,-1.7803533596078
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",9,2,-0.426630450684425,-0.441334391316821
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",10,2,-2.55162311251625,-2.55507149907107
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",11,2,1.4,1.39906484487439
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",12,2,-0.789632451542249,-0.834958249195431
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",13,2,-0.309377018590438,-0.33912613712897
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",14,2,-2.505007321495,-2.51076597304234
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",15,2,-1.0241543777501,-1.05291247038947
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",16,2,-1.24729792906431,-1.27752284405607
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",17,2,-0.426630450684425,-0.423803757724197
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",18,2,-2.55162311251625,-2.55023490607373
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",19,2,1.4,1.2585337270382
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",20,2,-0.789632451542249,-0.76563456097349
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",21,2,-0.270742495714851,-0.269003859120969
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",22,2,-2.47778839762071,-2.47751623324884
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",23,2,5.50220038923247,5.6171335947208
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",24,2,3.30310271742672,3.36994823737269
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",25,2,-0.426630450684425,-0.447145727516419
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",26,2,-2.55162311251625,-2.55669115378445
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",27,2,1.4,1.45782793743033
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",28,2,-0.789632451542249,-0.861055512590654
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",29,2,-0.185289325789741,-0.18137024674581
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",30,2,-2.42689529900079,-2.42640276798331
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",31,2,4.49773154715388,4.62702957957862
+"test-l2-truncation.R","the truncation constant is right when the parameters of the distribution are estimated",32,2,1.43092679684363,1.48660019532088
+"test-l3-anvl.R","control$backend is checked without anvl",1,1,29.8865951575241,29.8494908822928
+"test-l3-anvl.R","control$backend is checked without anvl",2,1,26.6650715313254,26.6279667560941
 "test-l3-bayes-simple.R","ELGM quantiles: skewness-corrected grid moments agree with aghq marginals and cost no extra evaluations",1,3,291.854248180276,281.611408834597
 "test-l3-bayes-simple.R","ELGM quantiles: skewness-corrected grid moments agree with aghq marginals and cost no extra evaluations",2,3,291.854248180276,281.611408834597
 "test-l3-bayes-simple.R","ELGM quantiles: skewness-corrected grid moments agree with aghq marginals and cost no extra evaluations",3,3,291.854248180276,281.611408834597
@@ -166,7 +376,7 @@
 "test-l3-extensions.R","SIR draws from jaba_elgm reproduce a skewed conjugate posterior",1,1,6.69314718055995,6.69344818306496
 "test-l3-grid-fixes.R","two SR layers integrate together whatever their order",1,3,85.8809034298948,86.018196596521
 "test-l3-grid-fixes.R","two SR layers integrate together whatever their order",2,3,85.8809034298948,86.018196596521
-"test-l3-heywood.R","diverging adaptive rounds fall back to the fixed grid and name the running parameters",1,8,393.674696113004,394.253408675242
+"test-l3-heywood.R","diverging adaptive rounds fall back to the fixed grid and name the running parameters",1,8,397.188002189528,397.785017814663
 "test-l3-integration.R","a mixture with an sr effect inside marginalize equals the analytic dmnorm form",1,7,306.289106836852,304.325484290781
 "test-l3-integration.R","a mixture with an sr effect inside marginalize equals the analytic dmnorm form",2,7,306.289106836852,304.325484290781
 "test-l3-integration.R","joint marginalization of K dbern attributes equals the 2^K-profile dcat form",1,12,282.564403355256,282.224872317704
@@ -175,8 +385,13 @@
 "test-l3-integration.R","Laplace for theta is worse than SR (regression record, not a pass condition on size)",2,10,3174.30745187202,3178.47265503702
 "test-l3-integration.R","marginalize equals brute-force summation over classes",1,14,789.264357142341,789.534967380445
 "test-l3-integration.R","SR equals direct midpoint-grid summation",1,10,3162.44587143323,3166.38693419297
+"test-l3-laplace-check.R","laplace() on a normal outcome is exact and gives no warning",1,3,104.695023409959,105.173182818709
+"test-l3-laplace-check.R","laplace() with little data per person warns with the size of the error",1,6,125.390166725601,125.39108628165
+"test-l3-laplace-check.R","laplace() with little data per person warns with the size of the error",2,6,119.876535526373,119.877155082424
+"test-l3-laplace-check.R","laplace() with little data per person warns with the size of the error",3,6,125.390166725601,125.391086281652
+"test-l3-laplace-check.R","laplace() with little data per person warns with the size of the error",4,6,119.876535526373,119.877155082422
+"test-l3-laplace-check.R","laplace() with little data per person warns with the size of the error",5,6,125.390166725601,125.39108628165
 "test-l3-latent-moments.R","2PL latent moments approach 0 and 1 as the points increase",1,12,1152.71202302995,1151.16983762807
-"test-l3-latent-moments.R","2PL latent moments approach 0 and 1 as the points increase",2,12,1152.71202302995,1151.16983762807
 "test-l3-latent.R","ELGM checks: gradient, scaled Hessian condition, log p(y) by importance sampling",1,2,39.3481933216941,39.3621540497674
 "test-l3-latent.R","ELGM checks: gradient, scaled Hessian condition, log p(y) by importance sampling",2,2,39.3481933216941,39.3621540497674
 "test-l3-latent.R","ELGM finds the mode on the unconstrained scale when the original-scale mode is at the boundary",1,2,39.3481933216941,39.3621540497674
@@ -206,18 +421,19 @@
 "test-l3-mcmc.R","Gibbs over a change point matches the closed-form posterior",13,3,31.5862826159537,31.33584950371
 "test-l3-mcmc.R","MH matches the closed-form Poisson-gamma posterior",1,1,17.2575433987853,17.2845169670181
 "test-l3-nested-moments.R","jaba_latent() uses nested quadrature for an ELGM fit of a three-layer model",1,8,219.414095257406,219.609155468173
-"test-l3-nested-moments.R","nested jaba_casewise() gives the EAP, posterior SD and Kass-Steffey term of the product grid",1,8,181.124420629828,181.130399907706
-"test-l3-quadrature-rules.R","options(jaba.inner_rule = ""stroud7"") beats the product rule with 3 points per dimension in 4 dimensions",1,16,387.199111230041,387.203224304636
+"test-l3-nested-moments.R","nested jaba_casewise() gives the EAP, posterior SD and Kass-Steffey term of the product grid",1,8,181.124420629064,181.130399524296
+"test-l3-quadrature-rules.R","options(jaba.rtmb.inner_rule = ""stroud7"") beats the product rule with 3 points per dimension in 4 dimensions",1,16,387.19911123004,387.203224304635
 "test-l3-quadrature-rules.R","summary() does not build the AD Hessian of a grid sum over 3-dimensional units",1,12,79.5858972643742,79.5430189588805
 "test-l3-quadrature-rules.R","summary() does not build the AD Hessian of a grid sum over 3-dimensional units",2,12,67.7267021997029,67.7283509303827
-"test-l3-recentre.R","ELGM and MH on HPV match the brute-force posterior",1,2,157.886134969018,157.898601058776
+"test-l3-recentre.R","ELGM and MH on HPV match the brute-force posterior",1,2,157.886134969015,157.898601058773
 "test-l3-recentre.R","one Newton step from the extrapolated mode matches the exact inner solve; grid points in parallel",1,2,3344.98284453101,3394.14444826697
 "test-l3-recentre.R","Seeds: the re-centred objective equals integrate() over each plate",1,5,81.8771628028678,82.0520319000311
 "test-l3-recentre.R","the Bayesian outer layer re-centres the inner quadrature at each value (HPV)",1,2,3344.98284453101,3394.14444826697
 "test-l3-simulate.R","checkConsistency() works on a jaba model",1,7,1385.33353443396,1381.46406801401
 "test-l3-simulate.R","jaba's own densities simulate: ordinal, SHASH, asymmetric Laplace, probit",1,2,3115.34730897921,3115.54991907573
 "test-l3-simulate.R","latent classes that are summed out are drawn by the IR engine (LCA)",1,9,1545.99858842477,1545.01893481292
-"test-l3-simulate.R","models simulate() cannot draw from give a clear error",1,1,13.0191738772073,12.8745176973707
+"test-l3-simulate.R","models simulate() cannot draw from give a clear error",1,1,16.2406975034061,16.0960418235694
+"test-l3-simulate.R","models simulate() cannot draw from give a clear error",2,1,13.0191738772073,12.8745176973707
 "test-l3-simulate.R","RTMB returning the data unchanged is caught, not passed off as a draw",1,1,78.7777263211498,78.3860272389533
 "test-l3-simulate.R","RTMB returning the data unchanged is caught, not passed off as a draw",2,1,1.35439418907334,1.35928776141247
 "test-l3-simulate.R","simulate() draws at the fit's parameters even after the same obj was fitted elsewhere",1,2,152.589095422141,151.460031590502
@@ -231,13 +447,45 @@
 "test-l3-sr-spacing.R","a step of 0.5 warns for 40 items, not for 20",1,40,2571.22835933746,2571.25140078466
 "test-l3-sr-spacing.R","a step of 0.5 warns for 40 items, not for 20",2,80,4912.04464458692,4911.48486500908
 "test-l3-stan.R","jaba_stan() with laplace = TRUE and no inner layer falls back to FALSE",1,1,17.2575433987853,17.2845169670181
+"test-l3-steep-curves.R","a steep curve with a free height is right under ML with many persons, also with 60 points",1,9,1403.6015992789,1403.73771139478
+"test-l3-steep-curves.R","a steep curve with a free height is right under ML with many persons, also with 60 points",2,9,1403.55936199507,1403.62622143071
+"test-l3-steep-curves.R","an ML slope that runs to infinity has the right log-likelihood and is named",1,24,2036.79262587638,2036.87412587022
+"test-l3-steep-curves.R","casewise results and SEs on a very fine grid equal those of a coarser one",1,6,121.154433919426,121.167547915797
+"test-l3-steep-curves.R","ordinary models keep the quadrature points and give no message",1,16,1016.72122864157,1016.73894021748
+"test-l3-steep-curves.R","steep curves of theta give the integral of a fine grid",1,6,121.176889151179,121.240464687077
+"test-l3-steep-curves.R","steep curves of theta give the integral of a fine grid",2,6,123.111674696322,122.923788994087
+"test-l3-steep-curves.R","steep curves of theta give the integral of a fine grid",3,6,132.784188978909,132.596378276675
+"test-l3-steep-curves.R","steep curves of theta give the integral of a fine grid",4,6,120.782041014983,120.784515740003
+"test-l3-steep-curves.R","steep curves of theta give the integral of a fine grid",5,6,124.76649250079,124.768742491415
+"test-l3-steep-curves.R","steep curves of theta give the integral of a fine grid",6,6,134.439006783378,134.441331774003
+"test-l3-steep-curves.R","two steep dimensions warn with the size of the error",1,8,279.208825994064,279.135922085837
+"test-l3-two-peaks.R","a Laplace fit says that theta has two peaks; a model with one peak gives no message",1,6,139.432537703004,139.590949193945
+"test-l3-two-peaks.R","a Laplace fit says that theta has two peaks; a model with one peak gives no message",2,6,116.461712712588,116.463589099787
+"test-l3-two-peaks.R","models with a two-peaked posterior of theta give the right log-likelihood",1,7,120.5115955766,120.543175736376
+"test-l3-two-peaks.R","models with a two-peaked posterior of theta give the right log-likelihood",2,7,-Inf,-Inf
+"test-l3-two-peaks.R","models with a two-peaked posterior of theta give the right log-likelihood",3,7,-Inf,-Inf
+"test-l3-two-peaks.R","models with a two-peaked posterior of theta give the right log-likelihood",4,7,134.518128522643,134.316181025944
+"test-l3-two-peaks.R","models with a two-peaked posterior of theta give the right log-likelihood",5,7,-Inf,132.343379689495
+"test-l3-two-peaks.R","models with a two-peaked posterior of theta give the right log-likelihood",6,7,-Inf,138.776299421928
+"test-l3-two-peaks.R","models with a two-peaked posterior of theta give the right log-likelihood",7,6,120.400364791323,120.405518158051
+"test-l3-two-peaks.R","models with a two-peaked posterior of theta give the right log-likelihood",8,6,129.804297486419,129.707306402521
+"test-l3-two-peaks.R","models with a two-peaked posterior of theta give the right log-likelihood",9,6,135.317928685647,135.221237601749
+"test-l3-two-peaks.R","posterior means of theta come from the whole distribution, not one peak",1,7,120.5115955766,120.543175736376
+"test-l3-two-peaks.R","posterior means of theta come from the whole distribution, not one peak",2,7,-Inf,-Inf
+"test-l3-two-peaks.R","posterior means of theta come from the whole distribution, not one peak",3,7,-Inf,-Inf
+"test-l3-two-peaks.R","posterior means of theta come from the whole distribution, not one peak",4,7,-Inf,-Inf
+"test-l3-two-peaks.R","posterior means of theta come from the whole distribution, not one peak",5,7,-Inf,-Inf
+"test-l3-two-peaks.R","posterior means of theta come from the whole distribution, not one peak",6,7,-Inf,-Inf
+"test-l3-two-peaks.R","the priors are separated from the likelihood when the Laplace approximation has no value",1,7,120.5115955766,120.543175736376
+"test-l3-two-peaks.R","the priors are separated from the likelihood when the Laplace approximation has no value",2,7,-Inf,-Inf
+"test-l3-two-peaks.R","the priors are separated from the likelihood when the Laplace approximation has no value",3,7,-Inf,-Inf
 "test-l3-wald-check.R","a skewed binomial likelihood on the logit scale is flagged (Wald too narrow)",1,1,10.8672113376449,10.9574613366033
 "test-l3-wald-check.R","an exactly quadratic -logLik gives ratio 1 and no flag",1,2,21.428631199228,21.117181199228
 "test-l4-casewise.R","2PL (sr): case-wise scores and EAP equal mirt",1,10,1014.56203780609,1014.70602009231
 "test-l4-casewise.R","IPCR finds a group difference in one item's intercept",1,10,2680.81821559634,2680.22732086297
 "test-l4-casewise.R","jaba_casewise() adds the Kass-Steffey term for the uncertainty of the estimates",1,3,290.857677031155,289.863742566424
 "test-l4-casewise.R","jaba_casewise() adds the Kass-Steffey term for the uncertainty of the estimates",2,3,297.811163187511,296.819471373181
-"test-l4-casewise.R","jaba_casewise() uses the points of an adaptive fit by default, so the scores sum to zero",1,5,374.975682079314,374.985415346687
+"test-l4-casewise.R","jaba_casewise() uses the points of an adaptive fit by default, so the scores sum to zero",1,5,374.97568207932,374.985415295561
 "test-l4-casewise.R","latent classes (marginalize): per-person log-likelihoods and scores equal the closed form",1,9,1038.21350827805,1037.90937091923
 "test-l4-casewise.R","nested latent variables: the units are the upper level",1,4,171.840953252816,172.65941191683
 "test-l4-casewise.R","random intercept (random): per-cluster log-likelihoods and scores equal the closed form",1,3,218.173742801898,217.440049623024
@@ -245,134 +493,148 @@
 "test-l4-casewise.R","sr_adaptive: adaptive Gauss-Hermite equals the fine fixed grid",2,5,993.838010513841,992.037160446882
 "test-l4-casewise.R","sr_adaptive: adaptive Gauss-Hermite equals the fine fixed grid",3,5,993.813279939783,992.056043032195
 "test-l4-casewise.R","sr_adaptive: adaptive Gauss-Hermite equals the fine fixed grid",4,5,993.813279939783,992.056043032195
-"test-l4-censored.R","dinterval censoring (left, interval, right) matches survreg",1,3,454.197521491557,448.259508369122
+"test-l4-censored.R","dinterval censoring (left, interval, right) matches survreg",1,3,454.197521491558,448.259508369122
 "test-l4-cox.R","Cox regression as a counting-process Poisson model equals coxph (Breslow ties)",1,32,238.875183130015,239.126897581341
-"test-l4-cut.R","cut() in BUGS code gives the same fit as the embedded syntax",1,7,2118.90963857486,2118.9699886082
-"test-l4-cut.R","cut() in BUGS code gives the same fit as the embedded syntax",2,4,2086.81032416005,2086.88754653964
+"test-l4-cut.R","cut() in BUGS code gives the same fit as the embedded syntax",1,7,2118.90963857476,2118.96998860756
+"test-l4-cut.R","cut() in BUGS code gives the same fit as the embedded syntax",2,4,2086.81032416078,2086.88754628728
 "test-l4-cut.R","cut() in BUGS code gives the same fit as the embedded syntax",3,10,2428.81313039841,2430.68692493786
-"test-l4-cut.R","cut() in BUGS code gives the same fit as the embedded syntax",4,4,2086.81032416005,2086.88754653964
+"test-l4-cut.R","cut() in BUGS code gives the same fit as the embedded syntax",4,4,2086.81032416078,2086.88754628728
 "test-l4-cut.R","cut() matches lavaan::sam() (global SAM, two measurement blocks) on HolzingerSwineford1939",1,18,5743.06563404637,5668.69327338364
-"test-l4-cut.R","cut() matches lavaan::sam() (global SAM, two measurement blocks) on HolzingerSwineford1939",2,3,2557.91823823249,2560.34949621361
-"test-l4-cut.R","cut() matches lavaan::sam() (global SAM, two measurement blocks) on HolzingerSwineford1939",3,21,5108.43260533752,5054.16157113356
-"test-l4-cut.R","cut() matches lavaan::sam() (global SAM, two measurement blocks) on HolzingerSwineford1939",4,3,2557.91823823249,2560.34949621361
-"test-l4-cut.R","cut() on a correctly specified multilevel Rasch gives the full-model estimates and SEs",1,7,2118.90963857486,2118.9699886082
-"test-l4-cut.R","cut() on a correctly specified multilevel Rasch gives the full-model estimates and SEs",2,4,2086.81032416005,2086.88754653964
+"test-l4-cut.R","cut() matches lavaan::sam() (global SAM, two measurement blocks) on HolzingerSwineford1939",2,3,2557.9182393388,2560.34949767323
+"test-l4-cut.R","cut() matches lavaan::sam() (global SAM, two measurement blocks) on HolzingerSwineford1939",3,21,5108.43260533753,5054.16157113356
+"test-l4-cut.R","cut() matches lavaan::sam() (global SAM, two measurement blocks) on HolzingerSwineford1939",4,3,2557.9182393388,2560.34949767323
+"test-l4-cut.R","cut() on a correctly specified multilevel Rasch gives the full-model estimates and SEs",1,7,2118.90963857476,2118.96998860756
+"test-l4-cut.R","cut() on a correctly specified multilevel Rasch gives the full-model estimates and SEs",2,4,2086.81032416078,2086.88754628728
 "test-l4-cut.R","cut() on a correctly specified multilevel Rasch gives the full-model estimates and SEs",3,10,2428.81313039841,2430.68692493786
-"test-l4-cut.R","cut() on a correctly specified multilevel Rasch gives the full-model estimates and SEs",4,4,2086.81032416005,2086.88754653964
+"test-l4-cut.R","cut() on a correctly specified multilevel Rasch gives the full-model estimates and SEs",4,4,2086.81032416078,2086.88754628728
 "test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",1,5,384.700613006645,384.553922331418
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",2,2,330.60970473228,330.43860292279
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",3,2,325.082256789493,325.035219920024
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",4,2,323.78694891562,323.794614840292
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",5,2,324.706144035096,324.75243583614
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",6,2,325.709309939567,325.663791990702
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",7,2,323.820054489881,323.845129535896
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",8,2,324.288000138274,324.296051372261
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",9,2,325.416411734263,325.552405613185
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",10,2,324.894511875139,324.824910142551
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",11,2,324.530198692652,324.531778388027
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",12,2,325.508032208858,325.478924358198
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",13,2,324.245014075429,324.311082937401
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",14,2,327.54035724706,327.415080688117
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",15,2,327.023150204342,327.252484295682
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",16,2,325.832946813504,325.773993261354
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",17,2,326.017582354147,326.102899452956
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",18,2,329.338429481755,329.339407494841
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",19,2,325.129602489796,325.061305454027
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",20,2,323.473952760864,323.482202823884
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",21,2,324.084165013583,324.074259203654
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",22,2,324.184111115999,324.247291710422
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",23,2,324.841685736777,324.842554881381
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",24,2,323.905986546692,323.973798644236
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",25,2,324.685969417395,324.660965213611
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",26,2,325.358893878559,325.427337882856
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",27,2,325.978664866142,325.892347998511
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",28,2,326.014910267386,325.945293840229
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",29,2,325.375043272862,325.49311810571
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",30,2,328.504250146545,328.504902221865
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",31,2,324.58156430578,324.610824320379
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",32,2,326.275883506168,326.174106802288
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",33,2,326.829673224592,327.029999979956
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",34,2,326.460065767223,326.349638244474
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",35,2,326.89177843576,327.011502745631
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",36,2,325.136264957434,325.209752335163
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",37,2,324.196441803718,324.255729217677
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",38,2,327.103010987728,327.019102271009
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",39,2,323.905923785216,323.910348330497
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",40,2,324.043147314187,324.092681566002
-"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",41,2,324.78675304937,324.735589483121
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",2,2,330.609704695256,330.438602877055
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",3,2,325.082256552158,325.035219699308
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",4,2,323.786948877434,323.794614789083
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",5,2,324.706144013683,324.752435811622
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",6,2,325.709309757514,325.663791827691
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",7,2,323.820054384672,323.845129410992
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",8,2,324.288000130446,324.296051368841
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",9,2,325.416411238462,325.552405102269
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",10,2,324.894511539289,324.824909814531
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",11,2,324.530198689548,324.531778376191
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",12,2,325.508032107572,325.478924278263
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",13,2,324.245013912203,324.311082759401
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",14,2,327.540356776864,327.415080224742
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",15,2,327.023149419971,327.252483481801
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",16,2,325.83294650913,325.773992971562
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",17,2,326.017581997882,326.102899069019
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",18,2,329.338429439071,329.339407463169
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",19,2,325.129602340881,325.061305308651
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",20,2,323.473952789261,323.482202861107
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",21,2,324.084164997821,324.074259185897
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",22,2,324.184110961452,324.247291541545
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",23,2,324.84168573345,324.842554887693
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",24,2,323.905986356341,323.973798437757
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",25,2,324.685969269739,324.660965078897
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",26,2,325.358893609151,325.427337591619
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",27,2,325.978664164402,325.892347314388
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",28,2,326.014910241882,325.945293835162
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",29,2,325.375042871382,325.493117672653
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",30,2,328.504250213542,328.504902297489
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",31,2,324.581564175675,324.610824165298
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",32,2,326.275882870467,326.174106194562
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",33,2,326.829671955688,327.029998656585
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",34,2,326.460064860624,326.349637362389
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",35,2,326.89177797533,327.011502255823
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",36,2,325.136264797597,325.209752158483
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",37,2,324.196441746261,324.255729164015
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",38,2,327.103010175011,327.019101469453
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",39,2,323.905923788613,323.910348327636
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",40,2,324.043147237727,324.092681480184
+"test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",41,2,324.786752869748,324.735589312077
 "test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",42,5,387.196345280199,386.918265731112
 "test-l4-cut.R","cut() with method = ""bayes"" gives the exact cut posterior of a normal model",43,NA,NA,NA
 "test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",1,18,5743.06563404637,5668.69327338364
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",2,3,2557.91823823249,2560.34949621361
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",3,21,5108.43260533752,5054.16157113356
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",4,3,2557.91823823249,2560.34949621361
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",2,3,2557.9182393388,2560.34949767323
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",3,21,5108.43260533753,5054.16157113356
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",4,3,2557.9182393388,2560.34949767323
 "test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",5,18,5743.06563404637,5668.69327338364
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",6,3,2557.91823823249,2560.34949621361
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",7,21,5108.43260533752,5054.16157113356
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",8,3,2557.91823823249,2560.34949621361
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",6,3,2557.9182393388,2560.34949767323
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",7,21,5108.43260533753,5054.16157113356
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",8,3,2557.9182393388,2560.34949767323
 "test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",9,18,5743.06563404637,5668.69327338364
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",10,3,2557.91823823249,2560.34949621361
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",11,21,5108.43260533752,5054.16157113356
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",12,3,2557.91823823249,2560.34949621361
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",13,18,2538.04215513539,2539.91993046253
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",14,3,2543.35215822789,2543.39135386111
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",15,18,2538.04215513539,2539.91993046253
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",16,3,2529.43976683516,2530.03344686163
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",17,18,2538.04215513539,2539.91993046253
-"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",18,3,2530.05670268418,2530.52922478755
-"test-l4-cut.R","nested quadrature gives the per-school log-likelihoods of a three-layer model",1,9,2086.81029065338,2086.87818226563
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",10,3,2557.9182393388,2560.34949767323
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",11,21,5108.43260533753,5054.16157113356
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",12,3,2557.9182393388,2560.34949767323
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",13,18,2538.04215513539,2539.91993158326
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",14,3,2543.35122558585,2543.39042338342
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",15,18,2538.04215513539,2539.91993158326
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",16,3,2529.43974724651,2530.03342755361
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",17,18,2538.04215513539,2539.91993158326
+"test-l4-cut.R","cut(se = ""sandwich"") matches the bootstrap of the two-step estimator (HolzingerSwineford1939)",18,3,2530.05683808307,2530.52935987134
+"test-l4-cut.R","nested quadrature gives the per-school log-likelihoods of a three-layer model",1,9,2086.81029065335,2086.87818224196
 "test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",1,5,371.088727149205,370.921834473979
-"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",2,2,322.660724911936,322.460123538737
+"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",2,2,322.660724911771,322.460123045714
 "test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",3,6,371.088727149205,370.73916572424
-"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",4,2,322.660724911936,322.460123538737
-"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",5,2,322.660724911936,322.460123538737
-"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",6,2,322.660725120197,322.460133746997
-"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",7,2,322.660725103676,322.460113730476
-"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",8,2,322.660725114998,322.460133741799
-"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",9,2,322.660725108874,322.460113735674
-"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",10,2,322.660725113794,322.460133740594
-"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",11,2,322.660725110078,322.460113736879
-"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",12,2,322.660725111756,322.460133738557
-"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",13,2,322.660725112116,322.460113738917
+"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",4,2,322.660724911771,322.460123045714
+"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",5,2,322.660724911771,322.460123045714
+"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",6,2,322.660725112294,322.460133246237
+"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",7,2,322.660725111248,322.460113245191
+"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",8,2,322.660725113845,322.460133247788
+"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",9,2,322.660725109697,322.460113243641
+"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",10,2,322.660725114204,322.460133248147
+"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",11,2,322.660725109338,322.460113243282
+"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",12,2,322.660725114813,322.460133248757
+"test-l4-cut.R","V3: the Laplace cut (delta method through refits of stage 2) equals the corrected covariance",13,2,322.660725108728,322.460113242671
 "test-l4-dsl-counts-survival.R","beta_proportion matches glmmTMB beta_family",1,3,129.984547224745,127.207291548719
-"test-l4-dsl-counts-survival.R","latent class regression with categorical(logit =) and enumerate() matches poLCA",1,14,3074.63687230406,3072.23227640525
+"test-l4-dsl-counts-survival.R","latent class regression with categorical(logit =) and enumerate() matches poLCA",1,14,3074.63687230406,3071.42331237979
 "test-l4-dsl-counts-survival.R","negative_binomial matches glm.nb and glmmTMB nbinom2",1,3,803.357582268974,799.970249495169
-"test-l4-dsl-counts-survival.R","negative_binomial matches glm.nb and glmmTMB nbinom2",2,4,842.443330992303,840.853291111595
+"test-l4-dsl-counts-survival.R","negative_binomial matches glm.nb and glmmTMB nbinom2",2,4,842.443330992302,840.853291111595
 "test-l4-dsl-counts-survival.R","ordinal mixed model matches clmm; LLTM is at least as good as glmer",1,7,107.138843247183,106.911472087287
 "test-l4-dsl-counts-survival.R","ordinal mixed model matches clmm; LLTM is at least as good as glmer",2,6,4758.20175534786,4768.45865186606
 "test-l4-dsl-counts-survival.R","weibull with censor() matches survreg; logistic matches optim",1,3,856.261694330943,852.420664391472
 "test-l4-dsl-counts-survival.R","weibull with censor() matches survreg; logistic matches optim",2,3,989.745836159338,981.728645652374
-"test-l4-dsl-counts-survival.R","zero_inflated_poisson matches glmmTMB with ziformula = ~1",1,3,1032.27054309432,1030.77027171975
-"test-l4-dsl-dissertation.R","HGRM with discrimination, DIF and latent mean and SD moderated by log time matches birt",1,42,5066.29912457601,5067.17078150307
-"test-l4-dsl-dissertation.R","RT-IRT with cross-loadings of time on ability matches birt",1,31,1785.03494615052,1787.34094550274
-"test-l4-dsl-dissertation.R","RT-IRT with SHASH time residuals matches birt",1,38,1844.22988974708,1846.46861406504
-"test-l4-dsl-dissertation.R","RT-IRT with the time SD moderated by ability matches birt",1,37,1772.02020505128,1774.41769311457
-"test-l4-dsl-dissertation.R","RT-IRT with times right-censored at a time limit matches birt",1,26,1881.32088977372,1883.33501437919
-"test-l4-dsl-dissertation.R","two-class mixture Rasch with enumerate() and quadrature() matches Gauss-Hermite",1,23,6331.49208786732,6331.6845915454
-"test-l4-dsl-dissertation.R","van der Linden RT-IRT with correlated ability and speed matches birt",1,26,1855.58732887597,1857.84721217705
-"test-l4-dsl-extensions.R","a random item slope in a CCREM matches glmer (VerbAgg)",1,7,4146.38727061814,4142.12313188096
+"test-l4-dsl-counts-survival.R","zero_inflated_poisson matches glmmTMB with ziformula = ~1",1,3,1032.27054309432,1025.6574269221
+"test-l4-dsl-dissertation.R","HGRM with discrimination, DIF and latent mean and SD moderated by log time matches birt",1,42,5066.29912457538,5067.17078179104
+"test-l4-dsl-dissertation.R","RT-IRT with cross-loadings of time on ability matches birt",1,31,1785.03494615052,1787.34094563369
+"test-l4-dsl-dissertation.R","RT-IRT with SHASH time residuals matches birt",1,38,1844.22988974691,1846.46861282685
+"test-l4-dsl-dissertation.R","RT-IRT with the time SD moderated by ability matches birt",1,37,1772.02020505125,1774.41769191831
+"test-l4-dsl-dissertation.R","RT-IRT with times right-censored at a time limit matches birt",1,26,1881.32088977341,1883.33501367308
+"test-l4-dsl-dissertation.R","two-class mixture Rasch with enumerate() and quadrature() matches Gauss-Hermite",1,23,6331.49208786735,6331.68459206041
+"test-l4-dsl-dissertation.R","van der Linden RT-IRT with correlated ability and speed matches birt",1,26,1855.58732887611,1857.84720972085
+"test-l4-dsl-extensions.R","a random item slope in a CCREM matches glmer (VerbAgg)",1,7,4146.38727061814,4142.12313188095
 "test-l4-dsl-extensions.R","asymmetric_laplace() gives the rq quantile regression",1,3,1374.4585453525,1371.16615564442
-"test-l4-dsl-extensions.R","categorical(logit =) is the nominal response model of mirt (Science)",1,24,1608.4526439463,1608.48469664839
+"test-l4-dsl-extensions.R","asymmetric_laplace() gives the rq quantile regression",2,3,1382.75682186997,1379.46524116189
+"test-l4-dsl-extensions.R","categorical(logit =) is the nominal response model of mirt (Science)",1,24,1608.45264394613,1608.48469665055
 "test-l4-dsl-extensions.R","censor(upper =) on a log-normal time matches survreg",1,3,879.564332829971,869.601574934742
-"test-l4-dsl-extensions.R","lkj_corr() fixes factor variances at 1 (HS CFA equals lavaan std.lv)",1,30,3875.3451601481,3860.13337436562
+"test-l4-dsl-extensions.R","lkj_corr() fixes factor variances at 1 (HS CFA equals lavaan std.lv)",1,30,3875.3451601481,3864.7007378585
 "test-l4-dsl-extensions.R","ordered_probit(scale =) is the HETOP model of ordinal::clm with a scale part",1,17,1650.69583108183,1649.80346178697
-"test-l4-dsl-extensions.R","partial_credit(disc = a[item, ]) is the TPPCM (CDM::data.Students)",1,24,12032.7330145241,12027.9076074571
-"test-l4-dsl-extensions.R","shash() matches a direct optim of the SHASH density",1,4,2880.35881439144,2832.49439595606
+"test-l4-dsl-extensions.R","partial_credit(disc = a[item, ]) is the TPPCM (CDM::data.Students)",1,24,10923.8312947023,10888.2015567442
+"test-l4-dsl-extensions.R","quantile regression with several predictors and unscaled data reaches the quantreg solution",1,5,127.153505105005,117.076713219401
+"test-l4-dsl-extensions.R","quantile regression with several predictors and unscaled data reaches the quantreg solution",2,5,213.112181583518,192.54274263909
+"test-l4-dsl-extensions.R","quantile regression with several predictors and unscaled data reaches the quantreg solution",3,5,311.153505105005,280.091419101754
+"test-l4-dsl-extensions.R","quantile regression with several predictors and unscaled data reaches the quantreg solution",4,3,15233.394833897,14723.8653947865
+"test-l4-dsl-extensions.R","quantile regression with several predictors and unscaled data reaches the quantreg solution",5,3,132573.615760808,127950.621869496
+"test-l4-dsl-extensions.R","shash() matches a direct optim of the SHASH density",1,4,2880.35881439145,2832.49439595606
 "test-l4-dsl-psychometric.R","crossed random persons and items with DIF match glmer; school-level IRT equals BUGS",1,5,4122.42565409942,4118.17342733939
-"test-l4-dsl-psychometric.R","crossed random persons and items with DIF match glmer; school-level IRT equals BUGS",2,9,2837.23891685059,2837.28956083013
-"test-l4-dsl-psychometric.R","crossed random persons and items with DIF match glmer; school-level IRT equals BUGS",3,9,2837.23891685059,2837.28956083013
-"test-l4-dsl-psychometric.R","GRM, GPCM and PCM in the embedded syntax match mirt (Science)",1,16,1608.86962853457,1608.93033020607
-"test-l4-dsl-psychometric.R","GRM, GPCM and PCM in the embedded syntax match mirt (Science)",2,16,1612.68185149303,1612.8147439911
-"test-l4-dsl-psychometric.R","GRM, GPCM and PCM in the embedded syntax match mirt (Science)",3,13,1619.27409983398,1619.31816569785
-"test-l4-dsl-psychometric.R","LCA in the embedded syntax matches poLCA (carcinoma, 3 classes)",1,23,423.637927022641,426.179649203629
-"test-l4-dsl-psychometric.R","normal-ogive 2PL and DINA in the embedded syntax equal the BUGS models",1,10,2658.78511332842,2658.97162802686
-"test-l4-dsl-psychometric.R","normal-ogive 2PL and DINA in the embedded syntax equal the BUGS models",2,10,2658.78511332851,2658.97162802695
+"test-l4-dsl-psychometric.R","crossed random persons and items with DIF match glmer; school-level IRT equals BUGS",2,9,2837.23891685049,2837.28956192771
+"test-l4-dsl-psychometric.R","crossed random persons and items with DIF match glmer; school-level IRT equals BUGS",3,9,2837.23891685049,2837.28956192771
+"test-l4-dsl-psychometric.R","GRM, GPCM and PCM in the embedded syntax match mirt (Science)",1,16,1608.86962853478,1608.93033064262
+"test-l4-dsl-psychometric.R","GRM, GPCM and PCM in the embedded syntax match mirt (Science)",2,16,1612.68185149307,1612.81474385955
+"test-l4-dsl-psychometric.R","GRM, GPCM and PCM in the embedded syntax match mirt (Science)",3,13,1619.27409983405,1619.31816526225
+"test-l4-dsl-psychometric.R","LCA in the embedded syntax matches poLCA (carcinoma, 3 classes)",1,23,423.637927022641,423.50378822655
+"test-l4-dsl-psychometric.R","normal-ogive 2PL and DINA in the embedded syntax equal the BUGS models",1,10,2658.78511332847,2658.97162811964
+"test-l4-dsl-psychometric.R","normal-ogive 2PL and DINA in the embedded syntax equal the BUGS models",2,10,2658.78511332855,2658.97162766229
 "test-l4-dsl-psychometric.R","normal-ogive 2PL and DINA in the embedded syntax equal the BUGS models",3,59,5822.43631670355,5798.52131626604
 "test-l4-dsl-psychometric.R","normal-ogive 2PL and DINA in the embedded syntax equal the BUGS models",4,59,5822.43631670355,5798.52131626604
 "test-l4-efa.R","EFA: ML fit, geomin rotation and delta-method SEs match lavaan::efa",1,35,4097.67806212991,4089.1999091418
 "test-l4-fit-indices.R","fit indices match lavaan for a one-factor CFA, complete and with missing values (FIML)",1,12,1665.22303280879,1672.68529061629
 "test-l4-fit-indices.R","fit indices match lavaan for a one-factor CFA, complete and with missing values (FIML)",2,12,1515.93350995016,1522.648892057
 "test-l4-fit-indices.R","fit indices with covariates use the conditional saturated model (lavaan fixed.x, FIML)",1,7,1240.23877102933,1226.68669362938
+"test-l4-identification.R","free slopes with a free latent SD are reported as not identified",1,11,952.184936826042,952.33593426499
+"test-l4-identification.R","free slopes with a free latent SD are reported as not identified",2,11,951.766758712649,951.829056578885
+"test-l4-identification.R","NA in an observed variable is announced and the rows are left out",1,3,461.279270118631,459.288785934424
+"test-l4-identification.R","NA in an observed variable is announced and the rows are left out",2,3,412.648885050645,410.962825515631
+"test-l4-identification.R","NA in an observed variable is announced and the rows are left out",3,3,410.725455785566,409.036773030553
+"test-l4-identification.R","the same model with the SD fixed at 1 gets no identification warning",1,10,952.184936826073,952.216550703376
+"test-l4-identification.R","the same model with the SD fixed at 1 gets no identification warning",2,10,951.766758711461,951.798522883559
+"test-l4-identification.R","variances on the original scale get no Wald z or p, covariances do",1,6,329.203030692412,328.863072703347
 "test-l4-inference.R","integer unit weights equal duplicated clusters",1,4,253.459064908759,253.324376805095
 "test-l4-inference.R","integer unit weights equal duplicated clusters",2,4,375.78412237374,375.474590764702
 "test-l4-inference.R","integer unit weights equal duplicated clusters",3,4,253.459064908759,253.324376805095
@@ -389,35 +651,80 @@
 "test-l4-inference.R","weighted SEs include data that belong to no unit",2,5,465.231348500521,461.740825935291
 "test-l4-inference.R","weighted SEs include data that belong to no unit",3,5,465.231348500521,461.740825935291
 "test-l4-inference.R","weighted SEs include data that belong to no unit",4,5,465.231348500521,461.740825935291
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",1,5,554.517744447954,554.427744406283
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",2,11,554.517744447957,554.42774440629
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",3,5,554.517744447954,554.537744406283
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",4,11,554.517744447957,554.537744406289
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",5,5,554.517744447954,554.487744406283
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",6,11,554.517744447957,554.48774440629
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",7,5,554.517744447954,554.117744406283
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",8,11,554.517744447957,554.11774440629
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",9,5,554.517744447954,554.617744406283
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",10,11,554.517744447957,554.61774440629
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",11,5,554.517744447954,554.437744406283
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",12,11,554.517744447957,554.43774440629
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",13,5,554.517744447954,554.317744406283
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",14,11,554.517744447957,554.31774440629
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",15,5,554.517744447954,554.617744406283
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",16,11,554.517744447957,554.61774440629
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",17,5,554.517744447954,554.517744406283
+"test-l4-mhrm-lca.R","jaba_lca, jaba_lca_summary, and jaba_blrt work end-to-end",18,11,554.517744447957,554.517744406289
+"test-l4-mhrm-lca.R","jaba_mhrm recovers 3D MIRT parameters without quadrature grid explosion",1,30,4944.75439513505,4944.8527531318
 "test-l4-missing-discrete.R","a fit with adaptive quadrature can be restarted from its estimate",1,6,673.698031257549,673.822388813613
 "test-l4-missing-discrete.R","a missing binary outcome with no dependents is skipped",1,2,194.081210556785,193.213697744743
 "test-l4-missing-discrete.R","a partly observed binary predictor is summed over its two values",1,6,845.458010997454,834.419049229027
 "test-l4-missing-discrete.R","a partly observed dcat predictor is summed over its classes",1,7,773.628918128396,772.484969109792
 "test-l4-missing-discrete.R","latent variables of one cluster are not split between quadrature and Laplace",1,9,805.195447004363,807.104467846491
 "test-l4-missing.R","a partly missing covariate in random or sr is integrated out (matches lavaan FIML)",1,5,663.176735195532,658.050425357763
-"test-l4-missing.R","a partly missing covariate in random or sr is integrated out (matches lavaan FIML)",2,5,663.176735195557,658.050425357804
+"test-l4-missing.R","a partly missing covariate in random or sr is integrated out (matches lavaan FIML)",2,5,663.176735195556,658.050425357804
 "test-l4-missing.R","a vector with some elements fixed by a declaration and the rest estimated",1,1,22.6080621660032,22.4158759135792
 "test-l4-missing.R","zero-inflated Poisson via marginalize on a single dbern node equals the closed form",1,4,240.028640640164,239.481130833112
-"test-l4-mnlfa.R","MNLFA (moderated 2PL with anchor item) matches the mnlfa package",1,60,8024.21537796422,8026.08000839001
+"test-l4-mplus-coverage.R","anvl translator accepts simplex and pd transforms plus dmnorm/ddirch densities",1,3,63.3002766830248,63.3362794277113
+"test-l4-mplus-coverage.R","anvl translator recognizes newly added Mplus densities (dpois_log, dordlogit_cols, dpc_prec)",1,3,242.830403687356,243.111069782921
+"test-l4-mplus-coverage.R","anvl translator recognizes newly added Mplus densities (dpois_log, dordlogit_cols, dpc_prec)",2,2,246.605411948979,246.867147857549
+"test-l4-mplus-coverage.R","jaba_fit_indices computes SRMR and MLR Yuan-Bentler scaled indices",1,12,841.555072394498,847.867575200792
+"test-l4-mplus-coverage.R","jaba_sandwich and automatic MLR / TYPE=COMPLEX fit indices work on CFA",1,12,916.27882478808,924.745369905417
+"test-l4-mplus-coverage.R","M12 Latent Growth Model (LGM) recovers growth means, variances, and residual SD",1,5,1896.49152613773,1899.37002239488
+"test-l4-mplus-coverage.R","M12 Latent Growth Model (LGM) recovers growth means, variances, and residual SD",2,5,1884.45782509009,1887.33316425064
+"test-l4-mplus-coverage.R","M12 RI-CLPM (Random-Intercept Cross-Lagged Panel Model) recovers cross-lagged effects",1,8,2735.12748623066,2761.12953765405
+"test-l4-mplus-coverage.R","M13 2-class Latent Class Growth Analysis (LCGA) recovers class proportions and slopes",1,6,2375.29358098534,2387.32087304939
+"test-l4-mplus-coverage.R","M17 latent interaction (XWITH / LMS) recovers interaction slope beta_int",1,6,2583.24660106218,2599.90408337707
+"test-l4-mplus-coverage.R","M5 multi-group CFA recovers group-specific factor means and shared loadings",1,9,1840.31476025841,1851.34232842059
 "test-l4-ordinal.R","cut points without priors get an ordered default and per-item cuts vectorize",1,9,138.018467698752,138.275028147747
 "test-l4-ordinal.R","dordlogit with fixed effects equals clm",1,6,138.018467698752,138.030424178753
 "test-l4-ordinal.R","dordprobit with fixed effects equals clm with a probit link",1,6,171.389786759048,172.405303228833
 "test-l4-ordinal.R","jaba(method = ) estimates in one step and checks its arguments",1,6,153.978875443353,153.990982591273
-"test-l4-ordinal.R","random judge intercepts by quadrature equal clmm with nAGQ = 20",1,7,81.5324607115442,81.5507770025259
+"test-l4-ordinal.R","random judge intercepts by quadrature equal clmm with nAGQ = 20",1,7,81.5324607115441,81.5507770023188
+"test-l4-predict.R","a 2PL gives the item response function at the EAP",1,10,458.452169887662,458.461006773388
+"test-l4-predict.R","a 2PL gives the item response function at the EAP",2,10,1.23570624133004,1.22671996911151
+"test-l4-predict.R","a 2PL gives the item response function at the EAP",3,10,7.00655122889781,6.98377602636579
+"test-l4-predict.R","a 2PL gives the item response function at the EAP",4,10,7.00655122889781,6.98377602636579
+"test-l4-predict.R","a mixture weights the class means by the class probabilities",1,4,408.822158154133,408.91121970714
+"test-l4-predict.R","fitted() uses the conditional modes, latent = 'population' leaves the random effects out",1,5,131.794120570989,131.621781880462
+"test-l4-predict.R","fitted(), residuals() and predict(newdata) agree with lm()",1,3,114.474883348327,113.761067876192
+"test-l4-predict.R","fitted(), residuals() and predict(newdata) agree with lm()",2,3,2.11391586263383,2.15038831658287
+"test-l4-predict.R","fitted(), residuals() and predict(newdata) agree with lm()",3,3,112.777558226411,112.064899988113
+"test-l4-predict.R","ordered categories: probabilities and expected category as in MASS::polr",1,5,1966.16201156077,1969.9983569361
 "test-l4-reference.R","2PL ML matches mirt (LSAT7)",1,10,3162.44587143323,3166.38693419297
 "test-l4-reference.R","blavaan2bugs CFA matches lavaan (HolzingerSwineford1939)",1,30,4220.51163757362,4207.54017233303
 "test-l4-review-batch1.R","a Laplace SE survives data on a tiny scale, and one adaptive point means Laplace",1,3,-1883.09888748142,-827.648696544298
 "test-l4-review-batch1.R","a Laplace SE survives data on a tiny scale, and one adaptive point means Laplace",2,3,327.382801792865,325.73998978118
 "test-l4-review-batch1.R","a Laplace SE survives data on a tiny scale, and one adaptive point means Laplace",3,3,388.617855586809,387.954837635236
 "test-l4-review-batch1.R","a Laplace SE survives data on a tiny scale, and one adaptive point means Laplace",4,3,388.617855586809,387.954837635236
-"test-l4-review-batch1.R","a mixture stuck at the one-class saddle warns, and n_starts finds the two classes",1,13,2079.44154167981,2091.53537328556
+"test-l4-review-batch1.R","a mixture stuck at the one-class saddle warns, and n_starts finds the two classes",1,13,2057.25595296489,2058.51402640059
 "test-l4-review-batch1.R","a mixture stuck at the one-class saddle warns, and n_starts finds the two classes",2,13,2079.44154167981,2091.53537328556
+"test-l4-review-batch1.R","a mixture stuck at the one-class saddle warns, and n_starts finds the two classes",3,13,2079.44154167981,2091.53537328556
+"test-l4-review-batch1.R","a mixture stuck at the one-class saddle warns, and n_starts finds the two classes",4,13,1247.6649250079,1242.6535427833
 "test-l4-review-batch1.R","a partly defined deterministic variable and an unindexed pi are handled",1,3,120.837457561575,119.082041800018
 "test-l4-review-batch1.R","a posterior mode on a bound does not break jaba_elgm(), MH or jaba_casewise()",1,3,226.112359265833,226.195198381937
 "test-l4-review-batch1.R","a posterior mode on a bound does not break jaba_elgm(), MH or jaba_casewise()",2,3,233.93905307802,234.021892694124
 "test-l4-review-batch1.R","a truncated latent variable is not integrated outside its support",1,3,42.8890458405873,42.6343762917097
 "test-l4-review-batch1.R","a variance estimated at 0 on the log scale is reported, and collinear SEs are kept",1,3,241.025064378607,240.484798885754
 "test-l4-review-batch1.R","a variance estimated at 0 on the log scale is reported, and collinear SEs are kept",2,4,1454.0496085528,4117.79690671287
+"test-l4-review-batch1.R","classes that coincide are found, except when the model cannot tell them apart by design",1,13,1663.55323334386,1665.47397177182
+"test-l4-review-batch1.R","classes that coincide are found, except when the model cannot tell them apart by design",2,20,1440.32887093203,1441.33627487364
+"test-l4-review-batch1.R","classes that coincide are found, except when the model cannot tell them apart by design",3,20,1663.55323334386,1665.47397177182
+"test-l4-review-batch1.R","classes that coincide are found, except when the model cannot tell them apart by design",4,15,1656.86395891789,1630.08781463556
 "test-l4-review-batch1.R","named bounds apply to the named variable only, and prior bounds show in print()",1,3,190.213378397322,188.186111945977
 "test-l4-review-batch1.R","named bounds apply to the named variable only, and prior bounds show in print()",2,3,229.347297789279,228.284522541882
 "test-l4-review-batch3.R","a jaba_ml fit can be passed to jaba_elgm and jaba_mcmc",1,3,218.617841513164,218.287533488547
@@ -437,14 +744,71 @@
 "test-l4-review-batch3.R","nobs counts independent units and BIC uses it",1,3,218.617841513164,218.287533488547
 "test-l4-review-batch3.R","original-scale summary gives positive parameters log-scale intervals",1,3,218.617841513164,218.287533488547
 "test-l4-review-batch3.R","original-scale table keeps SEs of other parameters when a SD is at 0",1,3,668.953287469486,669.229163334825
+"test-l4-several-classes.R","a class whose prior depends on another class is summed out",1,20,188.829892241243,188.995565013966
+"test-l4-several-classes.R","a class whose prior depends on another class is summed out",2,20,163.299144494911,163.341435410606
+"test-l4-several-classes.R","a class whose prior depends on another class is summed out",3,20,188.829892241243,188.995565013966
+"test-l4-several-classes.R","a class whose prior depends on another class is summed out",4,11,181.413368203752,181.578236468026
+"test-l4-several-classes.R","a class whose prior depends on another class is summed out",5,11,169.421958630501,169.557563678391
+"test-l4-several-classes.R","a class whose prior depends on another class is summed out",6,11,181.413368203752,181.578236468026
+"test-l4-several-classes.R","a data column may have the name of the argument of the generated function",1,6,152.546122760633,152.54851271496
+"test-l4-several-classes.R","a data column may have the name of the argument of the generated function",2,6,152.546122760633,152.54851271496
+"test-l4-several-classes.R","a line of its own that reads only classes and data can be compared",1,13,184.746147174488,184.967747321551
+"test-l4-several-classes.R","a line of its own that reads only classes and data can be compared",2,13,184.746147174488,184.967747321551
+"test-l4-several-classes.R","a line of its own that reads only classes and data can be compared",3,13,184.746147174488,184.967747321551
+"test-l4-several-classes.R","a line of its own that reads only classes and data can be compared",4,13,166.355323334387,166.395823486033
+"test-l4-several-classes.R","a line of its own that reads only classes and data can be compared",5,13,184.746147174488,184.967747321551
+"test-l4-several-classes.R","a line of its own that reads only classes and data can be compared",6,13,166.355323334387,166.395823486033
+"test-l4-several-classes.R","a line of its own that reads only classes and data can be compared",7,13,184.746147174488,184.967747321551
+"test-l4-several-classes.R","a line of its own that reads only classes and data can be compared",8,13,166.355323334387,166.395823486033
+"test-l4-several-classes.R","a line of its own that reads only classes and data can be compared",9,13,184.746147174488,184.967747321551
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",1,12,183.765317921476,183.905014018874
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",2,12,166.355323334387,166.31396943616
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",3,12,183.765317921476,183.905014018874
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",4,12,183.765317921476,183.905014018874
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",5,12,166.355323334387,166.31396943616
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",6,12,183.765317921476,183.905014018874
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",7,12,183.765317921476,183.985022017825
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",8,12,166.355323334387,166.39397743511
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",9,12,183.765317921476,183.985022017825
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",10,12,183.765317921476,183.985022017825
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",11,12,166.355323334387,166.39397743511
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",12,12,183.765317921476,183.985022017825
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",13,12,183.765317921476,183.905014018874
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",14,12,166.355323334387,166.31396943616
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",15,12,183.765317921476,183.905014018874
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",16,12,183.765317921476,183.985022017825
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",17,12,166.355323334387,166.39397743511
+"test-l4-several-classes.R","ifelse() and max() on binary classes are summed out in every form",18,12,183.765317921476,183.985022017825
+"test-l4-several-classes.R","known values of one of the variables leave only the matching combinations",1,14,199.589920038699,200.021666637264
+"test-l4-several-classes.R","known values of one of the variables leave only the matching combinations",2,14,180.218266945586,180.468863548943
+"test-l4-several-classes.R","known values of one of the variables leave only the matching combinations",3,14,199.589920038699,200.021666637264
+"test-l4-several-classes.R","missing outcomes are left out and missing covariates are unknowns, and the message says which",1,2,75.6513792980904,75.6558824246483
+"test-l4-several-classes.R","two attributes that depend on a quadrature variable are summed out inside the integral",1,15,155.732659356652,155.73480135189
+"test-l4-several-classes.R","two attributes that depend on a quadrature variable are summed out inside the integral",2,15,166.355323334387,166.384275358058
+"test-l4-several-classes.R","two attributes that depend on a quadrature variable are summed out inside the integral",3,15,186.328986340531,186.559288359826
+"test-l4-several-classes.R","two binary attributes written as two variables are both summed out",1,14,185.7269764275,185.947221597622
+"test-l4-several-classes.R","two binary attributes written as two variables are both summed out",2,14,166.355323334387,166.3944185093
+"test-l4-several-classes.R","two binary attributes written as two variables are both summed out",3,14,185.7269764275,185.947221597622
+"test-l4-several-classes.R","two variables give the same fit as one matrix of attributes",1,14,185.7269764275,185.947221597622
+"test-l4-several-classes.R","two variables give the same fit as one matrix of attributes",2,14,185.7269764275,185.947221597622
+"test-l4-several-classes.R","two variables give the same fit as one matrix of attributes",3,14,166.355323334387,166.3944185093
+"test-l4-several-classes.R","two variables give the same fit as one matrix of attributes",4,14,185.7269764275,185.947221597622
+"test-l4-several-classes.R","two variables give the same fit as one matrix of attributes",5,14,166.355323334387,166.3944185093
+"test-l4-several-classes.R","two variables give the same fit as one matrix of attributes",6,14,185.7269764275,185.947221597622
+"test-l4-several-classes.R","unit log-likelihoods with two classes add up to the log-likelihood",1,14,185.7269764275,185.947221597622
+"test-l4-smooth-curve.R","a curve on the ability: quadrature and Laplace in one model",1,22,2739.52147698636,2739.57748694594
+"test-l4-smooth-curve.R","smooth_curve() works on a fit with laplace() weights",1,4,736.937734103863,715.72499312322
+"test-l4-smooth-curve.R","smooth_curve() works on a fit with laplace() weights",2,4,732.045064912035,696.604511894171
 "test-l4-vi.R","between-item factors use 1-D marginal nodes and sigma points for the dmnorm prior",1,13,1311.830525778,1315.60046045136
 "test-l4-vi.R","for a Gaussian model the ELBO, estimates and SEs equal ML",1,4,269.635060274325,269.055899617447
 "test-l4-vi.R","for a logit GLMM the ELBO is below the log-likelihood",1,3,218.617841513164,218.287533488547
 "test-l4-vi.R","for a logit GLMM the ELBO is below the log-likelihood",2,3,218.617841513164,218.287533488547
 "test-l4-vi.R","jaba_vi refuses models without continuous latent variables and too many nodes",1,2,26.499132492986,26.4581312079495
 "test-l4-vi.R","jaba_vi refuses models without continuous latent variables and too many nodes",2,5,297.439848853113,298.609890163123
-"test-l4-vi.R","jaba(method = ""vi"") equals jaba_vi()",1,4,87.4736162206667,87.6506871172499
-"test-l4-vi.R","jaba(method = ""vi"") equals jaba_vi()",2,4,87.4736162206667,87.6506871172499
-"test-l4-vi.R","jaba(method = ""vi"") equals jaba_vi()",3,4,87.4736162206667,87.6506871172499
+"test-l4-vi.R","jaba(method = ""vi"") equals jaba_vi()",1,4,87.4736162206667,87.65068711725
+"test-l4-vi.R","jaba(method = ""vi"") equals jaba_vi()",2,4,87.4736162206667,87.65068711725
+"test-l4-vi.R","jaba(method = ""vi"") equals jaba_vi()",3,4,87.4736162206667,87.65068711725
 "test-l4-vi.R","Newton, L-BFGS-B and nlminb reach the same ELBO and SEs",1,4,122.749281269939,122.365910064122
 "test-l4-vi.R","two latent variables per unit use the within-unit covariance of q",1,5,297.439848853113,298.609890163123
+"test-structure-phase2-viz.R","model_structure Phase 2 computes tree, GRC predictors, B_matrix, linear_gaussian, and graph viz",1,3,20.7750813068288,20.900190816992
+"test-structure-phase2-viz.R","model_structure Phase 2 computes tree, GRC predictors, B_matrix, linear_gaussian, and graph viz",2,6,14.6470653495345,14.667160263405

@@ -80,3 +80,26 @@ test_that("two steep dimensions warn with the size of the error", {
   expect_warning(suppressMessages(withCallingHandlers(jaba(m, data = d, method = "map"),
     warning = \(w) if (grepl("did not settle", conditionMessage(w))) invokeRestart("muffleWarning"))), "too far apart for the distribution of `theta`.*estimate is .* too low")
 })
+
+test_that("casewise results and SEs on a very fine grid equal those of a coarser one", {
+  d <- sp_data(1, 30, 6, \(t, b) t - b)
+  m <- jaba.ir::jaba_model({
+    b ~ normal(0, 2, dim = J)
+    theta ~ normal(0, 1, dim = N) |> quadrature()
+    y ~ bernoulli(logit = 2 * plogis(5 * (theta[person] - 0.6)) - b[item], observed = TRUE)
+  })
+  f <- suppressMessages(jaba(m, data = d, method = "map"))
+  at <- function(n) {
+    g <- f
+    g$model$wide_grid <- list(theta = seq(-8, 8, length.out = n))
+    jaba_casewise(g)
+  }
+  few <- at(200)
+  many <- at(900)
+  for (k in c("loglik", "scores", "eap", "post_sd", "post_sd_total")) expect_equal(many[[k]], few[[k]], tolerance = 1e-5, label = k)
+  # 二階導數：AD 與梯度差分
+  obj <- jaba.rtmb:::fixed_grid_obj(f$model, f$par, list(theta = seq(-8, 8, length.out = 200)))
+  h <- jaba.rtmb:::outer_hessian(obj, f$par)
+  obj$jaba_grid_evals <- 1e7
+  expect_equal(unname(jaba.rtmb:::outer_hessian(obj, f$par)), unname(h), tolerance = 1e-4)
+})
