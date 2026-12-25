@@ -79,6 +79,13 @@ test_that("an ML slope that runs to infinity has the right log-likelihood and is
   expect_lt(abs(as.numeric(logLik(f)) - sp_marg(d, \(t) v$a[d$item] * t - v$b[d$item])), 0.1)
   # 直接最大化是 -2035.33；修之前回報 -2053.86
   expect_gt(as.numeric(logLik(f)), -2038)
+  # 受試者換順序只改變捨入誤差，但斜率停在別處，固定格點到不了嚴的門檻
+  set.seed(2)
+  d$y <- as.vector(matrix(d$y, n, j)[sample(n), ])
+  expect_warning(f <- suppressMessages(jaba(m, data = d, method = "ml")), "runs to infinity")
+  v <- jaba_values(f)
+  expect_lt(abs(as.numeric(logLik(f)) - sp_marg(d, \(t) v$a[d$item] * t - v$b[d$item])), 0.1)
+  expect_gt(as.numeric(logLik(f)), -2038)
 })
 
 test_that("two steep dimensions warn with the size of the error", {

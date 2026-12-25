@@ -142,8 +142,9 @@ peak_check <- function(model, base, fit, start0, control, scan) {
 grid_text <- \(grid) paste(sprintf("%s: %d points from %.3g to %.3g", names(grid), lengths(grid), vapply(grid, min, 0),
   vapply(grid, max, 0)), collapse = "; ")
 
-# 用涵蓋整個後驗的固定格點重估，加密到積分不再改變（和掃描的積分差在 tol 以內）。做不到時回傳 NULL
-wide_refit <- function(model, base, fit, start0, control, scan, tol, start_dens = 1) {
+# 用涵蓋整個後驗的固定格點重估，加密到積分不再改變（和掃描的積分差在 tol 以內）。
+# 斜率跑向無限大時台階落在兩個格點之間，再密也到不了 tol：差在 accept 以內的最好一次也可以用。都做不到時回傳 NULL
+wide_refit <- function(model, base, fit, start0, control, scan, tol, start_dens = 1, accept = tol) {
   refit <- function(start, grid) {
     m <- base
     m$obj <- fixed_grid_obj(model, start, grid)
@@ -151,12 +152,13 @@ wide_refit <- function(model, base, fit, start0, control, scan, tol, start_dens 
   }
   range <- scan$range
   best <- NULL
-  stable <- \() !is.null(scan) && isTRUE(abs(scan$ll + best$nll) < tol)
+  kept <- NULL
+  error_of <- \() if (is.null(scan$ll)) Inf else abs(scan$ll + best$nll)
   # 有折角的後驗（abs()）梯形法的誤差是格距的平方：一般的密度不夠時加密
   for (dens in c(1, 4, 12, 48)[c(1, 4, 12, 48) >= start_dens]) {
     for (r in 1:4) {
       grid <- wide_grid_of(range, dens)
-      if (r == 1 && too_many_points(model, grid)) break
+      if (r == 1 && too_many_points(model, grid)) return(kept$fit)
       # 第一輪也從原來的起始值估一次：適應性求積可能停在不好的地方
       starts <- if (is.null(best)) list(fit$par, start0) else list(best$par)
       fits <- lapply(starts, \(s) tryCatch(refit(s, grid), error = function(e) NULL))
@@ -167,9 +169,15 @@ wide_refit <- function(model, base, fit, start0, control, scan, tol, start_dens 
       if (is.null(scan) || wide_grid_ok(grid, scan$range)) break
       range <- scan$range
     }
-    if (is.null(best) || stable()) break
+    if (is.null(best)) break
+    err <- error_of()
+    if (isTRUE(err < min(accept, kept$err))) kept <- list(err = err, fit = wide_result(best, model, grid))
+    if (isTRUE(err < tol)) break
   }
-  if (is.null(best) || !stable()) return(NULL)
+  kept$fit
+}
+
+wide_result <- function(best, model, grid) {
   best$model$wide_grid <- grid
   best$model$sr_adaptive <- NULL
   best$model$skip_grid_check <- NULL
@@ -224,7 +232,8 @@ steep_check <- function(model, base, fit, start0, control, scan, told = FALSE) {
   what <- sprintf(paste0("jaba_ml: the quadrature points are too far apart for the distribution of `%s` given the data ",
     "(steep curves or bends), and the log-likelihood at the estimate is %.2g too %s"),
     paste(scan$vars, collapse = "`, `"), abs(gap), if (gap > 0) "high" else "low")
-  wide <- wide_refit(model, base, fit, start0, control, scan, tol = tol / 5, start_dens = min(scan$dens, 4))
+  wide <- wide_refit(model, base, fit, start0, control, scan, tol = tol / 5, start_dens = min(scan$dens, 4),
+    accept = tol)
   # 和模式的起始值比：點數加倍重估時 start0 是上一次的估計值
   far <- outer_labels(model)[abs((wide %||% fit)$par - model$obj$par) > 5]
   if (!is.null(wide)) {
