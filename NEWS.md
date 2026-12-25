@@ -1,5 +1,7 @@
 # jaba.rtmb 0.9.3 (development)
 
+- `smooth_curve(fit, basis)` gives a smooth curve with its band from a `method = "map"` or `"ml"` fit. `smooth_basis()`
+  and `smooth_curve()` are re-exported from jaba.ir; `?smooth_basis` shows how to write the model.
 - Wrong estimates fixed: `method = "map"` and the samplers ignored the bounds of most priors. `normal(0, 1, lower = -0.2)`
   could give -0.96. Scalar bounds, vector bounds (one per element) and bounds computed from the data are now kept, for every
   distribution that takes `lower` and `upper`. `jaba(lower = , upper = )` can narrow the range of a prior but not widen
