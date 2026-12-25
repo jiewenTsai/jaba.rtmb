@@ -27,7 +27,7 @@ one step).}
 
 \item{control}{Extra \code{nlminb()} control settings.}
 
-\item{check_grid}{Check the range of the \code{sr} grid by rebuilding the model
+\item{check_grid}{Check the range of a \code{grid()} by rebuilding the model
 with each grid widened by half its range on both sides and comparing the
 objective at the estimate (warns if it changes by more than 0.01). \code{NULL}
 (default) does this when the model took less than 10 s to build and the
@@ -41,7 +41,7 @@ variables that the data connect (with one random effect per school, the
 schools, in the order of the latent elements; \code{\link[=jaba_casewise]{jaba_casewise()}}\verb{$units}
 lists them). Each unit's marginal log-likelihood is multiplied by its
 weight (pseudo-maximum likelihood). The integrals use adaptive
-Gauss–Hermite quadrature per unit (\code{sr_adaptive} points per dimension, 7 by
+Gauss–Hermite quadrature per unit (\code{quadrature(points = )} per dimension, 7 by
 default) whose centers are updated in rounds, and the standard errors are
 the sandwich \verb{H^\{-1\} (sum_b w_b^2 s_b s_b') H^\{-1\}} (\code{vcov()}; the
 model-based \code{H^{-1}} is in \verb{$cov_model}). Data that belong to no unit enter
@@ -123,20 +123,6 @@ Laplace blocks, and the densities normal, \code{bernoulli(logit = )},
 message. Each number of quadrature points is compiled once per model
 (a few seconds to a minute), so it pays off for large models.
 }
-\references{
-Lewis, A. S., & Overton, M. L. (2013). Nonsmooth optimization via
-quasi-Newton methods. \emph{Mathematical Programming}, 141, 135-163.
-\doi{10.1007/s10107-012-0514-2}
-
-Louis, T. A. (1982). Finding the observed information matrix when using the
-EM algorithm. \emph{Journal of the Royal Statistical Society: Series B}, 44,
-226--233. \doi{10.1111/j.2517-6161.1982.tb01203.x}
-
-Margossian, C. C., Vehtari, A., Simpson, D., & Agrawal, R. (2020).
-Hamiltonian Monte Carlo using an adjoint-differentiated Laplace
-approximation: Bayesian inference for latent Gaussian models and beyond.
-arXiv:2004.12550.
-}
 \examples{
 # A random-intercept model: 20 groups of 6 observations
 set.seed(1)
@@ -152,4 +138,18 @@ m <- jaba_model({
 fit <- jaba_ml(m, d)
 summary(fit)
 logLik(fit)
+}
+\references{
+Lewis, A. S., & Overton, M. L. (2013). Nonsmooth optimization via
+quasi-Newton methods. \emph{Mathematical Programming}, 141, 135-163.
+\doi{10.1007/s10107-012-0514-2}
+
+Louis, T. A. (1982). Finding the observed information matrix when using the
+EM algorithm. \emph{Journal of the Royal Statistical Society: Series B}, 44,
+226--233. \doi{10.1111/j.2517-6161.1982.tb01203.x}
+
+Margossian, C. C., Vehtari, A., Simpson, D., & Agrawal, R. (2020).
+Hamiltonian Monte Carlo using an adjoint-differentiated Laplace
+approximation: Bayesian inference for latent Gaussian models and beyond.
+arXiv:2004.12550.
 }

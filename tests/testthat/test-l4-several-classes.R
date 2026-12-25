@@ -181,7 +181,7 @@ test_that("a comparison of unknowns stops with the reason, whatever function mak
   for (e in eta) {
     m <- eval(parse(text = sprintf(paste("jaba.ir::jaba_model({ b ~ normal(0, 1, dim = J);",
       "theta ~ normal(0, 1, dim = N) |> quadrature(); y ~ bernoulli(logit = %s, observed = TRUE) })"), e)))
-    expect_error(suppressMessages(jaba(m, data = sc, method = "map")), "^jaba.rtmb: the model compares unknowns", label = e)
+    expect_error(suppressMessages(jaba(m, data = sc, method = "map")), "^jaba.rtmb: the model compares unknowns|^jaba_model: .*jumps", label = e)
   }
   m <- jaba.ir::jaba_model({
     p1 ~ beta(2, 2)
@@ -240,4 +240,27 @@ test_that("classes with different units stop, and the message names a function t
   msg <- tryCatch(suppressMessages(jaba(m, data = d, method = "map")), error = conditionMessage)
   expect_match(msg, "cond_gibbs\\(\\)")
   expect_no_match(msg, "cond_ecm")
+})
+
+test_that("ifelse() and max() on binary classes are summed out in every form", {
+  A <- expand.grid(0:1, 0:1)
+  or <- \(a) pmax(a[1] * sc$q1, a[2] * sc$q2)
+  and <- \(a) a[1]^sc$q1 * a[2]^sc$q2
+  al <- "alpha ~ bernoulli(0.5, dim = c(N, 2)) |> enumerate();"
+  two <- "a1 ~ bernoulli(0.5, dim = N) |> enumerate(); a2 ~ bernoulli(0.5, dim = N) |> enumerate();"
+  forms <- list(
+    list(al, "eta <- max(alpha[person, 1] * q1[item], alpha[person, 2] * q2[item]);", "eta", or),
+    list(al, "", "max(alpha[person, 1] * q1[item], alpha[person, 2] * q2[item])", or),
+    list(al, "eta <- alpha[person, 1]^q1[item] * alpha[person, 2]^q2[item];", "eta", and),
+    list(al, "eta <- prod(alpha[person, ]^Q[item, ]);", "eta", and),
+    list(two, "eta <- max(a1[person] * q1[item], a2[person] * q2[item]);", "eta", or),
+    list(two, "eta <- a1[person]^q1[item] * a2[person]^q2[item];", "eta", and))
+  d <- c(sc[setdiff(names(sc), c("a2", "a3"))], list(Q = cbind(sc$q1, sc$q2)))
+  for (fm in forms) {
+    m <- eval(parse(text = sprintf(paste("jaba.ir::jaba_model({ %s g ~ beta(2, 5, dim = J); s ~ beta(2, 5, dim = J); %s",
+      "y ~ bernoulli(ifelse(%s == 1, 1 - s[item], g[item]), observed = TRUE) })"), fm[[1]], fm[[2]], fm[[3]])))
+    v <- jaba_values(f <- jaba(m, data = d, method = "map"))
+    L <- sapply(1:4, \(r) sc_ll(ifelse(fm[[4]](unlist(A[r, ])) == 1, 1 - v$s, v$g)) + 2 * log(0.5))
+    expect_equal(as.numeric(logLik(f)), sc_lse(L), label = paste(fm[[2]], fm[[3]]))
+  }
 })

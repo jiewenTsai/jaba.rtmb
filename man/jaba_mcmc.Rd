@@ -50,7 +50,7 @@ discrete parameter, for example \code{list(cp = 1:20)}.}
 
 \item{chains}{Number of chains for \code{"mh"} and \code{"stan"}.}
 
-\item{laplace}{For \code{"stan"}: keep the \code{random} layer Laplace-integrated.}
+\item{laplace}{For \code{"stan"}: keep the Laplace layer Laplace-integrated.}
 
 \item{start, control}{For \code{"mh"}: optional start for \code{model$obj$par}, and
 \code{nlminb()} settings for finding the mode.}
@@ -77,15 +77,15 @@ unconstrained scale (the MCMC-INLA structure of Gomez-Rubio and Rue,
 2018). The proposal covariance is the inverse Hessian at the posterior
 mode; the step size is adapted during warmup towards an acceptance rate of
 0.234. Each step costs one evaluation of the objective (one inner
-optimization when there is a \code{random} layer). Needs no Stan. It is not
+optimization when there is a Laplace layer). Needs no Stan. It is not
 the Gibbs sampler of JAGS: it samples only the outer parameters. \code{chains}
 chains (default 4) run from the mode, the later ones jittered by two
 posterior SDs; the summary gives the effective sample size (\code{ess}, over
 all chains; aim for 400 or more) and split R-hat (\code{rhat}; aim for below
 1.01). Draws are in \verb{$draws}, with the chain of each row in \verb{$chain}.
 \item \code{method = "stan"}: NUTS through \code{tmbstan::tmbstan()}. With
-\code{laplace = FALSE} (default) the \code{random} layer is sampled too; with
-\code{laplace = TRUE} it stays Laplace-integrated. \code{sr} and \code{marginalize} are
+\code{laplace = FALSE} (default) the Laplace layer is sampled too; with
+\code{laplace = TRUE} it stays Laplace-integrated. Grids and classes are
 always integrated inside the objective.
 \item \code{method = "gibbs"} (chosen automatically when \code{gibbs} is given): for
 discrete outer parameters such as a change point. Write them in the

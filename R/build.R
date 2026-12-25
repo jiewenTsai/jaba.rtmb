@@ -3,7 +3,7 @@
 jaba_build <- function(code, constants, data, inits, fixed, random = character(), sr = character(),
                      log_par = character(), bayes = FALSE, sr_grid = seq(-7, 7, 0.2), integrate = NULL,
                      map = list(), silent = TRUE, marginalize = character(), pd_par = character(),
-                     dcat_sum_one = FALSE, sr_adaptive = FALSE, parsed = NULL, ordered = list()) {
+                     dcat_sum_one = FALSE, sr_adaptive = FALSE, parsed = NULL, ordered = list(), fun_env = NULL) {
   # pd_par：fixed 裡的正定矩陣參數（例如 ibpsi[1:3, 1:3, 1] ~ dwish(...)），用 log-Cholesky 估計：
   #   每個 p × p 節點 p(p + 1)/2 個參數，M = L L'，L 下三角、對角在 log 尺度
   # sr_grid：一個格點向量（所有 sr 變數共用），或以變數名稱命名的格點清單
@@ -14,8 +14,10 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   sec_parse <- parsed$sec
   t_gen <- proc.time()[["elapsed"]]
   # 層次（哪些元素估計、哪些列進目標函數、邊際化區塊）由 ir_layer() 在 IR 上決定，這裡只讀 ir$layer
-  ir <- ir_layer(ir, data, fixed = fixed, random = random, sr = sr, marginalize = marginalize, log_par = log_par,
-    pd_par = pd_par, bayes = bayes)
+  ir <- tryCatch(ir_layer(ir, data, fixed = fixed, random = random, sr = sr, marginalize = marginalize, log_par = log_par,
+    pd_par = pd_par, bayes = bayes), error = \(e) {
+      stop(if (is.null(fun_env)) conditionMessage(e) else pipe_words(conditionMessage(e)), call. = FALSE)
+    })
   check_ranges(ir, fixed)
   lay <- ir$layer
   decls <- ir$decls
@@ -39,6 +41,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   assign("[<-", RTMB::ADoverload("[<-"), envir = cenv)
   assign("diag<-", RTMB::ADoverload("diag<-"), envir = cenv)
   for (nm in names(vec_fun)) assign(nm, vec_fun[[nm]], envir = cenv)
+  list2env(own_functions(decls, fun_env), envir = cenv)
   for (nm in names(vec_dist)) assign(paste0(".d_", nm), vec_dist[[nm]], envir = cenv)
   # 截斷與設限的 log(F(U) - F(L))（truncation.R）
   for (nm in names(log_mass_table)) assign(paste0(".lm_", nm), log_mass_fun(log_mass_table[[nm]]), envir = cenv)
@@ -371,6 +374,8 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
         assign(".zmask", mask, envir = target)
         start_line <- c(start_line, "  .lzk <- .lzk + .zmask[, .kz]")
       }
+      # 類別的先驗是常數時起點是一般的數字向量，逐列加 AD 值會掉類別：一律換成 AD 向量
+      start_line <- c(start_line, "  .lzk <- RTMB::AD(.lzk)")
       marg_lines <- c(
         prior_lines,
         sprintf(".lzs <- vector(\"list\", %dL)", mz$n_class),
@@ -472,7 +477,16 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   par0 <- lapply(setNames(vars_est, vars_est), \(v) {
     if (v %in% fixed) {
       tr <- tr_plan[[v]]
-      return(value_tr[[tr$kind]]$forward(ir$values[[v]], tr$info, v))
+      x <- value_tr[[tr$kind]]$forward(ir$values[[v]], tr$info, v)
+      # fix() 在分配範圍的端點（斜率固定為 0）：log、logit 尺度上沒有值
+      held <- if (length(map[[v]]) == length(x)) which(is.na(map[[v]]) & !is.finite(x))
+      if (length(held) > 0 && tr$kind %in% c("log", "logit")) {
+        el <- idx[[v]][held[1]]
+        stop(sprintf(paste0("jaba.rtmb: fix() sets %s to %g, the end of the range of its prior, and `%s` is estimated on the ",
+          "%s scale, where that is infinite. Give `%s` a normal() prior, or leave the term out for that element"),
+          ir_row_name(ir, ir$def[[v]][el]), as.numeric(ir$values[[v]])[el], v, tr$kind, v), call. = FALSE)
+      }
+      return(x)
     }
     # random 與 sr 沒給 inits 時從 0 開始（內層每次評估都會重新找眾數或加總）
     x <- as.numeric(ir$values[[v]])[idx[[v]]]
@@ -490,7 +504,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   }
   if (!is.null(integrate)) integ <- integrate
   t1 <- proc.time()[["elapsed"]]
-  # 錄帶出錯時印出產生的程式，方便找是哪一行
+  # 錄帶出錯時說明原因（taping_message()）；options(jaba.rtmb.show_code = TRUE) 另外印出產生的程式
   obj <- withCallingHandlers(
     RTMB::MakeADFun(f, par0, random = if (length(c(random, sr)) > 0) c(random, sr) else NULL,
       integrate = integ, map = map, silent = silent),
@@ -501,7 +515,13 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
       if (grepl("Comparison is generally unsafe", conditionMessage(e), fixed = TRUE)) {
         stop_compares("pmax(), pmin(), ifelse() or `>`")
       }
-      message("jaba.rtmb: taping failed; generated code:\n", paste(code_text, collapse = "\n"))
+      if (isTRUE(getOption("jaba.rtmb.show_code"))) message("jaba.rtmb: generated code:\n", paste(code_text, collapse = "\n"))
+      stop(taping_message(conditionMessage(e), decls), call. = FALSE)
+    }, warning = function(w) {
+      # AD 值是複數：這個警告代表某個函數把未知數變成一般數字，導數不見了
+      if (grepl("imaginary parts discarded", conditionMessage(w), fixed = TRUE)) {
+        stop(taping_message("a function turns an unknown into a plain number", decls), call. = FALSE)
+      }
     })
   sec_tape <- proc.time()[["elapsed"]] - t1
   # sr 單位的最大維度：3 維以上時 ad_hessian() 不呼叫 obj$he()（見那裡的說明）
@@ -533,6 +553,27 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
   }
   list(obj = obj, ir = ir, f = f, make_unit_f = make_unit_f, code_text = code_text, sec_parse = sec_parse, sec_gen = sec_gen,
     sec_tape = sec_tape, n_nodes = sum(calc), n_vec = n_vec, n_row = n_row, idx = idx, simplex_par = simplex_par)
+}
+
+# RTMB 錄不起來的模式：說明原因，列出不是基本運算的函數
+taping_message <- function(why, decls) {
+  if (startsWith(why, "jaba.rtmb:")) return(why)
+  known <- c(elementwise_fns, "[", "sum", "prod", "mean", "ifelse", "c", ":", "%*%", "inprod", "~", "<-", "T", names(vec_dist))
+  odd <- setdiff(unlist(lapply(decls, \(d) called_funs(d$rhs))), known)
+  sprintf(paste0("jaba.rtmb: RTMB cannot record this model (%s). Every function of an unknown needs a version for automatic ",
+    "differentiation%s. Compute it from the data before the model, write it with +, -, *, /, ^, exp(), log() and similar ",
+    "functions, or use cond_gibbs() of the package jaba"), why,
+    if (length(odd) == 0) "" else sprintf("; check %s", paste0("`", odd, "()`", collapse = ", ")))
+}
+
+# jaba.ir 的訊息用層的名稱（`sr`、`random`），換成使用者寫的管線
+pipe_words <- function(msg) {
+  if (!grepl("`(sr|random)`", msg)) return(msg)
+  msg <- sub("^marginalize: ", "jaba.rtmb: ", msg)
+  msg <- gsub("(in `random`)", "(|> laplace())", msg, fixed = TRUE)
+  msg <- gsub("Put it in `sr` instead", "Write |> quadrature() for it instead", msg, fixed = TRUE)
+  msg <- gsub("in `random` or `sr`", "under |> laplace() or |> quadrature()", msg, fixed = TRUE)
+  gsub("`random`", "laplace()", gsub("`sr`", "quadrature()", msg, fixed = TRUE), fixed = TRUE)
 }
 
 # 決定性變數，它的上游沒有未知數：只有資料，或還有加總掉的類別（classes）
@@ -670,12 +711,12 @@ check_latent_support <- function(ir, sr, random, sr_grid, sr_adaptive) {
     for (k in latent_decls(ir, v)) {
       sp <- decl_support(ir, k)
       if (is.na(sp$lo) || is.na(sp$hi)) {
-        stop(sprintf(paste0("jaba.rtmb: `%s` has a truncation T() whose bounds are not constants; the sr grid cannot ",
+        stop(sprintf(paste0("jaba.rtmb: `%s` has a truncation T() whose bounds are not constants; the grid cannot ",
           "be checked against them. Give the bounds as numbers"), v), call. = FALSE)
       }
       if (min(grid) < sp$lo || max(grid) > sp$hi) {
-        stop(sprintf(paste0("jaba.rtmb: the sr grid [%g, %g] for `%s` goes outside the support [%g, %g] of its ",
-          "%s prior%s; give `sr_grid` inside the support"), min(grid), max(grid), v, sp$lo, sp$hi, sp$dist,
+        stop(sprintf(paste0("jaba.rtmb: the grid [%g, %g] for `%s` goes outside the support [%g, %g] of its ",
+          "%s prior%s; give a grid inside the support, |> grid(nodes = )"), min(grid), max(grid), v, sp$lo, sp$hi, sp$dist,
           if (sp$truncated) " with T()" else ""), call. = FALSE)
       }
     }
@@ -726,9 +767,9 @@ check_sr_memory <- function(ir, sr, random, sr_grid) {
   if (!is.finite(avail)) avail <- NA_real_
   if (need > limit) {
     avail_txt <- if (is.na(avail)) "" else sprintf("; about %.1f GB is available", avail)
-    warning(sprintf(paste0("jaba.rtmb: the Laplace layer (`random`) sits on top of the sr layer, which needs about ",
-      "%.1f GB%s. If memory runs out, TMB returns NaN and the fit fails. Use a coarser or narrower `sr_grid`, ",
-      "or move `%s` to `random`."), need, avail_txt, paste(sr, collapse = "`, `")), call. = FALSE)
+    warning(sprintf(paste0("jaba.rtmb: the Laplace layer sits on top of the grid, which needs about ",
+      "%.1f GB%s. If memory runs out, TMB returns NaN and the fit fails. Use a coarser or narrower grid, ",
+      "|> grid(nodes = ), or |> laplace() for `%s`."), need, avail_txt, paste(sr, collapse = "`, `")), call. = FALSE)
   }
   invisible(need)
 }

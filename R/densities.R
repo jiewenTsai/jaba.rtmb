@@ -189,16 +189,21 @@ vec_dist <- list(
 )
 
 # ---- 決定性函數（BUGS 的名稱 → AD 可用的 R 函數）----
-# 比較未知數的大小：錄下來的只有一個分支。訊息是同一句，what 是使用者寫的函數
-stop_compares <- function(what) {
-  stop("jaba.rtmb: the model compares unknowns, in ", what, " on a parameter or a latent variable. RTMB records one ",
-    "branch only, so such a model cannot be fitted here. Use cond_ecm() or cond_gibbs() of the package jaba, or write ",
-    "the formula without the comparison", call. = FALSE)
+# 比較未知數的大小、把未知數變成整數：錄下來的只有一個分支。訊息是同一句，what 是使用者寫的函數。
+# jump：函數值會跳（ecm 的格點也不可靠），只建議 cond_gibbs()
+stop_compares <- function(what, jump = FALSE) {
+  stop("jaba.rtmb: the model compares unknowns, in ", what, " on a parameter or a latent variable. RTMB ",
+    "records one branch only (also for rounding), so such a model cannot be fitted here. Use ",
+    if (!jump) "cond_ecm() or ", "cond_gibbs() of the package jaba, or write the formula without ", if (jump) "the jump" else "the comparison", call. = FALSE)
 }
+is_ad <- function(...) any(vapply(list(...), inherits, logical(1), "advector"))
 
-extreme_of <- function(f, what, ..., na.rm) {
-  if (any(vapply(list(...), inherits, logical(1), "advector"))) stop_compares(what)
-  f(..., na.rm = na.rm)
+# 只收數值（資料與類別）的函數：碰到未知數停下來說明。f(...) 其餘照舊
+data_only <- function(f, what, jump = TRUE) {
+  force(f)
+  force(what)
+  force(jump)
+  function(...) if (is_ad(...)) stop_compares(what, jump) else f(...)
 }
 
 vec_fun <- list(
@@ -221,15 +226,22 @@ vec_fun <- list(
   inverse = function(x) solve(x),
   # step(x) = 1(x ≥ 0)、sign(x)、取整數：未知數的函數值在某一點跳一下，那裡的導數不存在，
   # 求積和 Laplace 都會不聲不響地算錯。只收數值（資料與類別），未知數停下來說明
-  step = function(x) if (inherits(x, "advector")) stop_compares("step()") else as.numeric(x >= 0),
-  nimStep = function(x) if (inherits(x, "advector")) stop_compares("step()") else as.numeric(x >= 0),
-  sign = function(x) if (inherits(x, "advector")) stop_compares("sign()") else base::sign(x),
-  floor = function(x) if (inherits(x, "advector")) stop_compares("floor()") else base::floor(x),
-  ceiling = function(x) if (inherits(x, "advector")) stop_compares("ceiling()") else base::ceiling(x),
-  trunc = function(x, ...) if (inherits(x, "advector")) stop_compares("trunc()") else base::trunc(x, ...),
-  round = function(x, digits = 0) if (inherits(x, "advector")) stop_compares("round()") else base::round(x, digits),
-  max = function(..., na.rm = FALSE) extreme_of(base::max, "max()", ..., na.rm = na.rm),
-  min = function(..., na.rm = FALSE) extreme_of(base::min, "min()", ..., na.rm = na.rm),
+  step = data_only(\(x) as.numeric(x >= 0), "step()"),
+  nimStep = data_only(\(x) as.numeric(x >= 0), "step()"),
+  sign = data_only(base::sign, "sign()"),
+  floor = data_only(base::floor, "floor()"),
+  ceiling = data_only(base::ceiling, "ceiling()"),
+  trunc = data_only(base::trunc, "trunc()"),
+  round = data_only(base::round, "round()"),
+  signif = data_only(base::signif, "signif()"),
+  as.integer = data_only(base::as.integer, "as.integer()"),
+  `%%` = data_only(base::`%%`, "%%"),
+  `%/%` = data_only(base::`%/%`, "%/%"),
+  # ifelse() 沒選到的那一邊也會算：資料的 log(-1) 不必每錄一次警告一次（整個目標函數不是有限值時另有說明）
+  log = \(x, ...) suppressWarnings(base::log(x, ...)),
+  sqrt = \(x) suppressWarnings(base::sqrt(x)),
+  max = data_only(base::max, "max()", jump = FALSE),
+  min = data_only(base::min, "min()", jump = FALSE),
   # diag(向量) → 對角矩陣（AD 也可）；diag(矩陣) → 對角元素
   diag = function(x) {
     if (length(dim(x)) == 2) return(base::diag(x))
@@ -250,6 +262,61 @@ vec_fun <- list(
     acc
   }
 )
+
+# ---- 使用者自己的函數 ----
+# 它們的環境看不到上面的版本，裡面的 floor()、%% 之類碰到 AD 值會不聲不響地算錯。包一層環境，
+# 把這些名稱（使用者自己沒有重新定義的）換成會停下來說明的版本；它呼叫的其他自訂函數一起換
+own_guards <- c(vec_fun[c("step", "sign", "floor", "ceiling", "trunc", "round", "signif", "as.integer", "%%", "%/%", "max", "min")],
+  list(ifelse = RTMB::ifelse), lapply(c(findInterval = "findInterval()", cut = "cut()", as.logical = "as.logical()", order = "order()",
+  sort = "sort()", rank = "rank()", which.max = "which.max()", which.min = "which.min()"), \(w) {
+  data_only(get(sub("()", "", w, fixed = TRUE), envir = baseenv()), w)
+}))
+
+is_own_fun <- function(f) {
+  if (!is.function(f) || is.primitive(f)) return(FALSE)
+  # RTMB 的泛型函數有自己的環境，要看最上層；jaba.rtmb 只看函數本身的環境（測試裡定義的函數，上層也是這個套件）
+  !environmentName(topenv(environment(f))) %in% c("base", "stats", "utils", "methods", "RTMB", "TMB", "Matrix", "jaba.ir") &&
+    !identical(environment(f), topenv())
+}
+
+# 式子裡被呼叫的函數名稱（和函數同名的變數不算，例如索引叫 it）
+called_funs <- function(e) {
+  if (!is.call(e) && !is.pairlist(e)) return(character())
+  unique(c(if (is.call(e) && is.name(e[[1]])) as.character(e[[1]]), unlist(lapply(as.list(e), \(x) {
+    if (!missing(x)) called_funs(x)
+  }))))
+}
+
+# seen：已經換過的函數（互相呼叫、遞迴時不重做）
+guard_own_fun <- function(f, name, seen = new.env(parent = emptyenv())) {
+  from <- environment(f)
+  env <- new.env(parent = from)
+  environment(f) <- env
+  assign(name, f, envir = seen)
+  for (nm in called_funs(body(f))) {
+    g <- get0(nm, envir = from, mode = "function")
+    if (!is.null(seen[[nm]])) {
+      assign(nm, seen[[nm]], envir = env)
+    } else if (is_own_fun(g)) {
+      assign(nm, guard_own_fun(g, nm, seen), envir = env)
+    } else if (!is.null(own_guards[[nm]])) {
+      assign(nm, own_guards[[nm]], envir = env)
+    }
+  }
+  f
+}
+
+# 模式裡呼叫的自訂函數：options(jaba.ir.custom_funs = )、jaba_register()，或寫模式的地方看得到的函數
+own_functions <- function(decls, fun_env) {
+  called <- unique(unlist(lapply(decls, \(d) called_funs(d$code))))
+  reg <- utils::modifyList(.jaba_reg$fun, getOption("jaba.ir.custom_funs", list()))
+  out <- lapply(stats::setNames(called, called), \(nm) {
+    f <- reg[[nm]]
+    if (is.null(f) && is.null(vec_fun[[nm]]) && is.environment(fun_env)) f <- get0(nm, envir = fun_env, mode = "function")
+    if (is_own_fun(f)) guard_own_fun(f, nm)
+  })
+  Filter(Negate(is.null), out)
+}
 
 # 自動將所有 vec_dist 綁定為 lpdf_<dist>（供 jaba.ir mixture() 展開式使用）
 for (.dn in names(vec_dist)) {

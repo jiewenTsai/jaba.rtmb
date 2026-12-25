@@ -7,7 +7,7 @@
 post_class(fit)
 }
 \arguments{
-\item{fit}{A \code{jaba_fit} or \code{jaba_bayes} whose model used \code{marginalize}.}
+\item{fit}{A \code{jaba_fit} or \code{jaba_bayes} whose model used \code{enumerate()}.}
 }
 \value{
 An N x K matrix. For K binary attributes (\code{alpha[i, k] ~ dbern()})

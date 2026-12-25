@@ -51,7 +51,7 @@ as_bayes <- function(model, caller) {
     stop(caller, ": rebuild the model with jaba(..., bayes = TRUE) so the objective includes the priors",
       call. = FALSE)
   }
-  message(caller, ": rebuilding the model with bayes = TRUE (adds the priors of `fixed`); to avoid this, ",
+  message(caller, ": rebuilding the model with bayes = TRUE (adds the priors of the outer parameters); to avoid this, ",
     "build it once with jaba(..., bayes = TRUE)")
   do.call(jaba_build_code, c(model$input, list(bayes = TRUE)), quote = TRUE)
 }
@@ -133,8 +133,8 @@ refreeze_adaptive <- function(model, par) {
 #' Integrate the outer layer by quadrature (ELGM)
 #'
 #' Following Stringer, Brown and Stafford (2023), the inner layers are
-#' integrated inside the objective (Laplace for `random`, a grid sum for `sr`,
-#' an exact sum for `marginalize`), and the outer parameters are integrated by
+#' integrated inside the objective (Laplace for `laplace()`, a grid sum for `quadrature()` and `grid()`,
+#' an exact sum for `enumerate()`), and the outer parameters are integrated by
 #' adaptive Gauss-Hermite quadrature (aghq package) on the unconstrained scale
 #' (bounded parameters are mapped by log or logit, with the Jacobian included).
 #'
@@ -408,15 +408,15 @@ orig_scale_summary <- function(x) {
 #'   2018). The proposal covariance is the inverse Hessian at the posterior
 #'   mode; the step size is adapted during warmup towards an acceptance rate of
 #'   0.234. Each step costs one evaluation of the objective (one inner
-#'   optimization when there is a `random` layer). Needs no Stan. It is not
+#'   optimization when there is a Laplace layer). Needs no Stan. It is not
 #'   the Gibbs sampler of JAGS: it samples only the outer parameters. `chains`
 #'   chains (default 4) run from the mode, the later ones jittered by two
 #'   posterior SDs; the summary gives the effective sample size (`ess`, over
 #'   all chains; aim for 400 or more) and split R-hat (`rhat`; aim for below
 #'   1.01). Draws are in `$draws`, with the chain of each row in `$chain`.
 #' * `method = "stan"`: NUTS through `tmbstan::tmbstan()`. With
-#'   `laplace = FALSE` (default) the `random` layer is sampled too; with
-#'   `laplace = TRUE` it stays Laplace-integrated. `sr` and `marginalize` are
+#'   `laplace = FALSE` (default) the Laplace layer is sampled too; with
+#'   `laplace = TRUE` it stays Laplace-integrated. Grids and classes are
 #'   always integrated inside the objective.
 #' * `method = "gibbs"` (chosen automatically when `gibbs` is given): for
 #'   discrete outer parameters such as a change point. Write them in the
@@ -442,7 +442,7 @@ orig_scale_summary <- function(x) {
 #' @param gibbs For `"gibbs"`: named list of the possible values of each
 #'   discrete parameter, for example `list(cp = 1:20)`.
 #' @param chains Number of chains for `"mh"` and `"stan"`.
-#' @param laplace For `"stan"`: keep the `random` layer Laplace-integrated.
+#' @param laplace For `"stan"`: keep the Laplace layer Laplace-integrated.
 #' @param start,control For `"mh"`: optional start for `model$obj$par`, and
 #'   `nlminb()` settings for finding the mode.
 #' @param mh_steps For `"gibbs"`: MH steps for the continuous parameters per

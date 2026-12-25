@@ -168,8 +168,8 @@ outer_mode <- function(model, x_start, control = list(), caller = "jaba_elgm") {
 #' Adaptive Gauss-Hermite quadrature for the outer parameters (ELGM)
 #'
 #' Following Stringer, Brown and Stafford (2023), the random effects are
-#' integrated inside the objective (Laplace for `random`, exact for `sr` and
-#' `marginalize`), and the remaining outer parameters are integrated with
+#' integrated inside the objective (Laplace for `laplace()`, exact for the grids and
+#' `enumerate()`), and the remaining outer parameters are integrated with
 #' adaptive Gauss-Hermite quadrature from the aghq package. The product grid has
 #' `k^d` points for `d` outer parameters, so it only works for small `d`. For
 #' larger `d`, `grid = "sparse"` uses a Smolyak sparse grid of level `k` built
@@ -731,16 +731,16 @@ aghq_summary <- function(quad, optres, tr, par_names, k, grid = "product", quant
 #' Full Bayes with tmbstan
 #'
 #' Runs NUTS on the outer parameters through `tmbstan::tmbstan()`. With
-#' `laplace = TRUE` the `random` layer stays Laplace-integrated (ELGM-style
-#' hybrid); with `laplace = FALSE` (default) the `random` effects are sampled
-#' as well. `sr` and `marginalize` are always integrated exactly inside the
+#' `laplace = TRUE` the Laplace layer stays Laplace-integrated (ELGM-style
+#' hybrid); with `laplace = FALSE` (default) the random effects are sampled
+#' as well. Grids and classes are always integrated exactly inside the
 #' objective. Bounds come from the model.
 #'
 #' Long runs (many chains or iterations) can take minutes to hours.
 #'
 #' @param model A `jaba_model` built with `bayes = TRUE`.
 #' @param chains,iter,warmup,seed Passed to `tmbstan()`.
-#' @param laplace Keep the `random` layer Laplace-integrated.
+#' @param laplace Keep the Laplace layer Laplace-integrated.
 #' @param init Passed to `tmbstan()`; `"par"` starts from the model's
 #'   starting values.
 #' @param ... Further arguments for `tmbstan()` (for example `cores`,
@@ -760,7 +760,7 @@ jaba_stan <- function(model, chains = 4, iter = 2000, warmup = floor(iter / 2), 
   outer_pos <- if (n_random > 0) setdiff(seq_along(eng_full_par(obj)), rnd) else seq_along(obj$par)
   # 沒有內層時兩者相同；tmbstan 1.2.1 的 laplace = TRUE 會執行 last.par.best[-NULL] 而出錯（E2）
   if (laplace && n_random == 0) {
-    message("jaba_mcmc: the model has no `random` or `sr` layer, so laplace = TRUE is the same as FALSE; using FALSE")
+    message("jaba_mcmc: the model has no quadrature(), grid() or laplace() variable, so laplace = TRUE is the same as FALSE; using FALSE")
     laplace <- FALSE
   }
   # 外層參數不一定排在前面（jaba_rtmb() 的參數清單可以先列 random）：界限依位置放

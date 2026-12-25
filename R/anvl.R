@@ -32,8 +32,8 @@
 anvl_coverage <- paste0(
   "control = list(backend = \"anvl\") covers the structured Laplace layer (laplace_engine = \"louis\") ",
   "and bipartite Schur-complement pure Laplace models (e.g. crossed random effects) ",
-  "of jaba_ml() and of the frozen grid in jaba_elgm()/jaba_mcmc(), for models with: at most one quadrature (`sr`) ",
-  "variable, no `marginalize`, all jaba.ir transforms (identity/log/logit/simplex/pd), outer parameters outside the Laplace blocks, ",
+  "of jaba_ml() and of the frozen grid in jaba_elgm()/jaba_mcmc(), for models with: at most one quadrature() ",
+  "variable, no enumerate(), all jaba.ir transforms (identity/log/logit/simplex/pd), outer parameters outside the Laplace blocks, ",
   "and 30 densities including normal, bernoulli(logit/cloglog/3pl), binomial(logit), poisson(log), negbin(log), ",
   "zipois(logit), zinb, ordered_logit (GRM), partial_credit (dpcm_cols, dtppcm_cols), categorical_logit (dcatlogit_cols), ",
   "gamma, invgamma, beta, lognormal, exponential, logistic, student_t, uniform, pc_sd, pc_prec, flat, half_flat, dmnorm and ddirch. ",

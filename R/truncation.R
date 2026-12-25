@@ -193,14 +193,33 @@ check_ranges <- function(ir, fixed) {
   invisible(TRUE)
 }
 
-# 起始值要在範圍裡面：截斷與 dunif 的參數，超出的搬進來（使用者給的 inits 也是，會說明）
-starts_in_range <- function(ir, fixed, user = character()) {
+# fix() 的值：在範圍的界限上照用，超出範圍的先驗密度是 0，停下來說明
+check_fixed_values <- function(ir, fix) {
+  for (v in names(fix)) {
+    el <- which(!is.na(fix[[v]]))
+    if (length(el) == 0 || is.null(ir$def[[v]])) next
+    x <- as.numeric(fix[[v]])[el]
+    sp <- elem_support(ir, v, el)
+    bad <- which(x < sp$lower | x > sp$upper)
+    if (length(bad) == 0) next
+    j <- bad[1]
+    g <- ir$def[[v]][el[j]]
+    stop(sprintf(paste0("jaba.rtmb: fix() sets %s to %g, outside the range [%g, %g] of its prior, where the density ",
+      "is 0. Fix it at a value in the range, or change the range"), ir_row_name(ir, g), x[j], sp$lower[j], sp$upper[j]),
+      call. = FALSE)
+  }
+}
+
+# 起始值要在範圍裡面：截斷與 dunif 的參數，超出的搬進來（使用者給的 inits 也是，會說明）。
+# fix() 固定住的元素不是起始值，不動
+starts_in_range <- function(ir, fixed, user = character(), fix = list()) {
   for (v in fixed) {
     if (!any(vapply(ir$decls, \(d) identical(d$target, v) && has_range(d), logical(1)))) next
     el <- ir_est_elems(ir, v)
     sp <- elem_support(ir, v, el)
     x <- as.numeric(ir$values[[v]])[el]
     out <- which(sp$ranged & !is.na(x) & !is.na(sp$lower) & !is.na(sp$upper) & (x <= sp$lower | x >= sp$upper))
+    if (!is.null(fix[[v]])) out <- out[is.na(as.numeric(fix[[v]])[el[out]])]
     if (length(out) == 0) next
     lo <- sp$lower[out]
     hi <- sp$upper[out]

@@ -198,7 +198,7 @@ test_that("a coarse sr grid on a centered effect with a small SD is flagged", {
   })
   md <- jaba(code, data = list(y = y0), constants = list(N = 600, G = 30, group = group),
     inits = list(beta0 = 0, sigma = 1, u = rep(0, 30)), fixed = c("beta0", "sigma"), sr = "u")
-  expect_warning(jaba_ml(md), "sr grid is coarse relative to the prior SD of `u`")
+  expect_warning(jaba_ml(md), "grid is coarse relative to the prior SD of `u`")
 })
 
 test_that("a likelihood ridge (one item: b and sigma) is reported as not identified", {
@@ -299,9 +299,9 @@ test_that("an sr grid range that is narrow for the estimated prior SD is reporte
   md <- jaba(code, data = list(y = y), constants = list(P = 300, J = 10),
     inits = list(b = rep(0, 10), sigma = 1, theta = rep(0, 300)), fixed = c("b", "sigma"), sr = "theta")
   # 預設：先驗在格點外的機率 > 1e-10，建模也快，所以加寬重算
-  expect_warning(jaba_ml(md), "sr grid range is too narrow: at the estimate, -logLik changes by")
+  expect_warning(jaba_ml(md), "grid range is too narrow: at the estimate, -logLik changes by")
   # 不重算時退回只看先驗的檢查
-  expect_warning(jaba_ml(md, check_grid = FALSE), "sr grid range is too narrow for `theta`")
+  expect_warning(jaba_ml(md, check_grid = FALSE), "grid range is too narrow for `theta`")
 })
 
 test_that("an sr grid range that the posterior outgrows is reported", {

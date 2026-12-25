@@ -205,6 +205,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     sr_adaptive = sr_adaptive, latent = latent)
   source_info <- list(type = "bugs")
   dsl_tr <- NULL
+  fun_env <- if (inherits(code, "jaba_dsl")) code$env
   # |> cut()：模組化估計，內部分兩步（cut.R；讀書筆記 doc3 §4）
   if (inherits(code, "jaba_dsl") && dsl_has_cut(code)) {
     return(jaba_cut(code, data, constants, inits, method, est_args, silent))
@@ -359,7 +360,9 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     } else {
       ""
     }
-    stop("jaba.rtmb: there is nothing to estimate: name at least one variable in `fixed`.", hint, call. = FALSE)
+    stop("jaba.rtmb: there is nothing to estimate: ", if (is.null(dsl_tr)) "name at least one variable in `fixed`." else
+      "the model needs at least one unknown parameter that is not integrated out (no pipe such as |> quadrature()).",
+      if (is.null(dsl_tr)) hint, call. = FALSE)
   }
   if (!is.null(sr_adaptive) && !identical(sr_grid, seq(-7, 7, 0.2))) {
     message(sprintf(paste0("jaba.rtmb: `sr_grid` is not used: the sr variables are integrated by adaptive quadrature ",
@@ -402,14 +405,15 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
     if (!is.null(integrate)) stop("jaba.rtmb: give `sr_adaptive` or `integrate`, not both", call. = FALSE)
     if (length(sr_adaptive) != 1 || sr_adaptive < 1) stop("jaba.rtmb: `sr_adaptive` is the number of points per dimension", call. = FALSE)
   }
-  ir <- starts_in_range(ir, fixed, names(inits))
+  check_fixed_values(ir, dsl_tr$fix)
+  ir <- starts_in_range(ir, fixed, names(inits), dsl_tr$fix)
   ordered <- if (!is.null(dsl_tr)) dsl_tr$ordered %||% list() else list()
   check_ordered_start(ir, ordered, fixed)
   parsed$ir <- ir
   br <- jaba_build(code, constants = constants, data = data, inits = inits, fixed = fixed, random = random,
     sr = sr, log_par = log_par, sr_grid = sr_grid, integrate = integrate, map = map, silent = silent,
     marginalize = marginalize, pd_par = pd_par, bayes = bayes, dcat_sum_one = dcat_sum_one,
-    sr_adaptive = !is.null(sr_adaptive), parsed = parsed, ordered = ordered)
+    sr_adaptive = !is.null(sr_adaptive), parsed = parsed, ordered = ordered, fun_env = fun_env)
   bounds <- default_bounds(br, fixed, log_par, pd_par)
   prior_bounds <- bounds
   n_par <- length(br$obj$par)
@@ -554,7 +558,7 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
 #'   [jaba_model()].
 #' @param start Optional start vector for `model$obj$par`.
 #' @param control Extra `nlminb()` control settings.
-#' @param check_grid Check the range of the `sr` grid by rebuilding the model
+#' @param check_grid Check the range of a `grid()` by rebuilding the model
 #'   with each grid widened by half its range on both sides and comparing the
 #'   objective at the estimate (warns if it changes by more than 0.01). `NULL`
 #'   (default) does this when the model took less than 10 s to build and the
@@ -567,7 +571,7 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
 #'   schools, in the order of the latent elements; [jaba_casewise()]`$units`
 #'   lists them). Each unit's marginal log-likelihood is multiplied by its
 #'   weight (pseudo-maximum likelihood). The integrals use adaptive
-#'   Gauss–Hermite quadrature per unit (`sr_adaptive` points per dimension, 7 by
+#'   Gauss–Hermite quadrature per unit (`quadrature(points = )` per dimension, 7 by
 #'   default) whose centers are updated in rounds, and the standard errors are
 #'   the sandwich `H^{-1} (sum_b w_b^2 s_b s_b') H^{-1}` (`vcov()`; the
 #'   model-based `H^{-1}` is in `$cov_model`). Data that belong to no unit enter
@@ -684,7 +688,7 @@ jaba_ml <- function(model, data = NULL, ..., start = NULL, control = list(), che
   # 適應性求積的每一輪也呼叫這裡（skip_grid_check）：順序只在最後的結果檢查
   done <- function(fit) {
     if (!isTRUE(model$skip_grid_check)) check_ordered_fit(fit, "jaba_ml")
-    warn_laplace_peaks(fit)
+    check_laplace_integral(fit)
     fit
   }
   if (n_starts > 1) return(done(multi_start_ml(model, start, control, check_grid, weights, n_starts)))
@@ -949,9 +953,9 @@ ml_one <- function(model, start, control, check_grid, weights) {
   if (has_sr && sum(model$timing) < 10) {
     sp <- tryCatch(check_sr_spacing(model, opt$par), error = function(e) NULL)
     if (length(sp$msgs) > 0) {
-      warning(paste0("jaba_ml: the sr grid is coarse relative to the posterior SD of ", paste(sp$msgs, collapse = ", "),
+      warning(paste0("jaba_ml: the grid is coarse relative to the posterior SD of ", paste(sp$msgs, collapse = ", "),
         ". The error of an evenly spaced grid sum does not shrink with more data, it adds up over units. Use a finer ",
-        "`sr_grid`, or adaptive quadrature (`sr_adaptive = 10`)"), call. = FALSE)
+        "grid, |> grid(nodes = ), or adaptive quadrature, |> quadrature()"), call. = FALSE)
     }
   }
   if (check_grid) check_sr_range(model, opt$par)
@@ -977,7 +981,7 @@ check_sr_range <- function(model, par, widen = 0.5, tol = 0.01) {
   md_wide <- tryCatch(suppressWarnings(do.call(jaba_build_code, args, quote = TRUE)), error = function(e) e)
   if (inherits(md_wide, "error")) {
     # 例如加寬後的格點超出先驗的支撐（dgamma 等）：說明沒做，不中斷估計
-    message("jaba_ml: the sr grid range check was skipped (", conditionMessage(md_wide), ")")
+    message("jaba_ml: the grid range check was skipped (", conditionMessage(md_wide), ")")
     return(invisible(NA_real_))
   }
   nll <- as.numeric(model$obj$fn(par))
@@ -988,10 +992,10 @@ check_sr_range <- function(model, par, widen = 0.5, tol = 0.01) {
     rng <- function(g) sprintf("[%g, %g]", min(g), max(g))
     old_rng <- if (is.list(sr_grid)) paste(vapply(sr_grid, rng, ""), collapse = ", ") else rng(sr_grid)
     new_rng <- if (is.list(wide)) paste(vapply(wide, rng, ""), collapse = ", ") else rng(wide)
-    warning(sprintf(paste0("jaba_ml: the sr grid range is too narrow: at the estimate, -logLik changes by %.3g ",
+    warning(sprintf(paste0("jaba_ml: the grid range is too narrow: at the estimate, -logLik changes by %.3g ",
       "when the grid is widened from %s to %s. Mass outside the grid (prior or posterior, e.g. many all-correct ",
-      "or all-wrong response patterns) is dropped. Widen `sr_grid`, or write the effect non-centered ",
-      "(z ~ dnorm(0, 1) in `sr` and u <- mu + sigma * z)."), diff, old_rng, new_rng), call. = FALSE)
+      "or all-wrong response patterns) is dropped. Give a wider grid, |> grid(nodes = ), use |> quadrature(), or write ",
+      "the effect non-centered (z ~ normal(0, 1) |> grid() and u <- mu + sigma * z)."), diff, old_rng, new_rng), call. = FALSE)
   }
   invisible(diff)
 }
@@ -1007,7 +1011,7 @@ nan_message <- function(caller, e) {
     " (for example ordered cut points that cross); try other `inits` (closer to the data scale) or tighter",
     " `lower`/`upper`.")
   cause_mem <- paste0(" Memory may have run out (ulimit or the system limit); TMB then returns NaN instead of an",
-    " error. Use a coarser `sr_grid`, a narrower grid range, or more memory.")
+    " error. Use fewer points, quadrature(points = ) or grid(nodes = ), or more memory.")
   paste0(caller, ": ", msg, ". The objective or its gradient became NaN.", peak_txt,
     if (big) paste0(cause_mem, " Or:", cause_par) else cause_par)
 }
@@ -1017,7 +1021,7 @@ warn_negative_nll <- function(model, nll) {
   if (!isTRUE(model$bayes) && is.finite(nll) && nll < -1e-6 && all_discrete_data(model)) {
     warning(sprintf(paste0("jaba_ml: -logLik is %.4g, but with discrete data it cannot be negative: the ",
       "integral over the latent variables failed at the estimate (for example a grid that is too coarse, or a ",
-      "correlation that ran to 1). Do not use this fit; give other `inits`, bounds, or a finer `sr_grid`."),
+      "correlation that ran to 1). Do not use this fit; give other `inits`, bounds, or more points (quadrature(points = ), grid(nodes = ))."),
       nll), call. = FALSE)
   }
   invisible()
@@ -1043,6 +1047,18 @@ all_discrete_data <- function(model) {
   all(dists %in% c("dbern", "dbin", "dpois", "dcat", "dnegbin", "dmulti", "dgeom", "dzipois"))
 }
 
+# 密度本身在起始值是有限的，壞的是 Laplace 的那一步（眾數在折角上，或曲率是 0）：換起始值沒有用
+stop_if_no_laplace <- function(model, par, caller) {
+  latent <- c(model$layers$random, model$layers$sr)
+  if (is.null(model$f) || length(model$layers$random) == 0) return(invisible())
+  joint <- tryCatch(as.numeric(model$f(eng_par_list(model$obj, par))), error = function(e) NA_real_)
+  if (!isTRUE(is.finite(joint))) return(invisible())
+  v <- paste(latent, collapse = "`, `")
+  stop(sprintf(paste0("%s: the density is finite at the starting values, but its Laplace approximation is not. laplace() ",
+    "needs one smooth peak for `%s`; a bend or two peaks, as with abs(), sqrt(x^2) or x^2 of `%s`, have none. Write ",
+    "|> quadrature() for `%s`"), caller, v, v, v), call. = FALSE)
+}
+
 # 起始值的目標函數不是有限值：先說清楚是哪些起始值，而不是讓 nlminb 第一步就停在 NaN
 check_start_objective <- function(model, par, caller, stop_on_fail = TRUE) {
   obj <- model$obj
@@ -1053,6 +1069,7 @@ check_start_objective <- function(model, par, caller, stop_on_fail = TRUE) {
   }
   if (!is.finite(val)) stop_if_tape_open(caller)
   if (is.finite(val) || !stop_on_fail) return(invisible(val))
+  stop_if_no_laplace(model, par, caller)
   labs <- outer_labels(model)
   shown <- paste(sprintf("%s = %.3g", labs, par)[seq_len(min(12, length(par)))], collapse = ", ")
   stop(sprintf(paste0("%s: the objective is %s at the starting values (%s%s). Give `inits` closer to the data ",
@@ -1798,14 +1815,15 @@ check_sr_resolution <- function(model, par, n_probe = 50, tol_outside = 1e-4) {
 report_sr_resolution <- function(res, check_range = TRUE) {
   if (is.null(res)) return(invisible(NULL))
   if (length(res$msgs) > 0) {
-    warning(paste0("jaba_ml: the sr grid is coarse relative to the prior SD of ", paste(res$msgs, collapse = ", "),
+    warning(paste0("jaba_ml: the grid is coarse relative to the prior SD of ", paste(res$msgs, collapse = ", "),
       ". The grid sum is then inaccurate and can create a spurious optimum. Write the effect non-centered ",
-      "(z ~ dnorm(0, 1) in `sr` and u <- sigma * z), use a finer `sr_grid`, or move it to `random`."), call. = FALSE)
+      "(z ~ normal(0, 1) |> grid() and u <- sigma * z), use a finer grid, |> grid(nodes = ), or |> quadrature()."), call. = FALSE)
   }
   if (check_range && length(res$msgs_range) > 0) {
-    warning(paste0("jaba_ml: the sr grid range is too narrow for ", paste(res$msgs_range, collapse = ", "),
+    warning(paste0("jaba_ml: the grid range is too narrow for ", paste(res$msgs_range, collapse = ", "),
       ". The grid sum drops that mass, which biases the likelihood and pulls the SD estimate down. Write the effect ",
-      "non-centered (z ~ dnorm(0, 1) in `sr` and u <- mu + sigma * z), or widen `sr_grid`."), call. = FALSE)
+      "non-centered (z ~ normal(0, 1) |> grid() and u <- mu + sigma * z), give a wider grid, |> grid(nodes = ), or use ",
+      "|> quadrature()."), call. = FALSE)
   }
   invisible(NULL)
 }
@@ -1815,7 +1833,7 @@ report_sr_resolution <- function(res, check_range = TRUE) {
 #' Evaluated at the estimate of a `jaba_fit`, or at the mode used by a
 #' `jaba_bayes` (a plug-in value, not averaged over the outer posterior).
 #'
-#' @param fit A `jaba_fit` or `jaba_bayes` whose model used `marginalize`.
+#' @param fit A `jaba_fit` or `jaba_bayes` whose model used `enumerate()`.
 #' @return An N x K matrix. For K binary attributes (`alpha[i, k] ~ dbern()`)
 #'   it is N x 2^K, with columns in `expand.grid(rep(list(0:1), K))` order
 #'   (the first attribute changes fastest). With several `enumerate()`
@@ -1834,8 +1852,8 @@ post_class <- function(fit) {
   obj$fn(par)
   pc <- obj$report(eng_last_par(obj))$post_class
   if (anyNA(pc) && length(fit$model$layers$sr) > 0) {
-    stop("post_class: the classes depend on an `sr` variable (", paste(fit$model$layers$sr, collapse = ", "),
-      "); their posterior needs a sum over the sr grid, which is not implemented yet", call. = FALSE)
+    stop("post_class: the classes depend on a quadrature() variable (", paste(fit$model$layers$sr, collapse = ", "),
+      "); their posterior needs a sum over the grid, which is not implemented yet", call. = FALSE)
   }
   if (length(fit$model$layers$marginalize) > 1) colnames(pc) <- joint_class_names(fit$model$ir$layer$mz_list)
   pc

@@ -35,8 +35,8 @@ variables in the shape of the data (and of the latent variables with
 Draws new data sets from the model at the estimate. Outer parameters stay
 at the estimate (the posterior mode for Bayesian fits); every latent
 variable is drawn again from its distribution for every data set:
-Laplace and grid-integrated (\code{sr}) effects, and discrete latent variables
-that are summed out (\code{marginalize}, e.g. latent classes).
+Laplace and grid-integrated effects, and discrete latent variables
+that are summed out (\code{enumerate()}, e.g. latent classes).
 }
 \details{
 Two engines draw the same thing:

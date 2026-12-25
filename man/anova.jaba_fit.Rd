@@ -32,6 +32,6 @@ quadrature points the log-likelihoods are biased low by amounts that
 differ between the fits, and the test can then accept a spurious extra
 factor (Schilling & Bock, 2005, Tables 5-8). Before comparing adaptive-quadrature fits, check that
 \code{fit$quad_check} reports a shift well below 0.1 SEs for each fit (it is
-computed by default), or refit both with more points (\code{sr_adaptive}) and
+computed by default), or refit both with more points (\code{quadrature(points = )}) and
 confirm the log-likelihoods do not change.
 }
