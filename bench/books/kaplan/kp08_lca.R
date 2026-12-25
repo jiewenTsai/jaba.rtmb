@@ -1,9 +1,8 @@
 # Kaplan (2024) Ex 8.2：ECLS-K 一年級秋季的潛在類別分析（3 類、5 個二元指標），jaba 版
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(tidyverse))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "kaplan/kp08_lca")
-out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/kaplan/kp08_lca.csv"
+out_csv <- "bench/books/kaplan/kp08_lca.csv"
 
 item_names <- c("letterrec3", "beginning3", "ending3", "words3", "reading3")
 raw <- read.csv(file.path(book_dir, "data/kaplan_eclsk.reading.csv"))

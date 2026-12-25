@@ -1,11 +1,10 @@
 # Kruschke DBDA2 §17.3 個體內多筆觀測的階層線性迴歸（標準化尺度），用 jaba 重寫
 # RTMB 版：非中心化 β0_j = μ0 + σ0 z0_j、β1_j = μ1 + σ1 z1_j，二維 SR；t 版另有 log(ν − 1)
 # 這裡照書寫成中心化（β0[j] ~ dnorm(μ0, sd = σ0)），讓 jaba 自己認出潛在變數
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 library(tidyverse)
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "kruschke/k17_hier_regression")
-out_dir <- "~/.claude/jobs/0338e0c6/tmp/books/kruschke"
+out_dir <- "bench/books/kruschke"
 
 raw <- read_csv(file.path(book_dir, "data/kruschke_HierLinRegressData.csv"), show_col_types = FALSE)
 subj <- as.integer(factor(raw$Subj))

@@ -1,10 +1,9 @@
 # Kruschke DBDA2 §9.5.1 棒球打擊率，用 jaba 重寫
 # RTMB 版：logit θ_i = β0 + u_c + σ_{p,c} z_i，z_i ~ N(0, 1)（SR），u_c ~ N(0, σ_u)（Laplace）
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 library(tidyverse)
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "kruschke/k09_baseball")
-out_dir <- "~/.claude/jobs/0338e0c6/tmp/books/kruschke"
+out_dir <- "bench/books/kruschke"
 
 raw <- read_csv(file.path(book_dir, "data/kruschke_BattingAverage.csv"), show_col_types = FALSE)
 dat <- list(

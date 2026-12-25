@@ -1,9 +1,9 @@
 # 六本書與論文的例子寫成 jaba（2026-12-04）
 
-`bayes_books_rtmb/` 的 28 個例子（BUGS Book、Depaoli 2021、Kaplan 2024、Kruschke DBDA2、Statistical Rethinking 2e、Wang–Ryan–Faraway 的 INLA 書，以及 irt_extra 的論文 IRT 模式）用 jaba 的 BUGS 寫法重寫，和同一例子的 RTMB 手寫版（ML）及書上的表格比較。資料不在這裡：腳本從 `bayes_books_rtmb/data/` 讀。
+`bayes_books_rtmb/` 的 28 個例子（BUGS Book、Depaoli 2021、Kaplan 2024、Kruschke DBDA2、Statistical Rethinking 2e、Wang–Ryan–Faraway 的 INLA 書，以及 irt_extra 的論文 IRT 模式）用 jaba 的 BUGS 寫法重寫，和同一例子的 RTMB 手寫版（ML）及書上的表格比較。資料不在這裡：腳本從環境變數 `JABA_BOOKS` 指的資料夾（`bayes_books_rtmb`）讀，沒有設定時停下來說明（`paths.R`）。
 
 - 每個例子：`<書>/<例子>.R`（腳本）與 `<例子>.csv`（`jaba_ml`、`rtmb_ml`、`diff`、`book_value`、`book_sd`、`diff_in_book_sd`；部分有 ELGM 欄位）。
-- 寫法規範：`BRIEF.md`。執行：`run_r.sh`（排隊、記憶體上限 20 GB）。
+- 寫法規範：`BRIEF.md`。執行：在套件最上層 `bench/books/run_r.sh bench/books/<書>/<例子>.R`（排隊、記憶體上限 20 GB）。
 - `compare_v1_v2.R`：修正 jaba 前後的比較。
 
 ## 結果（jaba 修正後，簡易介面）

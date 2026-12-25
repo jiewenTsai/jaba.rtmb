@@ -1,9 +1,8 @@
 # BUGS Book Example 7.3.1：腎臟移植損傷分數的序位邏輯斯迴歸（加捐贈者隨機截距的延伸；資料是模擬的）
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(dplyr))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "bugs/b06_ordinal")
-out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/bugs/b06_ordinal.csv"
+out_csv <- "bench/books/bugs/b06_ordinal.csv"
 
 raw <- read.csv(file.path(book_dir, "data/bugs_kidney_sim.csv"))
 dat <- list(score = raw$Score, l_apd = raw$lAPD, donor = raw$donor, N = nrow(raw), D = max(raw$donor))

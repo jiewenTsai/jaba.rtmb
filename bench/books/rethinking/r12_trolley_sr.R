@@ -1,10 +1,9 @@
 # r12 trolley 補充：簡易介面在交叉設計一律用 Laplace；RTMB 的 LE-MML 是「人 SR（h = 0.1）+ story Laplace」。
 # 這裡用進階的 latent = list(sr = , random = ) 重現 LE-MML 的分層，人的截距寫成非中心化
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(tidyverse))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "rethinking", "r12_trolley")
-out_dir <- "~/.claude/jobs/0338e0c6/tmp/books/rethinking"
+out_dir <- "bench/books/rethinking"
 
 raw <- read.csv2(file.path(book_dir, "data", "rethinking_Trolley.csv"))
 dat <- list(

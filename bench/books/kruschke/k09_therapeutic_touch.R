@@ -1,10 +1,9 @@
 # Kruschke DBDA2 §9.2.4 治療性觸摸，用 jaba 重寫
 # RTMB 版：logit θ_s = β0 + σ z_s，z_s ~ N(0, 1)，y_s ~ Bin(10, θ_s)；外層 β0、log σ
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 library(tidyverse)
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "kruschke/k09_therapeutic_touch")
-out_dir <- "~/.claude/jobs/0338e0c6/tmp/books/kruschke"
+out_dir <- "bench/books/kruschke"
 
 # 資料：和 load_touch() 一樣，每人加總成二項
 raw <- read_csv(file.path(book_dir, "data/kruschke_TherapeuticTouchData.csv"), show_col_types = FALSE)

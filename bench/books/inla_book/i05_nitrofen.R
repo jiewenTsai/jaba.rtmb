@@ -1,9 +1,8 @@
 # Wang, Ryan & Faraway §5：nitrofen 毒性試驗，Poisson 加每隻水蚤的 iid 隨機截距
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(dplyr))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "inla_book/i05_nitrofen")
-out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/inla_book/i05_nitrofen.csv"
+out_csv <- "bench/books/inla_book/i05_nitrofen.csv"
 
 # 和 model.R 一樣：每隻水蚤 3 窩，長格式；濃度除以 300
 raw <- boot::nitrofen

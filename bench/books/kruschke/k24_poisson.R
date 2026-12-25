@@ -1,10 +1,9 @@
 # Kruschke DBDA2 Ch 24 計數依變數（雙因子列聯表的 Poisson-exponential 模式），用 jaba 重寫
 # RTMB 版：log λ_rc = a0 + σ1 v1_r + σ2 v2_c + σ12 z_rc；z（每格）用 SR、v1、v2 用 Laplace
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 library(tidyverse)
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "kruschke/k24_poisson")
-out_dir <- "~/.claude/jobs/0338e0c6/tmp/books/kruschke"
+out_dir <- "bench/books/kruschke"
 
 load_counts <- function(dataset) {
   if (dataset == "hair_eye") {

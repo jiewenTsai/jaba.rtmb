@@ -1,9 +1,8 @@
 # Kaplan (2024) Ex 7.3：截距與斜率為結果的多層次模式，jaba 版
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(tidyverse))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "kaplan/kp07_multilevel")
-out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/kaplan/kp07_multilevel.csv"
+out_csv <- "bench/books/kaplan/kp07_multilevel.csv"
 
 # 資料：和 model.R 的 load_ml("correct") 一樣（STAFFSHORT 取學校的值）
 raw <- read.csv(file.path(book_dir, "data/kaplan_pisa2018.BayesBook.csv"))

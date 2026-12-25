@@ -1,10 +1,9 @@
 # Statistical Rethinking 2e §12.3.3 m12.5 + 13H2–13H3：Trolley 有序 logit，
 # 受試者 × story 交叉變動截距，用 jaba 的簡易介面重寫
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(tidyverse))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "rethinking", "r12_trolley")
-out_dir <- "~/.claude/jobs/0338e0c6/tmp/books/rethinking"
+out_dir <- "bench/books/rethinking"
 
 raw <- read.csv2(file.path(book_dir, "data", "rethinking_Trolley.csv"))
 dat <- list(

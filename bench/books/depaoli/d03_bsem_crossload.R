@@ -2,11 +2,10 @@
 # 因素分數解析積掉（y_i ~ MVN(ν, Λ(c) Φ Λ(c)' + Θ)），交叉負荷 c 放 Laplace，和 RTMB 版同一個概似。
 # 第一種寫法（因素分數 z1、z2 也當潛在變數）見 d03_bsem_crossload_factorscores.R：
 # jaba 把 z 和 c 一起放 Laplace，c × f 是乘積，聯合 Laplace 不精確，−logLik 差 2.5，σ_c 估計版不收斂
-suppressMessages(devtools::load_all("~/Documents/ClaudePlayUbuntu/lab20260928_session03/jaba/.claude/worktrees/api-consolidate", quiet = TRUE))
+source("bench/books/paths.R")
 suppressMessages(library(tidyverse))
-book_dir <- "~/Documents/ClaudePlayUbuntu/lab20260928_session03/bayes_books_rtmb"
 ex_dir <- file.path(book_dir, "depaoli/d03_bsem_crossload")
-out_csv <- "~/.claude/jobs/0338e0c6/tmp/books/depaoli/d03_bsem_crossload.csv"
+out_csv <- "bench/books/depaoli/d03_bsem_crossload.csv"
 
 # 資料：和 model.R 的 simulate_bsem() 一樣（seed 20261130）
 main_factor <- rep(1:2, each = 10)
