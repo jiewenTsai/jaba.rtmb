@@ -201,12 +201,40 @@ check_fixed_values <- function(ir, fix) {
     x <- as.numeric(fix[[v]])[el]
     sp <- elem_support(ir, v, el)
     bad <- which(x < sp$lower | x > sp$upper)
+    # beta() 在 logit 尺度上估計，0 和 1 沒有值
+    held <- which(sp$dist %in% "dbeta" & x %in% c(0, 1))
+    if (length(bad) == 0 && length(held) > 0) {
+      stop_fixed_scale(ir_row_name(ir, ir$def[[v]][el[held[1]]]), x[held[1]], v, "logit")
+    }
     if (length(bad) == 0) next
     j <- bad[1]
     g <- ir$def[[v]][el[j]]
     stop(sprintf(paste0("jaba.rtmb: fix() sets %s to %g, outside the range [%g, %g] of its prior, where the density ",
       "is 0. Fix it at a value in the range, or change the range"), ir_row_name(ir, g), x[j], sp$lower[j], sp$upper[j]),
       call. = FALSE)
+  }
+}
+
+# 固定的值是估計尺度上的無限大
+stop_fixed_scale <- function(name, value, v, kind) {
+  stop(sprintf(paste0("jaba.rtmb: fix() sets %s to %g, the end of the range of its prior, and `%s` is estimated on the ",
+    "%s scale, where that is infinite. Give `%s` a prior such as %s, which can be fixed there, or leave the term out for that element"),
+    name, value, v, kind, v, if (kind == "logit") "uniform(0, 1)" else "normal(0, 1, lower = 0)"), call. = FALSE)
+}
+
+# 目標函數在起始值不是有限值，而且 fix() 把某個值固定在範圍的端點（SD = 0）：先說這件事，inits 幫不上忙
+stop_if_fixed_edge <- function(model, caller, val) {
+  ir <- model$ir
+  for (v in names(model$fix)) {
+    el <- which(!is.na(model$fix[[v]]))
+    if (length(el) == 0 || is.null(ir$def[[v]])) next
+    x <- as.numeric(model$fix[[v]])[el]
+    sp <- elem_support(ir, v, el)
+    j <- which(x == sp$lower | x == sp$upper)[1]
+    if (is.na(j)) next
+    stop(sprintf(paste0("%s: the objective is %s at the starting values, and fix() holds %s at %g, the end of the range of its ",
+      "prior. A distribution with a standard deviation or a rate of 0 has no density. Leave that term out of the model, or ",
+      "fix it inside the range"), caller, format(val), ir_row_name(ir, ir$def[[v]][el[j]]), x[j]), call. = FALSE)
   }
 }
 

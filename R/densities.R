@@ -191,7 +191,7 @@ vec_dist <- list(
 # ---- 決定性函數（BUGS 的名稱 → AD 可用的 R 函數）----
 # 比較未知數的大小、把未知數變成整數：錄下來的只有一個分支。訊息是同一句，what 是使用者寫的函數。
 # jump：函數值會跳（ecm 的格點也不可靠），只建議 cond_gibbs()
-stop_compares <- function(what, jump = FALSE) {
+stop_compares <- function(what, jump = TRUE) {
   stop("jaba.rtmb: the model compares unknowns, in ", what, " on a parameter or a latent variable. RTMB ",
     "records one branch only (also for rounding), so such a model cannot be fitted here. Use ",
     if (!jump) "cond_ecm() or ", "cond_gibbs() of the package jaba, or write the formula without ", if (jump) "the jump" else "the comparison", call. = FALSE)
@@ -199,11 +199,36 @@ stop_compares <- function(what, jump = FALSE) {
 is_ad <- function(...) any(vapply(list(...), inherits, logical(1), "advector"))
 
 # 只收數值（資料與類別）的函數：碰到未知數停下來說明。f(...) 其餘照舊
-data_only <- function(f, what, jump = TRUE) {
+data_only <- function(f, what) {
   force(f)
   force(what)
-  force(jump)
-  function(...) if (is_ad(...)) stop_compares(what, jump) else f(...)
+  function(...) if (is_ad(...)) stop_compares(what) else f(...)
+}
+
+# max()、min()：RTMB 錄的是函數本身，不是錄帶那一點選到的分支，換到別的值也對。函數值連續，只有折角。
+# 先全部接成一個 AD 向量：第一個引數是一般數字時（max(0, x - k)），base::max 不會轉到 AD 的版本
+ad_extreme <- function(f) {
+  force(f)
+  function(..., na.rm = FALSE) {
+    if (!is_ad(...)) return(f(..., na.rm = na.rm))
+    f(do.call(c, lapply(list(...), \(v) RTMB::AD(as.vector(v)))), na.rm = na.rm)
+  }
+}
+
+# pmax()、pmin()：base 的版本用比較，RTMB 不收；逐元素用上面的 max()、min()
+ad_pextreme <- function(f, pf) {
+  force(f)
+  force(pf)
+  function(..., na.rm = FALSE) {
+    if (!is_ad(...)) return(pf(..., na.rm = na.rm))
+    x <- lapply(list(...), \(v) RTMB::AD(as.vector(v)))
+    if (any(lengths(x) == 0)) return(x[[which(lengths(x) == 0)[1]]])
+    out <- do.call(c, lapply(seq_len(max(lengths(x))), \(i) {
+      f(do.call(c, lapply(x, \(v) v[(i - 1) %% length(v) + 1])), na.rm = na.rm)
+    }))
+    if (length(out) == length(..1)) dim(out) <- dim(..1)
+    out
+  }
 }
 
 vec_fun <- list(
@@ -240,8 +265,10 @@ vec_fun <- list(
   # ifelse() 沒選到的那一邊也會算：資料的 log(-1) 不必每錄一次警告一次（整個目標函數不是有限值時另有說明）
   log = \(x, ...) suppressWarnings(base::log(x, ...)),
   sqrt = \(x) suppressWarnings(base::sqrt(x)),
-  max = data_only(base::max, "max()", jump = FALSE),
-  min = data_only(base::min, "min()", jump = FALSE),
+  max = ad_extreme(base::max),
+  min = ad_extreme(base::min),
+  pmax = ad_pextreme(base::max, base::pmax),
+  pmin = ad_pextreme(base::min, base::pmin),
   # diag(向量) → 對角矩陣（AD 也可）；diag(矩陣) → 對角元素
   diag = function(x) {
     if (length(dim(x)) == 2) return(base::diag(x))
@@ -265,8 +292,9 @@ vec_fun <- list(
 
 # ---- 使用者自己的函數 ----
 # 它們的環境看不到上面的版本，裡面的 floor()、%% 之類碰到 AD 值會不聲不響地算錯。包一層環境，
-# 把這些名稱（使用者自己沒有重新定義的）換成會停下來說明的版本；它呼叫的其他自訂函數一起換
-own_guards <- c(vec_fun[c("step", "sign", "floor", "ceiling", "trunc", "round", "signif", "as.integer", "%%", "%/%", "max", "min")],
+# 把這些名稱（使用者自己沒有重新定義的）換成上面的版本（會停下來說明，或 max() 這幾個算得對的）；它呼叫的其他自訂函數一起換
+own_guards <- c(vec_fun[c("step", "sign", "floor", "ceiling", "trunc", "round", "signif", "as.integer", "%%", "%/%", "max", "min",
+  "pmax", "pmin")],
   list(ifelse = RTMB::ifelse), lapply(c(findInterval = "findInterval()", cut = "cut()", as.logical = "as.logical()", order = "order()",
   sort = "sort()", rank = "rank()", which.max = "which.max()", which.min = "which.min()"), \(w) {
   data_only(get(sub("()", "", w, fixed = TRUE), envir = baseenv()), w)

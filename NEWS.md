@@ -30,7 +30,8 @@
   it. Starting values outside the range are moved inside.
 - `fix()`. A value fixed on a bound of its prior was replaced by a value inside the range; it is now kept. A value outside the
   range stops, with the element, the value and the range. A value whose log or logit is infinite, such as a slope
-  fixed at 0 under a lognormal prior, stops too.
+  fixed at 0 under a lognormal prior, stops too. A `beta()` parameter fixed at 0 or 1 and a standard deviation fixed at 0
+  are named; the messages asked for other `inits`.
 - Truncation. The constant is computed on the log scale, so it stays finite far in the tail. In BUGS code, `T()` on
   `dlogis()`, `dweib()` and `dshash()` has it too. Censored rows of a truncated outcome divide by it as well. An outcome
   truncated at a data vector (`y ~ normal(mu, s, lower = cens, observed = TRUE)`) can be fitted.
@@ -48,10 +49,19 @@
   the estimate. When they differ by more than 0.02 (0.0002 per person with many persons, at most 0.5), the model is refitted on
   a fixed grid, with a message. `1.5 * tanh(3 * theta)` with 500 persons was off by 12.7 and `2 * plogis(12 * theta)`
   with 30 persons by 1.1. When the grid is not stable either, and with two latent variables per person, a warning gives the size of the error.
+  The check no longer stops when only the denser of its grids sees two peaks: `2 * plogis(20 * (theta - 0.6))` gave
+  -110.88 without a message where the integral is -110.55.
+- `grid()` with too few nodes for a steep curve. The same comparison now runs for `grid()` with one or two latent variables
+  per person, and a warning gives the size of the error. The nodes are yours, so the model is not refitted.
+- Bends. `max()`, `min()`, `pmax()`, `pmin()` and `abs()` of a parameter or a latent variable work, also inside your own
+  functions; `max(0, x - k)`, `pmax()` and `pmin()` used to stop. Change points (`max(x - k, 0)`) give the log-likelihood of the
+  integral by hand. A bend in the latent variable (`min(theta, b)`) goes through the same comparison with a fine grid; it was off by 0.10 without
+  a message. Where the comparison is not possible (a Laplace layer with several effects, `quadrature()` on top of one, many
+  latent variables per person), there is a warning. An estimate that ends exactly on a bend has no standard error (`NA`, with a warning).
 - A slope that runs to infinity under `method = "ml"`. The log-likelihood of a 2PL with 400 persons and 12 items was reported 9.6
   too low. The same check repairs it, and a warning names the parameters.
-- `step()`, `sign()`, `floor()`, `ceiling()`, `trunc()`, `round()`, `signif()`, `as.integer()`, `%%`, `%/%`, `max()` and `min()` of
-  a parameter or a latent variable stop, like `pmax()` and `ifelse()` do, also inside your own functions. Some gave wrong
+- `step()`, `sign()`, `floor()`, `ceiling()`, `trunc()`, `round()`, `signif()`, `as.integer()`, `%%` and `%/%` of
+  a parameter or a latent variable stop, like `ifelse()` does, also inside your own functions. Some gave wrong
   numbers: `step(theta[person] - b[item])` gave -121.84 (right: -121.50), and `as.integer(theta[person])` -116.48 (right: -111.62).
   They still work on data and on classes.
 - `nobs()`, which `BIC()` uses, counts only units with data, adds the observed rows that depend on no latent variable,
@@ -74,6 +84,8 @@
 
 ## Crashes fixed
 
+- `grid(nodes = 21)` and `grid(nodes = 0)` ended R with a segmentation fault. `nodes` are the positions, not their number; anything
+  but two or more increasing numbers stops, and the message says what to write.
 - `ifelse()`, `max()` and `prod()` on classes with a `bernoulli()` prior, as in DINA and DINO models written with
   `ifelse(eta == 1, 1 - s[item], g[item])`, stopped with "lost class attribute".
 - `logLik()`, `AIC()` and `BIC()` stopped with "the priors are not finite at the estimate" for models with `theta^2`.

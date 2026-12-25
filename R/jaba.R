@@ -463,7 +463,7 @@ jaba_build_code <- function(code, data = list(), constants = list(), inits = lis
       log_par = log_par),
     bayes = bayes, input = input, sr_adaptive = sr_adaptive, auto = auto,
     lower = bounds$lower, upper = bounds$upper, idx = br$idx, source = source_info,
-    graph_plan = gp, ordered = ordered,
+    graph_plan = gp, ordered = ordered, fix = dsl_tr$fix,
     anvl_cache = new.env(parent = emptyenv()),
     timing = c(parse = br$sec_parse, generate = br$sec_gen, tape = br$sec_tape),
     size = c(nodes = br$n_nodes, vectorized = br$n_vec, row_loops = br$n_row)),
@@ -563,7 +563,9 @@ default_bounds <- function(br, fixed, log_par, pd_par) {
 #'   (default) does this when the model took less than 10 s to build and the
 #'   prior puts more than 1e-10 of its mass outside the grid (or the prior is not
 #'   `dnorm`); otherwise only the prior mass outside the grid is checked (warns
-#'   above 1e-4).
+#'   above 1e-4). Whatever `check_grid` is, the log-likelihood of a model that took
+#'   less than 10 s to build is compared with a much finer grid (one or two latent
+#'   variables per unit), and a warning gives the size of the error.
 #' @param weights Optional unit (cluster) weights, such as level-2 sampling
 #'   weights: one non-negative number per unit, the smallest group of latent
 #'   variables that the data connect (with one random effect per school, the
@@ -932,6 +934,9 @@ ml_one <- function(model, start, control, check_grid, weights) {
     if (nc$accepted) {
       opt$message_nlminb <- opt$message
       opt$convergence <- 0L
+    } else if (has_bend(model)) {
+      # max()、abs() 的折角：Newton 也走不動時，改用不需要可微的 BFGS 走完
+      opt <- nonsmooth_refine(opt, par0, obj$fn, obj$gr, model$lower, model$upper)
     }
   }
   # 格點檢查要讀 BUGS 的先驗並重建模式：jaba_rtmb() 的模式沒有這些，跳過
@@ -957,7 +962,10 @@ ml_one <- function(model, start, control, check_grid, weights) {
         "grid, |> grid(nodes = ), or adaptive quadrature, |> quadrature()"), call. = FALSE)
     }
   }
-  if (check_grid) check_sr_range(model, opt$par)
+  outside <- if (check_grid) check_sr_range(model, opt$par) else NA
+  if (has_sr && sum(model$timing) < 10) {
+    check_grid_integral(model, opt$par, opt$objective, if (isTRUE(abs(outside) > 0.01)) outside else 0)
+  }
   new_fit(model, opt, sec, extra = list(refine_convergence = refine_code, n_nan_eval = n_nan_eval))
 }
 
@@ -1069,6 +1077,7 @@ check_start_objective <- function(model, par, caller, stop_on_fail = TRUE) {
   if (!is.finite(val)) stop_if_tape_open(caller)
   if (is.finite(val) || !stop_on_fail) return(invisible(val))
   stop_if_no_laplace(model, par, caller)
+  stop_if_fixed_edge(model, caller, val)
   labs <- outer_labels(model)
   shown <- paste(sprintf("%s = %.3g", labs, par)[seq_len(min(12, length(par)))], collapse = ", ")
   stop(sprintf(paste0("%s: the objective is %s at the starting values (%s%s). Give `inits` closer to the data ",
@@ -1384,6 +1393,11 @@ summary.jaba_fit <- function(object, scale = c("estimation", "original"), level 
       "or asymmetric Laplace), so its Hessian does not measure the information in the data. Refit on resampled rows ",
       "(bootstrap), or use quantreg::summary.rq() for a linear quantile regression."), call. = FALSE)
   }
+  if (length(fc$on_bend) > 0) {
+    warning(sprintf(paste0("summary.jaba_fit: no standard errors for %s: the estimate is on a bend of max(), min() or abs(), ",
+      "where the log-likelihood has no curvature to measure. Use jaba_mcmc() for intervals."),
+      paste(labels[fc$on_bend], collapse = ", ")), call. = FALSE)
+  }
   if (length(boundary) > 0) {
     warning(sprintf(paste0("summary.jaba_fit: the Hessian is singular in the direction of %s (estimates at or near a ",
       "boundary, e.g. a probability of 0 or 1, a variance of 0, or not identified, e.g. an intercept and a full set ",
@@ -1459,8 +1473,17 @@ fit_cov <- function(object) {
     ridge <- fb$ridge
     collinear <- fb$collinear
   }
+  # 估計值剛好在 max()、abs() 的折角上（max(b1, b2) 而 b1 = b2）：梯度不是 0，Hessian 看不到折角
+  on_bend <- none
+  if (!is.null(h) && all(is.finite(h)) && has_bend(model)) {
+    g <- abs(as.numeric(model$obj$gr(object$par)))
+    on_bend <- setdiff(which(g > 0.05 * sqrt(pmax(diag(h), 0))), at_b)
+    se[on_bend] <- NA_real_
+    cov[on_bend, ] <- NA_real_
+    cov[, on_bend] <- NA_real_
+  }
   dimnames(cov) <- list(labels, labels)
-  list(cov = cov, se = se, at_bound = setdiff(at_b, edge), edge = edge, boundary = boundary, ridge = ridge,
+  list(cov = cov, se = se, on_bend = on_bend, at_bound = setdiff(at_b, edge), edge = edge, boundary = boundary, ridge = ridge,
     collinear = collinear, bad_hessian = bad_hessian, pd_hess = isTRUE(sdr$pdHess))
 }
 

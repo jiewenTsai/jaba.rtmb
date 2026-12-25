@@ -71,7 +71,18 @@ eng_joint <- function(obj, full, order = 0) obj$env$f(full, order = order)
 eng_sr_integrate <- function(grids, sizes) {
   if (length(grids) == 0) return(NULL)
   ord <- order(-as.numeric(sizes[names(grids)]))
-  grids[ord]
+  check_rules(grids[ord])
+}
+
+# 進編譯好的程式之前最後一關：TMB 不檢查點數，沒有點的規則會讓整個 R 當掉
+check_rules <- function(rules) {
+  bad <- vapply(rules, \(r) inherits(r, "SR") && !(length(r$x) > 0 && length(r$w) == length(r$x) && all(is.finite(c(r$x, r$w)))),
+    logical(1))
+  if (any(bad)) {
+    stop("jaba.rtmb: the integration rule", if (!is.null(names(rules))) paste0(" of `", names(rules)[bad][1], "`"),
+      " has no usable points; give two or more increasing nodes", call. = FALSE)
+  }
+  rules
 }
 
 # 內層下一次從 u0 開始找眾數，expr 求值完還原。de facto（tmbstan 也這樣改 random.start）

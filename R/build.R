@@ -484,9 +484,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
       held <- if (length(map[[v]]) == length(x)) which(is.na(map[[v]]) & !is.finite(x))
       if (length(held) > 0 && tr$kind %in% c("log", "logit")) {
         el <- idx[[v]][held[1]]
-        stop(sprintf(paste0("jaba.rtmb: fix() sets %s to %g, the end of the range of its prior, and `%s` is estimated on the ",
-          "%s scale, where that is infinite. Give `%s` a normal() prior, or leave the term out for that element"),
-          ir_row_name(ir, ir$def[[v]][el]), as.numeric(ir$values[[v]])[el], v, tr$kind, v), call. = FALSE)
+        stop_fixed_scale(ir_row_name(ir, ir$def[[v]][el]), as.numeric(ir$values[[v]])[el], v, tr$kind)
       }
       return(x)
     }
@@ -504,7 +502,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
     grids <- lapply(setNames(sr, sr), \(v) sr_grid_of(sr_grid, v))
     integ <- eng_sr_integrate(setNames(lapply(grids, \(g) TMB::SR(g)), sr), lengths(idx[sr]))
   }
-  if (!is.null(integrate)) integ <- integrate
+  if (!is.null(integrate)) integ <- check_rules(integrate)
   t1 <- proc.time()[["elapsed"]]
   # 錄帶出錯時說明原因（taping_message()）；options(jaba.rtmb.show_code = TRUE) 另外印出產生的程式
   obj <- withCallingHandlers(
@@ -515,7 +513,7 @@ jaba_build <- function(code, constants, data, inits, fixed, random = character()
         stop(sub(".*(jaba\\.rtmb: the model compares)", "\\1", conditionMessage(e)), call. = FALSE)
       }
       if (grepl("Comparison is generally unsafe", conditionMessage(e), fixed = TRUE)) {
-        stop_compares("pmax(), pmin(), ifelse() or `>`")
+        stop_compares("ifelse() or `>`", jump = FALSE)
       }
       if (isTRUE(getOption("jaba.rtmb.show_code"))) message("jaba.rtmb: generated code:\n", paste(code_text, collapse = "\n"))
       stop(taping_message(conditionMessage(e), decls), call. = FALSE)
@@ -895,10 +893,21 @@ positive_dists <- jaba.ir::ir_positive_dists
 
 # sr 變數 v 的格點：一個向量給所有 sr 變數共用，或以變數名稱命名的清單（缺了就說明）
 sr_grid_of <- function(sr_grid, v) {
-  if (!is.list(sr_grid)) return(sr_grid)
+  if (!is.list(sr_grid)) return(check_nodes(sr_grid, v))
   g <- sr_grid[[v]]
   if (is.null(g)) stop("jaba.rtmb: `sr_grid` is a named list without an entry for `", v, "`", call. = FALSE)
-  g
+  check_nodes(g, v)
+}
+
+# 格點是由小到大的位置，不是點數。TMB 取相鄰兩點的中間，只給一個數時沒有點可算，整個 R 會當掉
+check_nodes <- function(g, v) {
+  if (is.null(g)) return(g)
+  x <- if (is.numeric(g)) as.vector(g)
+  if (length(x) >= 2 && all(is.finite(x)) && all(diff(x) > 0)) return(g)
+  n <- if (length(x) == 1 && is.finite(x) && x >= 2 && x == round(x)) x
+  stop(sprintf("jaba.rtmb: the grid for `%s` needs two or more increasing numbers, the positions of the nodes%s. Write |> grid(nodes = seq(-7, 7, %s)), or |> grid() for -7 to 7 by 0.2",
+    v, if (is.null(n)) "" else sprintf(", not how many there are (%g)", n),
+    if (is.null(n)) "0.2" else sprintf("length.out = %g", n)), call. = FALSE)
 }
 
 # 呼叫的引數，去掉空的（例如 T(dnorm(0, 1), 0, ) 留空的上界）；空引數不能當成值傳遞

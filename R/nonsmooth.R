@@ -11,6 +11,12 @@ has_kink <- function(model) {
   any(vapply(ir$decls, \(d) identical(d$dist, "dald"), logical(1)))
 }
 
+# 未知數的 max()、min()、abs()：連續但有折角（沒有 Laplace 層時）
+has_bend <- function(model) {
+  if (is.null(model$ir) || length(model$layers$random) > 0) return(FALSE)
+  curved_in(model$ir, c(model$layers$fixed, model$layers$sr), bends_only = TRUE)
+}
+
 # 資料的概似有折點：估計值落在折點上，Hessian 看不到折點帶來的曲率（只剩先驗的），反過來當 SE 是錯的
 has_data_kink <- function(model) {
   ir <- model$ir

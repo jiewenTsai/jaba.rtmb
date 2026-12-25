@@ -23,6 +23,18 @@ test_that("steep curves of theta give the integral of a fine grid", {
   }
 })
 
+test_that("peaks that only the denser scan sees do not hide the error", {
+  # 粗的掃描看不到第二個峰，加密後 30 人有 3 人：以前就不再比較，回報 -110.88
+  d <- sp_data(1, 30, 6, \(t, b) t - b)
+  for (k in c(18, 20, 22)) {
+    m <- eval(parse(text = sprintf(paste("jaba.ir::jaba_model({ b ~ normal(0, 2, dim = J); theta ~ normal(0, 1, dim = N) |>",
+      "quadrature(); y ~ bernoulli(logit = 2 * plogis(%g * (theta[person] - 0.6)) - b[item], observed = TRUE) })"), k)))
+    f <- suppressWarnings(suppressMessages(jaba(m, data = d, method = "map")))
+    b <- jaba_values(f)$b
+    expect_lt(abs(as.numeric(logLik(f)) - sp_marg(d, \(t) 2 * stats::plogis(k * (t - 0.6)) - b[d$item])), 0.02)
+  }
+})
+
 test_that("a steep curve with a free height is right under ML with many persons, also with 60 points", {
   d <- sp_data(12, 300, 8, \(t, b) 1.5 * tanh(3 * t) - b)
   for (q in c(10, 60)) {

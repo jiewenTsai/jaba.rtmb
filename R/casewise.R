@@ -1348,7 +1348,7 @@ adaptive_ml <- function(model, start = NULL, control = list(), max_rounds = 10, 
   }
   # 曲線很陡（或斜率跑向無限大）：求積點之間的變化漏掉了（peaks.R）
   if (is.finite(fit$nll)) {
-    wide <- steep_check(model, base, fit, start0, control, scan)
+    wide <- steep_check(model, base, fit, start0, control, scan, told = peaks_matter(fit, scan))
     if (!is.null(wide)) {
       wide$adaptive_path <- ll_path
       wide$sec_fit <- proc.time()[["elapsed"]] - t0

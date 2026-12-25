@@ -113,6 +113,9 @@ wide_grid_ok <- function(g, range) {
     diff(x[1:2]) <= 2 * r[["step"]], g, range[names(g)]))
 }
 
+# 掃描看到不只一個峰，而且積分和求積的結果不同
+peaks_matter <- \(fit, scan) !is.null(scan) && scan$n_multi > 0 && !isTRUE(abs(scan$ll + fit$nll) < 0.001)
+
 # 適應性求積的結果 fit：只有一個峰時回傳 NULL（沿用 fit），否則回傳固定格點的結果或警告
 peak_check <- function(model, base, fit, start0, control, scan) {
   if (is.null(scan) || scan$n_multi == 0) return(NULL)
@@ -123,7 +126,7 @@ peak_check <- function(model, base, fit, start0, control, scan) {
       "estimates can be wrong. Check with cond_gibbs() of the package jaba"), what), call. = FALSE)
     return(NULL)
   }
-  if (abs(scan$ll + fit$nll) < 0.001) return(NULL)
+  if (!peaks_matter(fit, scan)) return(NULL)
   wide <- wide_refit(model, base, fit, start0, control, scan, tol = 0.001)
   if (is.null(wide)) {
     warning(sprintf(paste0("jaba_ml: %s. Quadrature points around one peak miss the others, and a fixed grid did not ",
@@ -202,16 +205,24 @@ scan_integral <- function(model, par, nll, tol, scan) {
 }
 
 # 求積的結果 fit 在估計值和細格點的積分差太多時：用固定格點重估，不行就警告差多少。沒問題時回傳 NULL
-steep_check <- function(model, base, fit, start0, control, scan) {
-  if (length(model$layers$random) > 0) return(NULL)
+# told：peak_check() 已經說過結果不可靠。要由呼叫者給：粗的掃描看不到峰、加密後才看到時，還沒有人說過
+steep_check <- function(model, base, fit, start0, control, scan, told = FALSE) {
+  bends <- curved_in(model$ir, model$layers$sr, bends_only = TRUE)
+  if (length(model$layers$random) > 0) {
+    if (bends) warn_unchecked(model$layers$sr)
+    return(NULL)
+  }
   tol <- integral_tol(model$sr_units$ul$n_unit)
   one_dim <- !is.null(scan$ll)
   if (one_dim) scan <- scan_integral(model, fit$par, fit$nll, tol, scan)
-  if (is.null(scan$ll)) return(if (!one_dim) finer_check(model, fit, scan))
+  if (is.null(scan$ll)) {
+    if (one_dim && bends && !told) warn_unchecked(model$layers$sr)
+    return(if (!one_dim) finer_check(model, fit, scan, bends))
+  }
   gap <- -fit$nll - scan$ll
-  if (abs(gap) <= tol || scan$n_multi > 0) return(NULL)
+  if (abs(gap) <= tol || told) return(NULL)
   what <- sprintf(paste0("jaba_ml: the quadrature points are too far apart for the distribution of `%s` given the data ",
-    "(steep curves), and the log-likelihood at the estimate is %.2g too %s"),
+    "(steep curves or bends), and the log-likelihood at the estimate is %.2g too %s"),
     paste(scan$vars, collapse = "`, `"), abs(gap), if (gap > 0) "high" else "low")
   wide <- wide_refit(model, base, fit, start0, control, scan, tol = tol / 5, start_dens = min(scan$dens, 4))
   # 和模式的起始值比：點數加倍重估時 start0 是上一次的估計值
@@ -235,36 +246,80 @@ steep_check <- function(model, base, fit, start0, control, scan) {
 
 # 每單位兩維以上：用 1.5 倍的點數在估計值重算（只求值，不重估）。差太多時，二維的再用細格點量真正差多少
 # （曲線很陡時，多幾個求積點也還是錯的，兩者的差會低估），然後警告
-finer_check <- function(model, fit, scan) {
+# bends：式子裡有潛在變數的 max()、min()、abs()，兩種點數可能差不多地錯，二維的一律和細格點比
+finer_check <- function(model, fit, scan, bends = FALSE) {
   q <- model$sr_adaptive
   ul <- model$sr_units$ul
   dim_u <- max(tabulate(ul$elem_unit))
   tol <- integral_tol(ul$n_unit)
   if (dim_u < 2) return(NULL)
-  # 固定格點的結果（grid_fallback()）沒有點數可以加，直接和細格點比
-  adaptive <- is.null(fit$grid_fallback)
+  # 固定格點的結果（grid()、grid_fallback()）沒有點數可以加，直接和細格點比
+  adaptive <- is.null(fit$grid_fallback) && !is.null(q)
+  gap <- 0
+  checked <- FALSE
   if (adaptive) {
     q_fine <- ceiling(1.5 * q)
-    if (q_fine^dim_u > 1500) return(NULL)
-    gap <- -fit$nll - tryCatch(quadrature_ll(model, fit$par, q_fine), error = function(e) NA_real_)
-    if (!isTRUE(abs(gap) > tol)) return(NULL)
-  } else {
-    gap <- 0
+    if (q_fine^dim_u <= 1500) gap <- -fit$nll - tryCatch(quadrature_ll(model, fit$par, q_fine), error = function(e) NA_real_)
+    checked <- q_fine^dim_u <= 1500 && is.finite(gap)
+    if (!isTRUE(abs(gap) > tol) && !bends) return(NULL)
   }
   size <- sprintf("differs by %.2g from the value with %d points", abs(gap), ceiling(1.5 * q))
   if (dim_u == 2 && !is.null(scan)) {
     box <- tryCatch(box_integral(model, fit$par, scan), error = function(e) NULL)
     if (!is.null(box) && is.finite(box$ll) && box$own < max(tol, abs(box$ll + fit$nll))) {
+      checked <- TRUE
       gap <- -fit$nll - box$ll
       size <- sprintf("is about %.2g too %s", abs(gap), if (gap > 0) "high" else "low")
     }
   }
-  if (abs(gap) <= tol) return(NULL)
-  warning(sprintf(paste0("jaba_ml: the quadrature points are too far apart for the distribution of `%s` given the data: the ",
-    "log-likelihood at the estimate %s, and the estimates can be wrong too. Use more points, |> quadrature(points = ), or ",
-    "check with cond_ecm() of the package jaba"), paste(unique(sub("\\[.*$", "", ul$elem_name)), collapse = "`, `"), size),
-    call. = FALSE)
+  if (bends && !checked) warn_unchecked(model$layers$sr)
+  if (!isTRUE(abs(gap) > tol)) return(NULL)
+  warning(sprintf(paste0("jaba_ml: the %s are too far apart for the distribution of `%s` given the data: the ",
+    "log-likelihood at the estimate %s, and the estimates can be wrong too. Use more %s, or ",
+    "check with cond_ecm() of the package jaba"), if (is.null(q)) "grid nodes" else "quadrature points",
+    paste(unique(sub("\\[.*$", "", ul$elem_name)), collapse = "`, `"), size,
+    if (is.null(q)) "nodes, |> grid(nodes = )" else "points, |> quadrature(points = )"), call. = FALSE)
   NULL
+}
+
+warn_unchecked <- function(vars, how = "quadrature points") {
+  warning(sprintf(paste0("jaba_ml: the model has max(), min() or abs() of `%s`. %s can miss the bend, and here the integral could ",
+    "not be compared with a fine grid, so the log-likelihood and the estimates can be off. Check with cond_gibbs() of the ",
+    "package jaba"), paste(vars, collapse = "`, `"), sub("^(.)", "\\U\\1", how, perl = TRUE)), call. = FALSE)
+}
+
+# grid() 的結果：和估計值上的細格點積分比較，差太多就警告差多少。格點是使用者給的，不重估。
+# outside：格點範圍太窄造成的差（check_sr_range() 已經警告過的），不重複說
+check_grid_integral <- function(model, par, nll, outside = 0) {
+  ir <- model$ir
+  sr <- model$layers$sr
+  bends <- curved_in(ir, sr, bends_only = TRUE)
+  # 有範圍的分配（uniform()、exponential()）：掃描會走到範圍外
+  whole <- all(vapply(unlist(lapply(sr, \(v) latent_decls(ir, v))), \(k) {
+    sp <- decl_support(ir, k)
+    identical(c(sp$lo, sp$hi), c(-Inf, Inf))
+  }, logical(1)))
+  scan <- if (whole && length(model$layers$random) == 0) {
+    tryCatch(scan_peaks(model, par, max_dim = 2), error = function(e) NULL)
+  }
+  if (is.null(scan)) {
+    if (bends) warn_unchecked(sr, "grid nodes")
+    return(invisible())
+  }
+  if (is.null(model$sr_units)) model$sr_units <- sr_unit_info(model)
+  if (is.null(scan$ll)) return(invisible(finer_check(model, list(par = par, nll = nll), scan, bends)))
+  tol <- integral_tol(scan$n_unit)
+  scan <- scan_integral(model, par, nll, tol, scan)
+  if (is.null(scan)) {
+    if (bends) warn_unchecked(sr, "grid nodes")
+    return(invisible())
+  }
+  gap <- -nll - scan$ll
+  if (abs(gap) <= tol || abs(gap + outside) <= tol) return(invisible())
+  warning(sprintf(paste0("jaba_ml: the grid is too coarse for the distribution of `%s` given the data: the log-likelihood at the ",
+    "estimate is %.2g too %s, and the estimates can be wrong too. Use more nodes, |> grid(nodes = ), or |> quadrature()"),
+    paste(scan$vars, collapse = "`, `"), abs(gap), if (gap > 0) "high" else "low"), call. = FALSE)
+  invisible(gap)
 }
 
 # 二維單位的積分：涵蓋整個後驗的方格點（梯形法）。own：只用一半的格線時的差
@@ -307,7 +362,11 @@ check_laplace_integral <- function(fit) {
       isTRUE(model$skip_grid_check) || !is.null(fit$weights)) return(invisible())
   curved <- curved_in(model$ir, model$layers$random)
   scan <- tryCatch(scan_peaks(model, fit$par, max_dim = if (curved) 6 else 1), error = function(e) NULL)
-  if (is.null(scan)) return(invisible())
+  bends <- curved && curved_in(model$ir, model$layers$random, bends_only = TRUE)
+  if (is.null(scan)) {
+    if (bends) warn_unchecked(model$layers$random, "the Laplace approximation")
+    return(invisible())
+  }
   vars <- paste(scan$vars, collapse = "`, `")
   if (curved && scan$n_multi > 0) {
     warning(sprintf(paste0("jaba_ml: the distribution of `%s` given the data has more than one peak in %d of %d units. ",
@@ -315,6 +374,7 @@ check_laplace_integral <- function(fit) {
       "|> quadrature() for `%s`"), vars, scan$n_multi, scan$n_unit, vars), call. = FALSE)
     return(invisible())
   }
+  if (is.null(scan$ll) && bends) warn_unchecked(model$layers$random, "the Laplace approximation")
   if (is.null(scan$ll) || !isTRUE(abs(scan$ll + fit$nll) > integral_tol(scan$n_unit, TRUE))) return(invisible())
   tol <- integral_tol(scan$n_unit, TRUE)
   scan <- scan_integral(model, fit$par, fit$nll, tol, scan)
@@ -326,8 +386,13 @@ check_laplace_integral <- function(fit) {
   }
 }
 
-curved_in <- function(ir, latent) {
+bend_fns <- c("abs", "max", "min", "pmax", "pmin")
+
+# 式子裡有沒有潛在變數的平方、相乘、折角（bends_only：只看折角，自訂函數裡面的也算）
+curved_in <- function(ir, latent, bends_only = FALSE) {
+  if (is.null(ir)) return(FALSE)
   dep <- latent
+  own <- names(Filter(\(f) any(called_funs(body(f)) %in% bend_fns), as.list(ir$own_funs)))
   repeat {
     new <- unlist(lapply(ir$decls, \(d) if (d$type == "determ" && any(all.vars(d$rhs) %in% dep)) d$target))
     if (all(new %in% dep)) break
@@ -338,8 +403,11 @@ curved_in <- function(ir, latent) {
     if (!is.call(e) || !has(e)) return(FALSE)
     fn <- as.character(e[[1]])[1]
     a <- call_args(e)
-    if (fn %in% c("^", "pow", "abs", "cos", "sin", "log_mix", "log_mix_k") && has(a[[1]])) return(TRUE)
-    if (fn %in% c("*", "inprod") && length(a) == 2 && has(a[[1]]) && has(a[[2]])) return(TRUE)
+    if (fn %in% c(bend_fns, own) && any(vapply(a, has, logical(1)))) return(TRUE)
+    if (!bends_only) {
+      if (fn %in% c("^", "pow", "cos", "sin", "log_mix", "log_mix_k") && has(a[[1]])) return(TRUE)
+      if (fn %in% c("*", "inprod") && length(a) == 2 && has(a[[1]]) && has(a[[2]])) return(TRUE)
+    }
     # 索引裡的變數不算
     if (fn == "[") a <- list()
     any(vapply(a, curved, logical(1)))

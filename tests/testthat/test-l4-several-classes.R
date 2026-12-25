@@ -174,10 +174,9 @@ test_that("missing outcomes are left out and missing covariates are unknowns, an
   expect_equal(c(v$g, v$m), best$par, tolerance = 1e-3)
 })
 
-test_that("a comparison of unknowns stops with the reason, whatever function makes it", {
-  eta <- c("pmax(theta[person] - b[item], -1)", "step(theta[person] - b[item]) - 0.4", "sign(theta[person]) - b[item]",
-    "floor(theta[person]) - b[item]", "theta[person] - max(b)", "theta[person] - min(b)",
-    "theta[person] - b[item] * equals(theta[person], 0)")
+test_that("a jump in an unknown stops with the reason, whatever function makes it", {
+  eta <- c("step(theta[person] - b[item]) - 0.4", "sign(theta[person]) - b[item]",
+    "floor(theta[person]) - b[item]", "theta[person] - b[item] * equals(theta[person], 0)")
   for (e in eta) {
     m <- eval(parse(text = sprintf(paste("jaba.ir::jaba_model({ b ~ normal(0, 1, dim = J);",
       "theta ~ normal(0, 1, dim = N) |> quadrature(); y ~ bernoulli(logit = %s, observed = TRUE) })"), e)))
@@ -189,8 +188,11 @@ test_that("a comparison of unknowns stops with the reason, whatever function mak
     g ~ beta(2, 5)
     y ~ bernoulli(max(x1[person] * 0.5, g), observed = TRUE)
   })
-  expect_error(suppressMessages(jaba(m, data = c(sc, n = length(sc$y)), method = "map")),
-    "the model compares unknowns, in max\\(\\)")
+  # max() 不是比較：連續，錄的是函數本身
+  f <- suppressMessages(jaba(m, data = c(sc, n = length(sc$y)), method = "map"))
+  v <- jaba_values(f)
+  each <- \(a) rowsum(stats::dbinom(sc$y, 1, max(a * 0.5, v$g), log = TRUE), sc$person)[, 1] + stats::dbinom(a, 1, v$p1, log = TRUE)
+  expect_equal(as.numeric(logLik(f)), sum(log(exp(each(0)) + exp(each(1)))), tolerance = 1e-7)
 })
 
 test_that("a line of its own that reads only classes and data can be compared", {

@@ -33,7 +33,9 @@ objective at the estimate (warns if it changes by more than 0.01). \code{NULL}
 (default) does this when the model took less than 10 s to build and the
 prior puts more than 1e-10 of its mass outside the grid (or the prior is not
 \code{dnorm}); otherwise only the prior mass outside the grid is checked (warns
-above 1e-4).}
+above 1e-4). Whatever \code{check_grid} is, the log-likelihood of a model that took
+less than 10 s to build is compared with a much finer grid (one or two latent
+variables per unit), and a warning gives the size of the error.}
 
 \item{weights}{Optional unit (cluster) weights, such as level-2 sampling
 weights: one non-negative number per unit, the smallest group of latent

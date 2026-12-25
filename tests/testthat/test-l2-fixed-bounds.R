@@ -50,6 +50,24 @@ test_that("a slope fixed at 0 under a lognormal prior is refused with the reason
   expect_error(jaba(m, data = fb_first(0), method = "map"), "a\\[1\\] to 0.*log scale|outside the range.*a\\[1\\] = 0")
 })
 
+test_that("a parameter fixed at 0 where its scale or its distribution does not allow it is named, not the starting values", {
+  d <- c(fb, list(g = rep(1:2, 90)))
+  d$z <- stats::rnorm(180)
+  go <- \(text, how) suppressMessages(jaba(eval(parse(text = paste0("jaba.ir::jaba_model({", text, "})"))), data = d, method = how))
+  for (how in c("map", "ml")) {
+    expect_error(go("s ~ half_normal(1, dim = 2) |> fix(c(0, NA)); m ~ normal(0, 1); z ~ normal(m, s[g], observed = TRUE)", how),
+      "fix\\(\\) holds s\\[1\\] at 0.*standard deviation")
+    expect_error(go("s ~ half_normal(1) |> fix(0); m ~ normal(0, 1); u ~ normal(0, s, dim = N) |> quadrature(); z ~ normal(m + u[person], 1, observed = TRUE)", how),
+      "fix\\(\\) holds s at 0")
+    guess <- "g0 ~ %s |> fix(c(0, NA)); theta ~ normal(0, 1, dim = N) |> quadrature(); y ~ bernoulli(g0[g] + (1 - g0[g]) * plogis(theta[person]), observed = TRUE)"
+    expect_error(go(sprintf(guess, "beta(2, 5, dim = 2)"), how), "fix\\(\\) sets g0\\[1\\] to 0.*logit scale.*uniform\\(0, 1\\)")
+    # 訊息建議的寫法真的能跑
+    expect_equal(jaba_values(suppressWarnings(go(sprintf(guess, "uniform(0, 1, dim = 2)"), how)))$g0[1], 0)
+    expect_error(go("a ~ exponential(1, dim = 2) |> fix(c(0, NA)); z ~ normal(a[g], 1, observed = TRUE)", how), "a\\[1\\] to 0.*log scale")
+    expect_equal(jaba_values(suppressWarnings(go("a ~ normal(0, 1, lower = 0, dim = 2) |> fix(c(0, NA)); z ~ normal(a[g], 1, observed = TRUE)", how)))$a[1], 0)
+  }
+})
+
 test_that("the engine checks fixed values too", {
   ir <- jaba(fb_rasch, data = fb_first(0.1), method = "map")$model$ir
   expect_silent(jaba.rtmb:::check_fixed_values(ir, list(b = c(0.3, rep(NA, 5)))))
